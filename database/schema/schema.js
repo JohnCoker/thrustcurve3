@@ -39,6 +39,11 @@ Object.freeze(SimFileFormatEnum);
 Object.freeze(SimFileDataSourceEnum);
 Object.freeze(SimFileLicenseEnum);
 
+const DesignFileFormatEnum = ['OpenRocket', 'RockSim', 'RASAero II'];
+const DesignFileMimeEnum = ['application/x-openrocket', 'application/xml'];
+Object.freeze(DesignFileFormatEnum);
+Object.freeze(DesignFileMimeEnum);
+
 const MotorViewSourceEnum = ['manufacturer', 'search', 'guide', 'browser', 'popular', 'favorite', 'updates'];
 Object.freeze(MotorViewSourceEnum);
 
@@ -431,19 +436,8 @@ function makeSimFileNoteModel(mongoose) {
 }
 
 function makeRocketModel(mongoose) {
-  var schema = new mongoose.Schema({
-    createdAt: { type: Date, default: Date.now, required: true },
-    updatedAt: { type: Date, default: Date.now, required: true },
-    migratedId: Number,
-    _contributor: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true },
-    name: { type: String, required: true },
-    public: Boolean,
-    bodyDiameter: Number,
-    bodyDiameterUnit: { type: String, enum: units.length.labels },
-    bodyDiameterMKS: Number,
-    weight: Number,
-    weightUnit: { type: String, enum: units.mass.labels },
-    weightMKS: Number,
+  // the MMT fields appear at the top level as a duplicate of the booster's first MMT
+  const MMT = {
     mmtDiameter: Number,
     mmtDiameterUnit: { type: String, enum: units.length.labels },
     mmtDiameterMKS: Number,
@@ -458,34 +452,118 @@ function makeRocketModel(mongoose) {
       mmtLengthUnit: { type: String, enum: units.length.labels },
       weight: Number,
       weightUnit: { type: String, enum: units.mass.labels },
+    }]
+  };
+
+  var schema = new mongoose.Schema({
+    createdAt: { type: Date, default: Date.now, required: true },
+    updatedAt: { type: Date, default: Date.now, required: true },
+    migratedId: Number,
+    _contributor: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true },
+    name: { type: String, required: true },
+    public: Boolean,
+    bodyDiameter: Number,
+    bodyDiameterUnit: { type: String, enum: units.length.labels },
+    bodyDiameterMKS: Number,
+    weight: Number,
+    weightUnit: { type: String, enum: units.mass.labels },
+    weightMKS: Number,
+    ...MMT,
+    stages: [{
+      name: String,
+      mmts: [ MMT ],
     }],
     cd: { type: Number, min: 0.1 },
     guideLength: Number,
     guideLengthUnit: { type: String, enum: units.length.labels },
     guideLengthMKS: Number,
     website: { type: String, match: UrlRegex },
-    comments: String
+    comments: String,
+    designFile: {
+      type: new mongoose.Schema({
+        name: { type: String, required: true },
+        format: { type: String, enum: DesignFileFormatEnum, required: true },
+        mimeType: { type: String, enum: DesignFileMimeEnum, required: true },
+        content: { type: Buffer, required: true },
+        mmrsimShareLink: { type: String, match: UrlRegex },
+        // MMRocket Sim's error code when it refused the file itself; not asked again
+        mmrsimError: String
+      }, { _id: false }),
+      required: false
+    },
   }, stdOptions());
   stdHooks(schema);
+
+  function applyMKS(target, names, type) {
+    names.forEach(which => {
+      const unit = which + 'Unit', mks = which + 'MKS';
+      if (target[which] > 0 && target[unit] != null)
+        target[mks] = units.convertUnitToMKS(target[which], type, target[unit]);
+      else
+        target[mks] = null;
+    });
+  }
+
+  function adapterFields(adapter) {
+    return {
+      mmtDiameter: adapter.mmtDiameter,
+      mmtDiameterUnit: adapter.mmtDiameterUnit,
+      mmtLength: adapter.mmtLength,
+      mmtLengthUnit: adapter.mmtLengthUnit,
+      weight: adapter.weight,
+      weightUnit: adapter.weightUnit,
+    };
+  }
+
+  const LaunchMountFields = ['mmtDiameter', 'mmtDiameterUnit', 'mmtLength', 'mmtLengthUnit', 'mmtCount'];
+
+  // Root mount fields mirror stages[0].mmts[0]. A rocket with no stages keeps
+  // the mount fields entered at the root, which is every rocket saved today.
+  function copyLaunchMount(doc) {
+    if (!Array.isArray(doc.stages) || doc.stages.length < 1)
+      return;
+
+    doc.stages.forEach(stage => {
+      if (!Array.isArray(stage.mmts))
+        return;
+      stage.mmts.forEach(mmt => {
+        applyMKS(mmt, ['mmtDiameter', 'mmtLength'], 'length');
+      });
+    });
+
+    const mmt = Array.isArray(doc.stages[0].mmts) ? doc.stages[0].mmts[0] : null;
+    LaunchMountFields.forEach(name => {
+      doc[name] = mmt == null || mmt[name] == null ? null : mmt[name];
+    });
+    doc.adapters = mmt == null || mmt.adapters == null ? [] : mmt.adapters.map(adapterFields);
+  }
+
   schema.pre('save', function(next) {
-    // update the MKS value from the entered value and unit
-    ['bodyDiameter', 'mmtDiameter', 'mmtLength', 'guideLength'].forEach(which => {
-      const unit = which + 'Unit', mks = which + 'MKS';
-      if (this[which] > 0 && this[unit] != null)
-        this[mks] = units.convertUnitToMKS(this[which], 'length', this[unit]);
-      else
-        this[mks] = null;
-    });
-    ['weight'].forEach(which => {
-      const unit = which + 'Unit', mks = which + 'MKS';
-      if (this[which] > 0 && this[unit] != null)
-        this[mks] = units.convertUnitToMKS(this[which], 'mass', this[unit]);
-      else
-        this[mks] = null;
-    });
+    copyLaunchMount(this);
+    applyMKS(this, ['bodyDiameter', 'mmtDiameter', 'mmtLength', 'guideLength'], 'length');
+    applyMKS(this, ['weight'], 'mass');
     next();
   });
   return mongoose.model('Rocket', schema);
+}
+
+// A dropped design file held while the add form asks about it. The session keeps
+// only the id and token. MongoDB removes entries a day old.
+function makeRocketImportModel(mongoose) {
+  var schema = new mongoose.Schema({
+    createdAt: { type: Date, default: Date.now, required: true, expires: 24 * 60 * 60 },
+    _contributor: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true },
+    token: { type: String, required: true },
+    note: String,
+    name: { type: String, required: true },
+    format: { type: String, enum: DesignFileFormatEnum, required: true },
+    mimeType: { type: String, enum: DesignFileMimeEnum, required: true },
+    content: { type: Buffer, required: true },
+    stages: mongoose.Schema.Types.Mixed,
+    mmrsimShareLink: String,
+    notes: mongoose.Schema.Types.Mixed,
+  }, stdOptions());
+  return mongoose.model('RocketImport', schema);
 }
 
 function makeMotorViewModel(mongoose) {
@@ -735,6 +813,14 @@ module.exports = {
   UrlRegex: UrlRegex,
 
   /**
+   * Projection for rocket queries that list or summarize rockets; it leaves out
+   * the stored design file bytes, which can be several megabytes per rocket.
+   * Documents read this way are not for saving.
+   * @member {string}
+   */
+  RocketListFields: '-designFile.content',
+
+  /**
    * A regex that matches valid email addresses.
    * @member {regex}
    */
@@ -823,6 +909,14 @@ module.exports = {
    * @return {object} Mongoose model
    */
   RocketModel: makeRocketModel,
+
+  /**
+   * Produce a Mongoose model for the <em>rocketImports</em> collection.
+   * @function
+   * @param {object} mongoose connected Mongoose module
+   * @return {object} Mongoose model
+   */
+  RocketImportModel: makeRocketImportModel,
 
   /**
    * Produce a Mongoose model for the <em>motorViews</em> collection.

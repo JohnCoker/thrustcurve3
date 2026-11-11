@@ -14,6 +14,10 @@ const express = require('express'),
       schema = require('../database/schema'),
       units = require('../lib/units'),
       metadata = require('../lib/metadata'),
+      errors = require('../lib/errors'),
+      designfiles = require('../simulate/designfiles'),
+      rocketdesign = require('../lib/rocketdesign'),
+      fileUpload = require('express-fileupload'),
       locals = require('./locals.js'),
       authenticated = require('./authenticated.js'),
       contributors = require('../lib/contributors');
@@ -546,15 +550,22 @@ router.post('/mystuff/removefavorite.html', authenticated, function(req, res, ne
 });
 
 
+const MaxDesignFile = 5 * 1024 * 1024;
+
 /*
  * /mystuff/rockets.html
  * Renders with mystuff/rockets.hbs template.
+ * A dropped design file starts a rocket: the add form opens with what the file
+ * contained and asks for anything it left out. Nothing is saved until the form is.
+ * When MMRSIM_API_KEY is set, MMRocket Sim is given a few seconds to fill any
+ * measurement the file left out. A timeout or an unavailable service keeps the
+ * local reading.
  */
-router.get(rocketsLink, authenticated, function(req, res, next) {
-  req.db.Rocket.find({ _contributor: req.user._id }, req.success(function(rockets) {
-    let lengthUnit = units.getUnitPref('length').label,
-        massUnit = units.getUnitPref('mass').label;
-    res.render('mystuff/rockets', locals(req, defaults, {
+function renderRockets(req, res, extra) {
+  req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, req.success(function(rockets) {
+    const lengthUnit = units.getUnitPref('length').label,
+          massUnit = units.getUnitPref('mass').label;
+    res.render('mystuff/rockets', locals(req, defaults, Object.assign({
       title: 'My Rockets',
       rockets: rockets,
       isDeleted: req.query.result == 'deleted',
@@ -564,9 +575,83 @@ router.get(rocketsLink, authenticated, function(req, res, next) {
       mmtDiameterUnit: 'mm',
       weightUnit: massUnit,
       searchLink,
-    }));
+    }, extra || {})));
   }));
+}
+
+router.get(rocketsLink, authenticated, function(req, res, next) {
+  renderRockets(req, res);
 });
+
+function designUpload() {
+  return fileUpload({
+    limits: { fileSize: MaxDesignFile },
+  });
+}
+
+router.post(rocketsLink, authenticated, designUpload(), function(req, res, next) {
+  let file = req.files && req.files.file;
+  if (Array.isArray(file)) {
+    if (file.length !== 1) {
+      renderRockets(req, res, { errors: ['Drop a single design file.'] });
+      return;
+    }
+    file = file[0];
+  }
+  if (file == null) {
+    renderRockets(req, res, { errors: ['Drop a single design file.'] });
+    return;
+  }
+  if (file.truncated) {
+    renderRockets(req, res, { errors: ['That design file is larger than 5 MB.'] });
+    return;
+  }
+
+  readDesignFile(file).then(function(read) {
+    acceptDesignFile(req, res, file, read);
+  }).catch(next);
+});
+
+function acceptDesignFile(req, res, file, read) {
+  if (read.extracted == null) {
+    renderRockets(req, res, { errors: read.errors });
+    return;
+  }
+
+  const built = rocketdesign.fromDesign(read.extracted, {
+    lengthUnit: units.getUnitPref('length').label,
+    massUnit: units.getUnitPref('mass').label,
+    guideUnit: units.defaultGuideLength().unit,
+    fileName: file.name,
+  });
+  const imported = new req.db.RocketImport({
+    _contributor: req.user._id,
+    token: crypto.randomBytes(16).toString('hex'),
+    note: rocketdesign.prompt(built.missing),
+    name: designFileName(file, read.extracted.format),
+    format: read.extracted.format,
+    mimeType: read.extracted.mimeType,
+    content: read.content,
+    stages: built.rocket.stages,
+    mmrsimShareLink: read.extracted.mmrsimShareLink,
+    notes: read.extracted.mmrsimNotes,
+  });
+
+  imported.save(req.success(function(saved) {
+    holdRocketImport(req, saved);
+    showEditRocket(req, res, {
+      title: 'Add Rocket',
+      isNew: true,
+      rocket: built.rocket,
+      designImport: saved.token,
+      designNote: saved.note,
+      designNotes: saved.notes,
+      designFileName: saved.name,
+      submitLink: '/mystuff/rocket/new/edit.html',
+      cancelLink: rocketsLink,
+    });
+  }));
+}
 
 
 /*
@@ -596,7 +681,7 @@ router.get(searchLink, authenticated, function(req, res, next) {
         template = 'mystuff/publicrockets';
 
   if (criteria > 0) {
-    req.db.Rocket.find(q, undefined, { sort: { updatedAt: -1 } })
+    req.db.Rocket.find(q, schema.RocketListFields, { sort: { updatedAt: -1 } })
                  .populate('_contributor').exec(req.success(function(rockets) {
       rockets.forEach(r => r.copyLink = '/mystuff/rocket/' + r._id + '/copy.html');
       res.render(template, locals(req, defaults, {
@@ -633,6 +718,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
 
       mmtDiameter = units.convertUnitToMKS(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit);
       mmtLength = units.convertUnitToMKS(rocket.mmtLength, 'length', rocket.mmtLengthUnit);
+      fillSimLink(req, rocket);
 
       metadata.getRocketMotors(req, rocket, function(fit) {
         if (fit.count > 0) {
@@ -679,6 +765,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
             editLink: '/mystuff/rocket/' + id + '/edit.html',
             deleteLink: '/mystuff/rocket/' + id + '/delete.html',
             copyLink: '/mystuff/rocket/' + id + '/copy.html',
+            designFileUrl: designFileUrl(rocket),
             guideLink: '/motors/guide.html',
           }));
         } else {
@@ -693,6 +780,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
             editLink: '/mystuff/rocket/' + id + '/edit.html',
             deleteLink: '/mystuff/rocket/' + id + '/delete.html',
             copyLink: '/mystuff/rocket/' + id + '/copy.html',
+            designFileUrl: designFileUrl(rocket),
           }));
         }
       });
@@ -700,6 +788,86 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
   } else {
     res.redirect(303, rocketsLink);
   }
+});
+
+// Nobody waits on this request, so it gets the API's suggested two minutes.
+const SimLinkTimeoutMs = 120 * 1000;
+const simLinksPending = new Set();
+
+// The share link is stored on the design file. A file whose upload did not get
+// one is described in the background when its owner views it, and the link shows
+// on a later view. One request per rocket is in flight at a time, and a file
+// MMRocket Sim refused is not sent again.
+function fillSimLink(req, rocket) {
+  const file = rocket && rocket.designFile;
+  if (file == null || file.content == null || file.mmrsimShareLink || file.mmrsimError)
+    return;
+
+  const key = process.env.MMRSIM_API_KEY;
+  if (typeof key !== 'string' || key.trim() === '')
+    return;
+
+  const id = rocket._id.toString();
+  if (simLinksPending.has(id))
+    return;
+  simLinksPending.add(id);
+
+  designfiles.designLink(file.content, file.name, { timeoutMs: SimLinkTimeoutMs }).then(function(reply) {
+    let update;
+    if (reply.link != null)
+      update = { 'designFile.mmrsimShareLink': reply.link };
+    else if (reply.fileError)
+      update = { 'designFile.mmrsimError': reply.error };
+    if (update == null)
+      return;
+    // only the one field, so a save from the edit form in the meantime is kept
+    return req.db.Rocket.updateOne({ _id: rocket._id, designFile: { $ne: null } }, { $set: update });
+  }).catch(function(err) {
+    console.error('unable to store MMRocket Sim link for rocket ' + id + ': ' + (err && err.message));
+  }).finally(function() {
+    simLinksPending.delete(id);
+  });
+}
+
+function designFileUrl(rocket) {
+  const file = rocket && rocket.designFile;
+  if (file == null || typeof file.name !== 'string' || file.name.trim() === '')
+    return;
+  return '/mystuff/rocket/' + rocket._id + '/design/' + encodeURIComponent(file.name);
+}
+
+function designAttachmentName(name) {
+  let file = typeof name === 'string' ? name.split(/[/\\]/).pop() : '';
+  file = file.replace(/["\r\n]/g, '').trim();
+  return file === '' ? 'design' : file;
+}
+
+/*
+ * /mystuff/rocket/:id/design/:file
+ * Download the design file stored on the rocket.
+ */
+router.get('/mystuff/rocket/:id/design/:file', function(req, res, next) {
+  const id = req.params.id;
+  if (!req.db.isId(id)) {
+    res.status(404).end();
+    return;
+  }
+  req.db.Rocket.findOne({ _id: id }, req.success(function(rocket) {
+    const file = rocket && rocket.designFile;
+    const isOwner = req.user != null && rocket != null &&
+                    req.user._id.toString() == rocket._contributor.toString();
+    if (file == null || file.content == null) {
+      res.status(404).end();
+      return;
+    }
+    if (!rocket.public && !isOwner) {
+      res.status(403).end();
+      return;
+    }
+    res.attachment(designAttachmentName(file.name))
+       .type(file.mimeType || 'application/octet-stream')
+       .send(file.content);
+  }));
 });
 
 /*
@@ -727,6 +895,7 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
           submitLink: '/mystuff/rocket/' + id + '/edit.html',
           adapterLink: '/mystuff/rocket/' + id + '/adapter.html',
           cancelLink: '/mystuff/rocket/' + id + '/',
+          designFileUrl: designFileUrl(rocket),
         }));
       }));
     } else {
@@ -776,7 +945,154 @@ router.get('/updaterocket.jsp', function(req, res, next) {
   }
 });
 
-function doSubmitRocket(req, res, rocket) {
+function showEditRocket(req, res, options) {
+  metadata.getAllMotors(req, function(info) {
+    const rocket = options.rocket;
+    const diameters = info.diametersMM();
+    res.render('mystuff/editrocket', locals(req, defaults, {
+      title: options.title,
+      isNew: options.isNew,
+      rocket: rocket,
+      lengthUnits: units.length,
+      massUnits: units.mass,
+      finishes: metadata.CdFinishes,
+      mmtDiametersMM: diameters,
+      mmtDiameterIsMM: mmtMenu(rocket, diameters),
+      errors: options.errors,
+      designImport: options.designImport,
+      designNote: options.designNote,
+      designNotes: options.designNotes,
+      designFileName: options.designFileName,
+      designFileUrl: options.isNew ? undefined : designFileUrl(rocket),
+      submitLink: options.submitLink,
+      adapterLink: options.adapterLink,
+      cancelLink: options.cancelLink,
+    }));
+  });
+}
+
+// The diameter menu only lists motor diameters. Anything else is typed in.
+function mmtMenu(rocket, diameters) {
+  if (rocket == null || rocket.mmtDiameterUnit !== 'mm' || !(Number(rocket.mmtDiameter) > 0))
+    return false;
+  return diameters.some(d => Number(d) === Number(rocket.mmtDiameter));
+}
+
+// Design files held for add forms not yet saved, one entry per dropped file so
+// forms in several tabs each keep their own. The records expire after a day.
+const MaxHeldImports = 5;
+
+function heldImports(req) {
+  const held = req.session && req.session.rocketImports;
+  return Array.isArray(held) ? held : [];
+}
+
+function holdRocketImport(req, saved) {
+  const held = heldImports(req).concat([{ id: saved._id.toString(), token: saved.token }]);
+  while (held.length > MaxHeldImports)
+    removeRocketImport(req, held.shift());
+  req.session.rocketImports = held;
+}
+
+// Calls done(pending, missing). pending is the held design file the submitted form
+// names. missing is true when the form names one that is no longer held, because
+// it expired or was pushed out by newer drops.
+function loadRocketImport(req, done) {
+  const token = req.body && req.body.designImport;
+  if (typeof token !== 'string' || token === '') {
+    done();
+    return;
+  }
+  const entry = heldImports(req).find(held => held.token === token);
+  if (entry == null || !req.db.isId(entry.id)) {
+    done(undefined, true);
+    return;
+  }
+  req.db.RocketImport.findOne({ _id: entry.id, _contributor: req.user._id }, req.success(function(found) {
+    if (found != null && found.token === token)
+      done(found);
+    else
+      done(undefined, true);
+  }));
+}
+
+// Forget the held design file for a saved form and delete its record.
+function clearRocketImport(req, pending) {
+  if (pending == null)
+    return;
+  const id = pending._id.toString();
+  req.session.rocketImports = heldImports(req).filter(held => held.id !== id);
+  removeRocketImport(req, { id });
+}
+
+function removeRocketImport(req, held) {
+  if (held == null || !req.db.isId(held.id))
+    return;
+  req.db.RocketImport.deleteOne({ _id: held.id, _contributor: req.user._id }).catch(function(err) {
+    console.error('unable to remove held design file ' + held.id + ': ' + (err && err.message));
+  });
+}
+
+function readDesignFile(file) {
+  const content = fileContents(file);
+  const local = readLocalDesign(content, file);
+  if (local.extracted == null)
+    return Promise.resolve({ errors: local.errors });
+  return designfiles.read(local.extracted, content, file && file.name).then(function(extracted) {
+    return { extracted, content };
+  });
+}
+
+function readLocalDesign(content, file) {
+  const error = new errors.Collector();
+  let format = designfiles.guessFormat(content);
+  if (format == null)
+    format = formatFromName(file && file.name);
+  if (format == null)
+    return { errors: ['That file is not an OpenRocket, RockSim, or RASAero design.'] };
+
+  const data = format === 'OpenRocket' ? content : content.toString('utf8');
+  const extracted = designfiles.parseData(format, data, error);
+  if (extracted == null) {
+    const messages = error.errors.map(entry => entry.message);
+    return { errors: messages.length > 0 ? messages : ['Unable to read that design file.'] };
+  }
+  return { extracted };
+}
+
+function formatFromName(name) {
+  if (typeof name !== 'string')
+    return;
+  const match = /\.([^.]+)$/.exec(name.trim());
+  if (match == null)
+    return;
+  const info = designfiles.formatInfo(match[1]);
+  return info && info.format;
+}
+
+function designFileName(file, format) {
+  const name = file && typeof file.name === 'string' ? file.name.trim() : '';
+  if (name !== '')
+    return name;
+  const info = designfiles.formatInfo(format);
+  return 'design' + (info && info.extension ? info.extension : '');
+}
+
+function fileContents(file) {
+  if (file == null || file.data == null)
+    return Buffer.alloc(0);
+  if (Buffer.isBuffer(file.data))
+    return file.data;
+  return Buffer.from(file.data);
+}
+
+const MountFields = ['mmtDiameter', 'mmtDiameterUnit', 'mmtLength', 'mmtLengthUnit', 'mmtCount'];
+
+const launchMountOf = rocketdesign.launchMountOf;
+
+// pending is the held design file for a new rocket, from loadRocketImport(), and
+// importMissing is true when the form named one that is no longer held
+function doSubmitRocket(req, res, rocket, pending, importMissing) {
   var isNew = false, isChanged = false,
       errors = [], url, v;
 
@@ -822,6 +1138,9 @@ function doSubmitRocket(req, res, rocket) {
     isChanged = true;
   }
 
+  // the motor mount fields go to the launch mount, which saving copies onto the rocket
+  const mount = launchMountOf(rocket);
+
   // dimensions with units
   [ 'bodyDiameter',
     'weight',
@@ -830,6 +1149,7 @@ function doSubmitRocket(req, res, rocket) {
     'guideLength',
   ].forEach(function(valueProp) {
     var unitProp = valueProp + 'Unit',
+        target = MountFields.includes(valueProp) ? mount : rocket,
         u, v;
 
     if (req.hasBodyProperty(valueProp)) {
@@ -843,9 +1163,9 @@ function doSubmitRocket(req, res, rocket) {
 
       if (isNaN(v) || v <= 0 || u == null)
         errors.push('Rocket ' + valueProp + ' (with unit) is required.');
-      else if (rocket[valueProp] != v || rocket[unitProp] != u.label) {
-        rocket[valueProp] = v;
-        rocket[unitProp] = u.label;
+      else if (target[valueProp] != v || target[unitProp] != u.label) {
+        target[valueProp] = v;
+        target[unitProp] = u.label;
         isChanged = true;
       }
     }
@@ -855,17 +1175,22 @@ function doSubmitRocket(req, res, rocket) {
   [ 'mmtCount',
     'cd',
   ].forEach(function(p) {
-    var v;
+    var target = MountFields.includes(p) ? mount : rocket,
+        v;
     if (req.hasBodyProperty(p)) {
       v = parseFloat(req.body[p]);
       if (isNaN(v) || v <= 0)
         errors.push('Rocket ' + p + ' is required.');
-      else if (rocket[p] != v) {
-        rocket[p] = v;
+      else if (target[p] != v) {
+        target[p] = v;
         isChanged = true;
       }
     }
   });
+
+  if (isNew && importMissing)
+    errors.push('The design file is no longer held (files wait a day for the form to be saved). ' +
+                'Drop it again, or save the rocket without it.');
 
   if (isNew)
     url = '/mystuff/rocket/new/edit.html';
@@ -873,22 +1198,27 @@ function doSubmitRocket(req, res, rocket) {
     url = '/mystuff/rocket/' + rocket._id + '/edit.html';
 
   if (errors.length > 0) {
-    metadata.getAllMotors(req, function(metadata) {
-      res.render('mystuff/editrocket', locals(req, defaults, {
-        title: isNew ? 'Add Rocket' : 'Edit Rocket',
-        isNew: isNew,
-        rocket: rocket,
-        lengthUnits: units.length,
-        massUnits: units.mass,
-        finishes: metadata.CdFinishes,
-        mmtDiametersMM: metadata.diametersMM(),
-        mmtDiameterIsMM: rocket.mmtDiameterUnit === 'mm',
-        errors: errors,
-        submitLink: url
-      }));
+    // the form reads the rocket's own mount fields; nothing is saved on this path
+    if (mount !== rocket)
+      MountFields.forEach(name => rocket[name] = mount[name]);
+    showEditRocket(req, res, {
+      title: isNew ? 'Add Rocket' : 'Edit Rocket',
+      isNew: isNew,
+      rocket: rocket,
+      errors: errors,
+      designImport: pending && pending.token,
+      designNote: pending && pending.note,
+      designNotes: pending && pending.notes,
+      designFileName: pending && pending.name,
+      submitLink: url,
+      adapterLink: !isNew && rocket._id != null ? '/mystuff/rocket/' + rocket._id + '/adapter.html' : undefined,
+      cancelLink: !isNew && rocket._id != null ? '/mystuff/rocket/' + rocket._id + '/' : rocketsLink,
     });
   } else if (isNew) {
+    if (pending)
+      rocketdesign.applyImport(rocket, pending);
     req.db.Rocket.create(new req.db.Rocket(rocket), req.success(function(updated) {
+      clearRocketImport(req, pending);
       url = '/mystuff/rocket/' + updated._id + '/';
       res.redirect(303, url + '?result=created');
     }));
@@ -915,7 +1245,9 @@ router.post('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, n
         doSubmitRocket(req, res, rocket);
     }));
   } else {
-    doSubmitRocket(req, res);
+    loadRocketImport(req, function(pending, missing) {
+      doSubmitRocket(req, res, undefined, pending, missing);
+    });
   }
 });
 
@@ -967,6 +1299,7 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
         res.redirect(303, rocketsLink);
         return;
       }
+      const adapters = launchMountOf(rocket).adapters;
 
       // get the existing adapter
       if (req.body.index) {
@@ -974,7 +1307,7 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
         if (isNaN(index) || index < 0)
           index = -1;
         else
-          adapter = rocket.adapters[index];
+          adapter = adapters[index];
       }
       if (adapter == null) {
         adapter = {};
@@ -1011,14 +1344,14 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
 
       if (req.hasBodyProperty('remove')) {
         // remove an adapter
-        if (index >= 0 && index < rocket.adapters.length) {
-          rocket.adapters.splice(index, 1);
+        if (index >= 0 && index < adapters.length) {
+          adapters.splice(index, 1);
           isChanged = true;
         }
       } else {
         // add/update an adapter
         if (isNew && isChanged)
-          rocket.adapters.push(adapter);
+          adapters.push(adapter);
       }
 
       if (!isChanged) {

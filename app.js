@@ -6,6 +6,7 @@
 
 const process = require('process'),
       crypto = require('crypto'),
+      fs = require('fs'),
       mongoose = require('mongoose'),
       express = require('express'),
       exphbs = require('exphbs'),
@@ -139,6 +140,15 @@ app.engine('hbs', exphbs);
 app.set('view engine', 'hbs');
 app.locals.operatorEmail = config.operatorEmail;
 
+// public/ is cached for a month, so the site's own script and styles carry a
+// content hash in their URL. A deploy that changes them gets a new URL.
+function assetVersion(file) {
+  const content = fs.readFileSync(path.join(__dirname, 'public', file));
+  return crypto.createHash('sha256').update(content).digest('hex').slice(0, 12);
+}
+app.locals.mainJsVersion = assetVersion('javascripts/main.js');
+app.locals.mainCssVersion = assetVersion('stylesheets/main.css');
+
 // other Express configuration
 app.use(logger('dev'));
 app.use(morgan('combined'));
@@ -200,6 +210,7 @@ const db = Object.create(null, {
   SimFile: { value: schema.SimFileModel(mongoose) },
   SimFileNote: { value: schema.SimFileNoteModel(mongoose) },
   Rocket: { value: schema.RocketModel(mongoose) },
+  RocketImport: { value: schema.RocketImportModel(mongoose) },
   MotorView: { value: schema.MotorViewModel(mongoose) },
   MotorRanking: { value: schema.MotorRankingModel(mongoose) },
   FavoriteMotor: { value: schema.FavoriteMotorModel(mongoose) },
@@ -244,10 +255,19 @@ app.use(function(req, res, next) {
   };
   context.run(store, function() {
     const origRender = res.render.bind(res);
-    res.render = function() {
-      const args = arguments;
-      if (context.getStore() === store)
-        return origRender.apply(res, args);
+    res.render = function(view, options, callback) {
+      if (typeof options === 'function') {
+        callback = options;
+        options = {};
+      } else if (options == null || typeof options !== 'object') {
+        options = {};
+      }
+      // Kept on the template data because drawing the layout can run outside
+      // this request's async context.
+      options._loggedIn = req.user != null;
+      if (req.user && req.user.email)
+        options._userEmail = req.user.email;
+      const args = typeof callback === 'function' ? [view, options, callback] : [view, options];
       return context.run(store, () => origRender.apply(res, args));
     };
 

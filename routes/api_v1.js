@@ -15,6 +15,7 @@ const express = require('express'),
       errors = require('../lib/errors'),
       units = require('../lib/units'),
       metadata = require('../lib/metadata'),
+      schema = require('../database/schema'),
       parsers = require('../simulate/parsers'),
       flightsim = require('../simulate/flightsim'),
       data = require('../render/data'),
@@ -588,7 +589,7 @@ function doGetRockets(req, res, format) {
     let q = { _contributor: user._id };
     if (publicOnly)
       q.public = true;
-    req.db.Rocket.find(q).exec(success(req, res, function(rockets) {
+    req.db.Rocket.find(q, schema.RocketListFields).exec(success(req, res, function(rockets) {
       function send(rockets) {
         format.elementListFull('results', 'rocket', rockets.map(rocket => {
           let info = {

@@ -116,7 +116,7 @@ function doEntryPage(req, res, rockets) {
     let q = { public: true };
     if (req.user != null)
       q._contributor = { $ne: req.user._id };
-    req.db.Rocket.find(q, undefined, { sort: { updatedAt: -1 } })
+    req.db.Rocket.find(q, schema.RocketListFields, { sort: { updatedAt: -1 } })
                  .limit(10)
                  .populate('_contributor').exec(req.success(function(pubRockets) {
       let lengthUnit = units.getUnitPref('length').label,
@@ -238,7 +238,7 @@ function doRocketPage(req, res, rockets, rocket) {
 
 router.get(guidePage, function(req, res, next) {
   if (req.user) {
-    req.db.Rocket.find({ _contributor: req.user._id }, undefined, { sort: { name: 1 } }, req.success(function(rockets) {
+    req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, { sort: { name: 1 } }, req.success(function(rockets) {
       if (req.db.isId(req.query.rocket)) {
         // logged in and have starting rocket
         req.db.Rocket.findOne({ _id: req.query.rocket }, req.success(function(rocket) {
@@ -304,7 +304,7 @@ router.get('/motors/guiderockets.html', function(req, res) {
   const title = "Search Public Rockets";
 
   if (criteria > 0) {
-    req.db.Rocket.find(q, undefined, { sort: { updatedAt: -1 } })
+    req.db.Rocket.find(q, schema.RocketListFields, { sort: { updatedAt: -1 } })
                  .populate('_contributor').exec(req.success(function(rockets) {
       res.render('guide/publicrockets', locals(req, defaults, {
         title,
@@ -776,7 +776,7 @@ function doSummaryPage(req, res, rockets) {
 
 router.get('/motors/guide/:id/summary.html', function(req, res, next) {
   if (req.user) {
-    req.db.Rocket.find({ _contributor: req.user._id }, undefined, { sort: { name: 1 } }, req.success(function(rockets) {
+    req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, { sort: { name: 1 } }, req.success(function(rockets) {
       doSummaryPage(req, res, rockets);
     }));
   } else {
@@ -866,7 +866,7 @@ function doTopPage(req, res, rockets) {
 
 router.get('/motors/guide/:id/top.html', function(req, res) {
   if (req.user) {
-    req.db.Rocket.find({ _contributor: req.user._id }, undefined, { sort: { name: 1 } }, req.success(function(rockets) {
+    req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, { sort: { name: 1 } }, req.success(function(rockets) {
       doTopPage(req, res, rockets);
     }));
   } else {
@@ -895,7 +895,7 @@ function doPlotPage(req, res, rockets) {
 
 router.get('/motors/guide/:id/plot.html', function(req, res) {
   if (req.user) {
-    req.db.Rocket.find({ _contributor: req.user._id }, undefined, { sort: { name: 1 } }, req.success(function(rockets) {
+    req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, { sort: { name: 1 } }, req.success(function(rockets) {
       doPlotPage(req, res, rockets);
     }));
   } else {
@@ -978,7 +978,7 @@ function doCompletePage(req, res, rockets) {
 
 router.get('/motors/guide/:id/complete.html', function(req, res, next) {
   if (req.user) {
-    req.db.Rocket.find({ _contributor: req.user._id }, undefined, { sort: { name: 1 } }, req.success(function(rockets) {
+    req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, { sort: { name: 1 } }, req.success(function(rockets) {
       doCompletePage(req, res, rockets);
     }));
   } else {

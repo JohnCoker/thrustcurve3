@@ -6,9 +6,64 @@
 </div>
 {{/each}}
 
+{{#if isNew}}
+<div class="droptarget" id="design-drop">
+{{#if designFileName}}
+<div class="alert alert-info" role="alert">
+Values were loaded from <strong>{{designFileName}}</strong>. Please review them before submitting.
+{{#if designNote}}{{designNote}}{{/if}}
+</div>
+{{else}}
+<p>Enter the info into the form or <label for="design-file" class="design-file">drop a design file here</label>.</p>
+{{/if}}
+{{/if}}
+
+{{#if designNotes}}
+<div class="alert alert-warning design-notes" role="alert">
+<p>Some values below were calculated by MMRocket Sim, which notes:</p>
+<ul>
+{{#each designNotes}}
+  <li>{{this}}</li>
+{{/each}}
+</ul>
+</div>
+{{/if}}
+
 <form role="form" class="form-horizontal" name="edit-rocket" action="{{submitLink}}" method="post" data-toggle="validator">
+  {{#if designImport}}
+  <input type="hidden" name="designImport" value="{{designImport}}">
+  {{/if}}
+  {{#if isNew}}
   <div class="form-group">
-    <label for="name" class="col-sm-3 control-label">Name</label>
+    <label for="design-file" class="col-sm-3 control-label">Design File</label>
+    <div class="col-sm-9">
+      {{#if designFileName}}
+      <p class="form-control-static">
+        {{designFileName}}&nbsp;&nbsp;<label for="design-file" class="design-file">choose a different file</label>
+      </p>
+      <input id="design-file" type="file" name="file" form="design-upload"
+             accept=".ork,.rkt,.cdx1,.ORK,.RKT,.CDX1" hidden>
+      {{else}}
+      <input id="design-file" type="file" name="file" form="design-upload" class="form-control-static"
+             accept=".ork,.rkt,.cdx1,.ORK,.RKT,.CDX1">
+      {{/if}}
+      <span class="help-block with-errors"></span>
+    </div>
+  </div>
+  {{else}}
+  {{#if designFileUrl}}
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Design File</label>
+    <div class="col-sm-9">
+      <p class="form-control-static design-links">
+        <a href="{{designFileUrl}}"><i class="fa fa-download"></i> {{rocket.designFile.name}}</a>
+      </p>
+    </div>
+  </div>
+  {{/if}}
+  {{/if}}
+  <div class="form-group">
+    <label for="name" class="col-sm-3 control-label">Rocket Name</label>
     <div class="col-sm-9">
       <input type="text" class="form-control" name="name" required
              placeholder="" value="{{rocket.name}}">
@@ -173,6 +228,14 @@
     </div>
   </div>
 </form>
+
+{{#if isNew}}
+<form id="design-upload" action="/mystuff/rockets.html" method="post" enctype="multipart/form-data" hidden></form>
+</div>
+<script type="text/javascript">
+setupDesignDrop('#design-drop', '#design-upload');
+</script>
+{{/if}}
 
 {{#if adapterLink}}
 <h2>Motor Adapters</h2>

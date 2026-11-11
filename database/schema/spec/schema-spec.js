@@ -424,6 +424,197 @@ describe('schemas', function() {
     });
   });
 
+  describe('rocket', function() {
+    var RocketModel;
+
+    beforeAll(function() {
+      RocketModel = mongoose.models.Rocket || schema.RocketModel(mongoose);
+    });
+
+    function baseRocket(extra) {
+      return Object.assign({
+        _contributor: new mongoose.Types.ObjectId(),
+        name: 'Alpha',
+        bodyDiameter: 1,
+        bodyDiameterUnit: 'in',
+        weight: 4,
+        weightUnit: 'oz',
+        cd: 0.5,
+        guideLength: 36,
+        guideLengthUnit: 'in',
+        mmtDiameter: 18,
+        mmtDiameterUnit: 'mm',
+        mmtLength: 3,
+        mmtLengthUnit: 'in',
+        mmtCount: 1,
+      }, extra);
+    }
+
+    it('keeps root mount fields when the rocket has no stages', function(done) {
+      new RocketModel(baseRocket()).save(function(err, rocket) {
+        expect(err).toBeNull();
+        expect(rocket.mmtDiameter).toBe(18);
+        expect(rocket.mmtDiameterUnit).toBe('mm');
+        expect(rocket.mmtDiameterMKS).toBeCloseTo(0.018);
+        expect(rocket.mmtLength).toBe(3);
+        expect(rocket.mmtLengthMKS).toBeCloseTo(0.0762);
+        expect(rocket.mmtCount).toBe(1);
+        expect(rocket.stages.length).toBe(0);
+        done();
+      });
+    });
+
+    it('copies the first stage mount onto the root', function(done) {
+      new RocketModel(baseRocket({
+        stages: [{
+          name: 'Booster',
+          mmts: [{
+            mmtDiameter: 29,
+            mmtDiameterUnit: 'mm',
+            mmtLength: 6,
+            mmtLengthUnit: 'in',
+            mmtCount: 2,
+            adapters: [{
+              mmtDiameter: 24,
+              mmtDiameterUnit: 'mm',
+              mmtLength: 70,
+              mmtLengthUnit: 'mm',
+              weight: 5,
+              weightUnit: 'g',
+            }],
+          }],
+        }],
+      })).save(function(err, rocket) {
+        expect(err).toBeNull();
+        RocketModel.findById(rocket._id).exec(function(err, found) {
+          expect(err).toBeNull();
+          expect(found.mmtDiameter).toBe(29);
+          expect(found.mmtDiameterUnit).toBe('mm');
+          expect(found.mmtDiameterMKS).toBeCloseTo(0.029);
+          expect(found.mmtLength).toBe(6);
+          expect(found.mmtLengthUnit).toBe('in');
+          expect(found.mmtLengthMKS).toBeCloseTo(0.1524);
+          expect(found.stages[0].name).toBe('Booster');
+          expect(found.mmtCount).toBe(2);
+          expect(found.adapters.length).toBe(1);
+          expect(found.adapters[0].mmtDiameter).toBe(24);
+          expect(found.adapters[0].mmtLength).toBe(70);
+          expect(found.adapters[0].weight).toBe(5);
+          expect(found.adapters[0].weightUnit).toBe('g');
+          expect(found.stages[0].mmts[0].mmtDiameterMKS).toBeCloseTo(0.029);
+          expect(found.stages[0].mmts[0].mmtLengthMKS).toBeCloseTo(0.1524);
+          done();
+        });
+      });
+    });
+
+    it('clears the root mount when the first stage has no tube', function(done) {
+      new RocketModel(baseRocket({
+        mmtCount: 3,
+        adapters: [{
+          mmtDiameter: 13,
+          mmtDiameterUnit: 'mm',
+          mmtLength: 1.75,
+          mmtLengthUnit: 'in',
+          weight: 0.1,
+          weightUnit: 'oz',
+        }],
+        stages: [{ name: 'Booster', mmts: [] }],
+      })).save(function(err, rocket) {
+        expect(err).toBeNull();
+        RocketModel.findById(rocket._id).exec(function(err, found) {
+          expect(err).toBeNull();
+          expect(found.mmtDiameter).toBeNull();
+          expect(found.mmtDiameterUnit).toBeNull();
+          expect(found.mmtDiameterMKS).toBeNull();
+          expect(found.mmtLength).toBeNull();
+          expect(found.mmtLengthUnit).toBeNull();
+          expect(found.mmtLengthMKS).toBeNull();
+          expect(found.mmtCount).toBeNull();
+          expect(found.adapters.length).toBe(0);
+          done();
+        });
+      });
+    });
+
+    function stagedRocket() {
+      return baseRocket({
+        stages: [{
+          name: 'Booster',
+          mmts: [{
+            mmtDiameter: 29,
+            mmtDiameterUnit: 'mm',
+            mmtLength: 6,
+            mmtLengthUnit: 'in',
+            mmtCount: 1,
+            adapters: [{ mmtDiameter: 24, mmtDiameterUnit: 'mm', mmtLength: 70, mmtLengthUnit: 'mm' }],
+          }],
+        }],
+      });
+    }
+
+    it('copies an edit and a new adapter on the launch tube onto the root', async function() {
+      const created = await new RocketModel(stagedRocket()).save();
+      const found = await RocketModel.findById(created._id);
+      const mount = found.stages[0].mmts[0];
+      mount.mmtLength = 8;
+      mount.adapters.push({ mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 70, mmtLengthUnit: 'mm' });
+      await found.save();
+
+      const saved = await RocketModel.findById(created._id);
+      expect(saved.mmtLength).toBe(8);
+      expect(saved.mmtLengthMKS).toBeCloseTo(0.2032);
+      expect(saved.adapters.map(adapter => adapter.mmtDiameter)).toEqual([24, 18]);
+      expect(saved.stages[0].mmts[0].mmtLengthMKS).toBeCloseTo(0.2032);
+    });
+
+    it('replaces a change made only to the root mount of a staged rocket', async function() {
+      const created = await new RocketModel(stagedRocket()).save();
+      const found = await RocketModel.findById(created._id);
+      found.mmtLength = 8;
+      found.adapters = [];
+      await found.save();
+
+      const saved = await RocketModel.findById(created._id);
+      expect(saved.mmtLength).toBe(6);
+      expect(saved.adapters.length).toBe(1);
+    });
+  });
+
+  describe('rocketImport', function() {
+    var RocketImportModel;
+
+    beforeAll(function() {
+      RocketImportModel = mongoose.models.RocketImport || schema.RocketImportModel(mongoose);
+    });
+
+    it('holds a design file with its stages and notes', async function() {
+      const created = await new RocketImportModel({
+        _contributor: new mongoose.Types.ObjectId(),
+        token: 'abc123',
+        name: 'Alpha.ork',
+        format: 'OpenRocket',
+        mimeType: 'application/x-openrocket',
+        content: Buffer.from('<openrocket/>'),
+        stages: [{ name: 'Sustainer', mmts: [{ mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtCount: 1 }] }],
+        notes: ['The dry figures include a motor the file did not separate.'],
+      }).save();
+
+      const found = await RocketImportModel.findById(created._id);
+      expect(found.content.toString()).toBe('<openrocket/>');
+      expect(found.stages[0].mmts[0].mmtDiameter).toBe(18);
+      expect(found.notes).toEqual(['The dry figures include a motor the file did not separate.']);
+    });
+
+    it('expires a held design file after a day', async function() {
+      await RocketImportModel.syncIndexes();
+      const indexes = await RocketImportModel.collection.indexes();
+      const ttl = indexes.find(index => index.key.createdAt === 1);
+      expect(ttl).toBeDefined();
+      expect(ttl.expireAfterSeconds).toBe(24 * 60 * 60);
+    });
+  });
+
   describe('permissions', function() {
     describe("getPermissionKey", function() {
       it("missing", function() {

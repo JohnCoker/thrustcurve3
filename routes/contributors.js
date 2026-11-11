@@ -9,6 +9,7 @@ const express = require('express'),
       units = require('../lib/units'),
       metadata = require('../lib/metadata'),
       number = require('../lib/number'),
+      schema = require('../database/schema'),
       locals = require('./locals.js'),
       contributors = require('../lib/contributors');
 
@@ -17,6 +18,13 @@ const defaults = {
 };
 
 const listLink = '/contributors/';
+
+function designFileUrl(rocket) {
+  const file = rocket && rocket.designFile;
+  if (file == null || typeof file.name !== 'string' || file.name.trim() === '')
+    return;
+  return '/mystuff/rocket/' + rocket._id + '/design/' + encodeURIComponent(file.name);
+}
 
 /*
  * /contributors/list.html
@@ -90,7 +98,7 @@ router.get(listLink + ':id/', function(req, res, next) {
             if (m != null)
               simfiles[i]._motor._manufacturer = m;
           }
-          req.db.Rocket.find({ _contributor: contributor._id, public: true }, req.success(function(rockets) {
+          req.db.Rocket.find({ _contributor: contributor._id, public: true }, schema.RocketListFields, req.success(function(rockets) {
             res.render('contributors/details', locals(req, defaults, {
               title: contributor.name,
               contributor: contributor,
@@ -158,6 +166,7 @@ router.get('/contributors/:cid/rockets/:rid', function(req, res, next) {
           manufacturerCount: fit.manufacturers.length,
           singleManufacturer: fit.manufacturers.length == 1 ? fit.manufacturers[0] : undefined,
 
+          designFileUrl: rocket.public ? designFileUrl(rocket) : undefined,
           guideLink: '/motors/guide.html'
         }));
       });

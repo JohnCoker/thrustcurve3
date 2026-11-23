@@ -24,6 +24,9 @@ const _ = require('underscore'),
 const MaxViewed = 100,            // maximum recorded in recent views
       LastViewed = MaxViewed / 4; // threshold for de-duping recorded views
 
+// Defined standard gravity, m/s². Specific impulse in seconds uses this value.
+const StandardGravity = 9.80665;
+
 const defaults = {
   layout: 'motors',
 };
@@ -197,7 +200,7 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
           addNoteLink: '/notes/motor/' + motor._id + '/add.html',
         });
         if (!motor.isp && motor.totalImpulse > 0 && motor.propellantWeight > 0)
-          details.ispEst = motor.totalImpulse / (motor.propellantWeight * 9.8);
+          details.ispEst = motor.totalImpulse / (motor.propellantWeight * StandardGravity);
         if (motor.propellantWeight && motor.totalWeight)
           details.massFrac = motor.propellantWeight / motor.totalWeight;
         if (simfiles.length > 0)

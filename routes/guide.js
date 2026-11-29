@@ -9,23 +9,15 @@ const _ = require('underscore'),
       router = express.Router(),
       async = require('async'),
       units = require('../lib/units'),
-      ErrorCollector = require('../lib/errors').Collector,
       metadata = require('../lib/metadata'),
       schema = require('../database/schema'),
-      parsers = require('../simulate/parsers'),
       flightsim = require('../simulate/flightsim'),
-      analyze = require('../simulate/analyze'),
+      guiderun = require('../simulate/guiderun'),
       spreadsheet = require('../render/spreadsheet'),
       csv = require('../render/csv'),
       graphs = require('../render/graphs'),
       helpers = require('../lib/helpers'),
       locals = require('./locals.js');
-
-const MinThrustWeight = 4.5;
-
-function minAltitude(motor) {
-  return 10.0 * (Math.log(motor.totalImpulse) / Math.log(2));
-}
 
 const defaults = {
   layout: 'motors',
@@ -97,7 +89,7 @@ Object.freeze(RESULT_STATS);
  * Motor guide setup page, renders with guide/entry.hbs or guide/rocket.hbs templates.
  */
 const TEMP_C = 20;
-const STABLE_VEL_MS = 15;
+const STABLE_VEL_MS = flightsim.DefaultConditions.stableVel;
 
 function dfltTemperature(tempUnit) {
   return tempUnit === '℉' ? 75 : TEMP_C;
@@ -558,7 +550,7 @@ function doRunGuide(req, res, rocket) {
                   req.db.SimFile.find({ _motor: { $in: _.pluck(motors, '_id') } })
                     .sort({ updatedAt: -1 })
                     .exec(req.success(function(simfiles) {
-                      var motor, result, motorFiles, simmed, data, simInputs, simOutput, simErrors, i, j;
+                      var motor, result, simInputs, i;
   
                       // for each motor, get what info we can
                       for (i = 0; i < motors.length; i++) {
@@ -570,57 +562,21 @@ function doRunGuide(req, res, rocket) {
                           motorBurnoutMass: cluster * flightsim.motorBurnoutMass(motor)
                         });
   
-                        // set up result info
+                        // set up result info, simulate, and apply the shared pass/fail rules
                         result = {
                           _motor: motor._id,
                           mmt: mmt.name,
                           thrustWeight: (cluster * motor.avgThrust / flightsim.GravityMSL) / (mmtInputs.rocketMass + simInputs.motorInitialMass),
                           recoveredMass: simInputs.rocketMass + simInputs.motorBurnoutMass,
                         };
-  
-                        // for each motor, run the first simulation we can
-                        motorFiles = _.filter(simfiles, function(f) { return f._motor.toString() == motor._id.toString(); });
-                        simmed = false;
-                        for (j = 0; j < motorFiles.length && !simmed; j++) {
-                          // parse the data in the sim file
-                          data = parsers.parseData(motorFiles[j].format, motorFiles[j].data, new ErrorCollector());
-                          if (data != null) {
-                            if (cluster > 1)
-                              data = analyze.scale(data, cluster);
-                            simErrors = new ErrorCollector();
-                            simOutput = flightsim.simulate(simInputs, data, conditions, simErrors);
-                            if (simOutput != null) {
-                              result.simulation = simOutput;
-                              if (result.simulation.apogeeTime > result.simulation.burnoutTime)
-                                result.optimalDelay = result.simulation.apogeeTime - result.simulation.burnoutTime;
-                              simmed = true;
-                            }
-                          }
-                        }
-                        if (simmed)
+                        Object.assign(result, guiderun.simulateMotor(simInputs, motor, simfiles, conditions, cluster));
+                        guiderun.judgeResult(result, motor, conditions);
+                        if (result.simulation)
                           simCount++;
-  
-                        // determine if this motor works or not
-                        if (result.simulation) {
-                          // simulation; check guide velocity and min altitude
-                          let minVel = conditions.stableVel || STABLE_VEL_MS;
-                          if (result.simulation.guideVelocity < minVel)
-                            result.reason = 'slow off guide';
-                          else if (result.simulation.maxAltitude &&
-                                   result.maxAltitude < minAltitude(motor))
-                            result.reason = 'apogee too low';
-                        } else {
-                          // no simulation; check thrust/weight ratio
-                          if (result.ThrustWeight < MinThrustWeight)
-                            result.reason = 'thrust:weight';
-                        }
-                        if (result.reason) {
-                          result.pass = false;
-                          failCount++;
-                        } else {
-                          result.pass = true;
+                        if (result.pass)
                           passCount++;
-                        }
+                        else
+                          failCount++;
                         results.push(result);
                       }
   
@@ -966,7 +922,7 @@ function doCompletePage(req, res, rockets) {
       multiMMT: result.mmts.length > 1,
       adapters: adapters,
       minGuideVelocity: result.conditions.stableVel || STABLE_VEL_MS,
-      minThrustWeight: MinThrustWeight,
+      minThrustWeight: guiderun.MinThrustWeight,
       summaryLink: '/motors/guide/' + result._id + '/summary.html',
       spreadsheetLink: '/motors/guide/' + result._id + '/spreadsheet.xlsx',
       csvLink: '/motors/guide/' + result._id + '/spreadsheet.csv',

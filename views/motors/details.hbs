@@ -359,6 +359,50 @@ thrustCurve($('#thrustcurve'));
 </script>
 {{/if}}
 
+{{#if rockets}}
+<a name="rockets"></a>
+<h2>Your Rockets</h2>
+<p>This motor fits the launch tube of these saved rockets.
+Altitude and velocity are from a quick simulation at sea level.
+<br/>
+Use the <a href="/motors/guide.html">Motor Guide</a> to find more motors for your rockets.
+</p>
+<table id="rocket-list" class="table table-bordered">
+  <thead>
+    <tr>
+     <th>Name</th>
+     <th>Status</th>
+     <th class="number" title="maximum altitude">Altitude</th>
+     <th class="number" title="maximum speed">Velocity</th>
+     <th class="no-sort">Simulation</th>
+    </tr>
+  </thead>
+  <tbody>
+  {{#each rockets}}
+    <tr data-id="{{_id}}">
+      <td><a href="/mystuff/rocket/{{id}}/">{{name}}</a></td>
+      <td class="{{#if fail}}danger{{/if}}" data-sort="{{fail}}">{{#if fail}}{{reason}}{{else}}good{{/if}}</td>
+      <td class="number" data-sort="{{formatSort altitude}}">{{formatAltitude altitude}}</td>
+      <td class="number" data-sort="{{formatSort velocity}}">{{formatVelocity velocity}}</td>
+      <td>
+        <a href="{{detailsLink}}">Details</a>
+        {{#if mmrsimLink}}
+        &nbsp;&bullet;&nbsp;
+        <a href="{{mmrsimLink}}" target="_blank"><i class="fa fa-external-link"></i> MMRocket Sim</a>
+        {{/if}}
+      </td>
+    </tr>
+  {{/each}}
+  </tbody>
+</table>
+<script type="text/javascript">
+setupTable('#rocket-list', {
+  order: [[0, 'asc']],
+  expand: true
+});
+</script>
+{{/if}}
+
 <a name="simfiles"></a>
 <h2>Simulator Files</h2>
 

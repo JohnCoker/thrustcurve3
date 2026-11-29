@@ -154,7 +154,16 @@
 
 </div> <!-- row -->
 
+{{#if summaryLink}}
 <p>
 See the <a href="{{summaryLink}}">summary results</a> for just motors that work or
 the <a href="{{completeLink}}">complete results</a> with all motors.
 </p>
+{{else}}
+<p>
+<a href="{{motorLink manufacturer motor}}">Back to this motor</a>.
+{{#if rocket}}
+You can also <a href="/motors/guide.html?rocket={{rocket.id}}">run the Motor Guide</a> to find more motors.
+{{/if}}
+</p>
+{{/if}}

@@ -18,6 +18,7 @@ const express = require('express'),
       schema = require('../database/schema'),
       parsers = require('../simulate/parsers'),
       flightsim = require('../simulate/flightsim'),
+      guiderun = require('../simulate/guiderun'),
       data = require('../render/data'),
       api1 = require('../lib/api'),
       httpCache = require('../lib/cache');
@@ -789,13 +790,6 @@ router.post(APIPrefix + 'saverockets.xml', xmlParser, function(req, res, _next) 
  * /api/v1/motorguide
  * Find motors that work for a rocket design.
  */
-const MinGuideVelocity = 14.9,
-      MinThrustWeight = 4.5;
-
-function minAltitude(motor) {
-  return 10.0 * (Math.log(motor.totalImpulse) / Math.log(2));
-}
-
 function doMotorGuide(req, res, format) {
   const request = api1.getRequest(req, 'motorguide-request');
   const errs = new errors.Collector();
@@ -872,20 +866,21 @@ function doMotorGuide(req, res, format) {
                 }
               });
 
-              // determine if this motor works or not
+              // determine if this motor works or not (same rules as the site guide)
               let ttw = (motor.avgThrust / flightsim.GravityMSL) / (simInputs.rocketMass + simInputs.motorInitialMass);
+              let judged = guiderun.judgeResult({
+                thrustWeight: ttw,
+                simulation: simulation,
+              }, motor, flightsim.DefaultConditions);
               let result = {};
-              if (simulation != null) {
-                // simulation; check guide velocity and min altitude
-                if (simulation.guideVelocity < MinGuideVelocity)
-                  result.status = 'guide-vel';
-                else if (simulation.maxAltitude > 0 && result.maxAltitude < minAltitude(motor))
-                  result.status = 'too-low';
-              } else {
-                // no simulation; check thrust/weight ratio
-                if (ttw < MinThrustWeight)
-                  result.status = '5-to-1';
-              }
+              if (judged.reason === 'slow off guide')
+                result.status = 'guide-vel';
+              else if (judged.reason === 'apogee too low')
+                result.status = 'too-low';
+              else if (judged.reason === 'thrust:weight')
+                result.status = '5-to-1';
+              else if (judged.reason != null)
+                result.status = judged.reason;
               if (result.status != null) {
                 failedCount++;
               } else {

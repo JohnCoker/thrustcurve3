@@ -18,8 +18,10 @@ const _ = require('underscore'),
       parsers = require('../simulate/parsers'),
       analyze = require('../simulate/analyze'),
       graphs = require('../render/graphs'),
+      guiderun = require('../simulate/guiderun'),
       locals = require('./locals.js'),
-      authorized = require('./authorized.js');
+      authorized = require('./authorized.js'),
+      authenticated = require('./authenticated.js');
 
 const MaxViewed = 100,            // maximum recorded in recent views
       LastViewed = MaxViewed / 4; // threshold for de-duping recorded views
@@ -203,53 +205,76 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
         if (simfiles.length > 0)
           details.thrustCurveLink = req.helpers.motorLink(manufacturer, motor) + 'thrustcurve.svg';
 
-        function finish() {
-          if (req.user) {
-            // check if this is a favorite motor
-            details.username = req.user.name;
-            details.addFavoriteLink = '/mystuff/addfavorite.html?motor=' + motor._id;
-            details.removeFavoriteLink = '/mystuff/removefavorite.html?motor=' + motor._id;
-            req.db.FavoriteMotor.findOne({ _contributor: req.user._id, _motor: motor._id }, req.success(function(favorite) {
-              details.favorite = favorite;
-              res.render('motors/details', details);
-            }));
-          } else {
-            // render the motor details (no user)
-            res.render('motors/details', details);
+        // find rockets this motor fits, then MESS, then render
+        metadata.getMotorMyRockets(req, motor, rockets => {
+          const motorLink = req.helpers.motorLink(manufacturer, motor);
+          if (rockets && rockets.length > 0) {
+            // parse the motor's curves once; each rocket only re-runs the flight sim
+            const curves = guiderun.prepareCurves(simfiles, motor);
+            const motorId = motor._id.toString().toLowerCase();
+            rockets.forEach(rocket => {
+              const run = guiderun.guideOneMotor(rocket, motor, curves);
+              rocket.pass = run.pass;
+              rocket.fail = run.fail;
+              rocket.reason = run.reason;
+              rocket.altitude = run.simulation == null ? undefined : run.simulation.maxAltitude;
+              rocket.velocity = run.simulation == null ? undefined : run.simulation.maxVelocity;
+              rocket.detailsLink = motorLink + 'rocket/' + rocket._id;
+              // MMRocket Sim: store the /describe link, then append &motor=<id> at click time
+              if (rocket.designFile != null && rocket.designFile.mmrsimShareLink)
+                rocket.mmrsimLink = rocket.designFile.mmrsimShareLink + '&motor=' + motorId;
+            });
+            details.rockets = rockets;
           }
-        }
 
-        // get MESS status
-        let url = (MOTORCATO + '/api/1/motor?manufacturer=' + encodeURIComponent(manufacturer.name) +
-                   '&motor=' + motor.commonName);
-        const get = https.get(url, res => {
-          if (res.statusCode != 200)
-            return finish();
-          let data = '';
-          res.on('data', chunk => data += chunk);
-          res.on('end', () => {
-            try {
-              let json = JSON.parse(data);
-              if (json != null && json.result != null) {
-                details.mess = {
-                  failureCount: json.result.failureCount,
-                  searchUrl: MOTORCATO + json.result.searchURL,
-                  reportUrl: (MOTORCATO + '/report?manufacturer=' +
-                              encodeURIComponent(json.result.manufacturer) +
-                              '&motor=' + encodeURIComponent(json.result.motor) +
-                              '&type=' + encodeURIComponent(motor.type)),
-                };
-                if (req.user != null) {
-                  details.mess.reportUrl += ('&name=' + encodeURIComponent(req.user.name) +
-                                             '&email=' + encodeURIComponent(req.user.email));
+          function finish() {
+            if (req.user) {
+              // check if this is a favorite motor
+              details.username = req.user.name;
+              details.addFavoriteLink = '/mystuff/addfavorite.html?motor=' + motor._id;
+              details.removeFavoriteLink = '/mystuff/removefavorite.html?motor=' + motor._id;
+              req.db.FavoriteMotor.findOne({ _contributor: req.user._id, _motor: motor._id }, req.success(function(favorite) {
+                details.favorite = favorite;
+                res.render('motors/details', details);
+              }));
+            } else {
+              // render the motor details (no user)
+              res.render('motors/details', details);
+            }
+          }
+
+          // get MESS status
+          let url = (MOTORCATO + '/api/1/motor?manufacturer=' + encodeURIComponent(manufacturer.name) +
+                     '&motor=' + motor.commonName);
+          const get = https.get(url, res => {
+            if (res.statusCode != 200)
+              return finish();
+            let data = '';
+            res.on('data', chunk => data += chunk);
+            res.on('end', () => {
+              try {
+                let json = JSON.parse(data);
+                if (json != null && json.result != null) {
+                  details.mess = {
+                    failureCount: json.result.failureCount,
+                    searchUrl: MOTORCATO + json.result.searchURL,
+                    reportUrl: (MOTORCATO + '/report?manufacturer=' +
+                                encodeURIComponent(json.result.manufacturer) +
+                                '&motor=' + encodeURIComponent(json.result.motor) +
+                                '&type=' + encodeURIComponent(motor.type)),
+                  };
+                  if (req.user != null) {
+                    details.mess.reportUrl += ('&name=' + encodeURIComponent(req.user.name) +
+                                               '&email=' + encodeURIComponent(req.user.email));
+                  }
                 }
-              }
-            } catch (e) {}
-            finish();
+              } catch (e) {}
+              finish();
+            });
           });
+          get.on('error', e => finish())
+             .end();
         });
-        get.on('error', e => finish())
-           .end();
       }));
     }));
   });
@@ -267,6 +292,35 @@ router.get('/motorsearch.jsp', function(req, res, next) {
   } else {
     res.redirect(301, searchLink);
   }
+});
+
+router.get('/motors/:mfr/:desig/rocket/:rocketId', authenticated, function(req, res, next) {
+  if (!req.db.isId(req.params.rocketId)) {
+    res.status(404).send();
+    return;
+  }
+  getMotor(req, res, true, true, function(motor, manufacturer) {
+    req.db.Rocket.findOne({ _id: req.params.rocketId, _contributor: req.user._id }, req.success(function(rocket) {
+      if (rocket == null) {
+        res.status(404).send();
+        return;
+      }
+      req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: { updatedAt: -1 } }).exec(req.success(function(simfiles) {
+        const run = guiderun.guideOneMotor(rocket, motor, simfiles);
+        run.motor = motor;
+        run.manufacturer = manufacturer;
+        run.rocket = rocket;
+        res.render('guide/details', locals(req, defaults, {
+          title: 'Motor Guide Run Details',
+          rocket: rocket,
+          motor: motor,
+          manufacturer: manufacturer,
+          run: run,
+          rocketLink: '/mystuff/rocket/' + rocket._id + '/',
+        }));
+      }));
+    }));
+  });
 });
 
 router.get('/motors/:mfr/:desig/thrustcurve.svg', function(req, res, next) {

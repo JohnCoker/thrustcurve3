@@ -765,7 +765,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
             editLink: '/mystuff/rocket/' + id + '/edit.html',
             deleteLink: '/mystuff/rocket/' + id + '/delete.html',
             copyLink: '/mystuff/rocket/' + id + '/copy.html',
-            designFileUrl: designFileUrl(rocket),
+            designFileUrl: rocketdesign.designFileUrl(rocket),
             guideLink: '/motors/guide.html',
           }));
         } else {
@@ -780,7 +780,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
             editLink: '/mystuff/rocket/' + id + '/edit.html',
             deleteLink: '/mystuff/rocket/' + id + '/delete.html',
             copyLink: '/mystuff/rocket/' + id + '/copy.html',
-            designFileUrl: designFileUrl(rocket),
+            designFileUrl: rocketdesign.designFileUrl(rocket),
           }));
         }
       });
@@ -829,19 +829,6 @@ function fillSimLink(req, rocket) {
   });
 }
 
-function designFileUrl(rocket) {
-  const file = rocket && rocket.designFile;
-  if (file == null || typeof file.name !== 'string' || file.name.trim() === '')
-    return;
-  return '/mystuff/rocket/' + rocket._id + '/design/' + encodeURIComponent(file.name);
-}
-
-function designAttachmentName(name) {
-  let file = typeof name === 'string' ? name.split(/[/\\]/).pop() : '';
-  file = file.replace(/["\r\n]/g, '').trim();
-  return file === '' ? 'design' : file;
-}
-
 /*
  * /mystuff/rocket/:id/design/:file
  * Download the design file stored on the rocket.
@@ -864,7 +851,7 @@ router.get('/mystuff/rocket/:id/design/:file', function(req, res, next) {
       res.status(403).end();
       return;
     }
-    res.attachment(designAttachmentName(file.name))
+    res.attachment(rocketdesign.attachmentName(file.name))
        .type(file.mimeType || 'application/octet-stream')
        .send(file.content);
   }));
@@ -895,7 +882,7 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
           submitLink: '/mystuff/rocket/' + id + '/edit.html',
           adapterLink: '/mystuff/rocket/' + id + '/adapter.html',
           cancelLink: '/mystuff/rocket/' + id + '/',
-          designFileUrl: designFileUrl(rocket),
+          designFileUrl: rocketdesign.designFileUrl(rocket),
         }));
       }));
     } else {
@@ -963,7 +950,7 @@ function showEditRocket(req, res, options) {
       designNote: options.designNote,
       designNotes: options.designNotes,
       designFileName: options.designFileName,
-      designFileUrl: options.isNew ? undefined : designFileUrl(rocket),
+      designFileUrl: options.isNew ? undefined : rocketdesign.designFileUrl(rocket),
       submitLink: options.submitLink,
       adapterLink: options.adapterLink,
       cancelLink: options.cancelLink,

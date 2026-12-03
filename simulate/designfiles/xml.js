@@ -24,6 +24,12 @@ function flag(value) {
   return ['1', 'true', 'yes'].includes(String(value ?? '').trim().toLowerCase());
 }
 
+function escape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+  })[c]);
+}
+
 function* descendants(el) {
   for (const child of el?.children ?? []) {
     yield child;
@@ -37,4 +43,5 @@ module.exports = {
   number,
   flag,
   descendants,
+  escape,
 };

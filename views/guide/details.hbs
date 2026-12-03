@@ -8,7 +8,12 @@
       <div class="form-group">
         <label class="col-sm-6 control-label">Rocket</label>
         <div class="col-sm-6">
-          <p class="form-control-static"><a href="{{rocketLink}}">{{rocket.name}}</a></p>
+          <p class="form-control-static"><a href="{{rocketLink}}">{{rocket.name}}</a>
+          {{#if designAppLink}}
+          &nbsp;&bullet;&nbsp;
+          <a href="{{designAppLink}}" title="download the design file with this motor"><i class="fa fa-download"></i> {{designAppName}}</a>
+          {{/if}}
+          </p>
         </div>
       </div>
       {{/if}}

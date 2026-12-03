@@ -116,7 +116,7 @@ This rocket was entered by
 {{/if}}
 {{#if designFileUrl}}
 <p class="design-links">
-Design file:&nbsp;
+{{rocket.designFile.format}} design:&nbsp;
 <a href="{{designFileUrl}}"><i class="fa fa-download"></i> {{rocket.designFile.name}}</a>
 {{#if rocket.designFile.mmrsimShareLink}}&nbsp;&bullet;&nbsp;
 <a href="{{rocket.designFile.mmrsimShareLink}}" target="_blank"><i class="fa fa-external-link"></i> Open in MMRocket Sim</a>

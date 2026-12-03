@@ -55,6 +55,25 @@ function parseData(format, data, error) {
   return info.parse(data, error);
 }
 
+// Whether withMotor() can rewrite this format; the format's module decides by
+// exporting withMotor or not.
+function canAddMotor(format) {
+  const info = formatInfo(format);
+  return info != null && typeof info.withMotor === 'function';
+}
+
+// The stored design file rewritten to fly one motor in its launch stage.
+function withMotor(format, data, motor, error) {
+  error ??= () => {};
+
+  const info = formatInfo(format);
+  if (info == null || typeof info.withMotor !== 'function') {
+    error(errors.DATA_FILE_FORMAT, 'unable to add a motor to design file format "{1}"', format);
+    return;
+  }
+  return info.withMotor(data, motor, error);
+}
+
 // The local reading is the design. MMRocket Sim fills whatever that reading
 // left out: dry weight, a Cd the file did not state, body diameter, name, and
 // motor mounts. A value the file already has is kept, except that a Cd taken from
@@ -252,6 +271,18 @@ function blank(value) {
  * launch: true. The same response contributes mmrsimShareLink when it includes one, stored on
  * the design file, and mmrsimNotes, shown on the form. The call gives up after a few seconds.
  *
+ * withMotor() returns a Buffer holding the same design file with its motors, flight configurations,
+ * and simulations replaced by one motor in the launch stage. In OpenRocket that is the launch
+ * stage's mount nearest the motor's diameter. RASAero names motors only in a simulation, so the
+ * result has one simulation with no results. RockSim also names motors only in its simulations,
+ * so the result has one, built from the file's first simulation when it has one, with the motor in
+ * the launch stage's mount nearest its diameter. canAddMotor() says whether a format has a
+ * withMotor(). The motor is
+ * { manufacturer, manufacturerAbbrev, designation, commonName, type, diameter, length, delays }
+ * with lengths in meters. For RASAero, raspName and raspMfg name the motor as its RASP (.eng) data
+ * does, which is how RASAero looks it up, when known. For RockSim, rocksimCode and rocksimMfg
+ * name it as its RockSim engine data does, when known.
+ *
  * RASAero II has no motor-mount tube, so the local result omits stages. The mounts come from
  * MMRocket Sim when that call returns them.
  *
@@ -283,4 +314,6 @@ module.exports = {
   describe: mmrsim.describe,
   designLink: mmrsim.designLink,
   read,
+  canAddMotor,
+  withMotor,
 };

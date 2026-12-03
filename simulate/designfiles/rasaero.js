@@ -7,6 +7,7 @@
 const xmlparser = require('xml-parser');
 const errors = require('../../lib/errors');
 const finish = require('./finish');
+const motorfit = require('./motorfit');
 const xml = require('./xml');
 
 const FORMAT = 'RASAero II';
@@ -100,9 +101,90 @@ function guideLength(root) {
   }
 }
 
+// RASAero names a motor "<name>  (<maker>)" and looks it up by those two in its
+// RASP engine file (rasp.eng). The name and maker from the motor's own RASP data
+// (motor.raspName, motor.raspMfg) match what is pasted into that file. Without
+// them, the codes seen in RASAero files are matched by the first word of
+// ThrustCurve's manufacturer name or abbreviation; another maker goes by its
+// ThrustCurve abbreviation.
+const MakerCodes = {
+  aerotech: 'AT',
+  apogee: 'AP',
+  cesaroni: 'CTI',
+  cti: 'CTI',
+  estes: 'ES',
+  quest: 'QU',
+};
+
+function engineName(motor) {
+  if (motor.raspName && motor.raspMfg)
+    return motor.raspName + '  (' + motor.raspMfg + ')';
+  let code;
+  for (const name of [motor.manufacturer, motor.manufacturerAbbrev]) {
+    const word = String(name ?? '').trim().split(/\s+/)[0].toLowerCase();
+    if (Object.hasOwn(MakerCodes, word)) {
+      code = MakerCodes[word];
+      break;
+    }
+  }
+  code ??= motor.manufacturerAbbrev ?? motor.manufacturer;
+  return motor.designation + '  (' + code + ')';
+}
+
+/*
+ * The design with its simulations replaced by one that flies this motor in the
+ * launch stage: the lower booster when there is one, else the sustainer. RASAero
+ * names motors only in its simulations, so that one is all there is. It states
+ * no launch weights, which in RASAero include the motor.
+ */
+function withMotor(data, motor, error) {
+  if (Buffer.isBuffer(data))
+    data = data.toString('utf8');
+  if (data == null || typeof data !== 'string' || data.trim() === '') {
+    error(errors.DATA_FILE_EMPTY, 'missing data');
+    return;
+  }
+
+  const doc = xmlparser(data.replace(/^\uFEFF/, ''));
+  if (doc?.root == null || !/rasaerodocument$/i.test(doc.root.name)) {
+    error(errors.DATA_FILE_FORMAT, 'design file is not a RASAero II document');
+    return;
+  }
+  const design = xml.child(doc.root, 'RocketDesign') ?? doc.root;
+  const boosters = Math.min(2, (design.children ?? []).filter(el => /^booster$/i.test(el.name)).length);
+  const stage = boosters > 0 ? 'Booster' + boosters : 'Sustainer';
+
+  const close = /<\/[^>]*RASAeroDocument\s*>/i.exec(data);
+  if (close == null) {
+    error(errors.DATA_FILE_FORMAT, 'RASAero II document is not complete');
+    return;
+  }
+  const outer = motorfit.indentAt(data, data.search(/<SimulationList\b/)) || '  ';
+  const lines = [
+    '<SimulationList>',
+    '  <Simulation>',
+    '    <' + stage + 'Engine>' + xml.escape(engineName(motor)) + '</' + stage + 'Engine>',
+    '    <IncludeBooster1>' + (boosters >= 1 ? 'True' : 'False') + '</IncludeBooster1>',
+    '    <IncludeBooster2>' + (boosters >= 2 ? 'True' : 'False') + '</IncludeBooster2>',
+    '  </Simulation>',
+    '</SimulationList>',
+  ];
+  const nl = motorfit.eol(data);
+  const list = lines.map((line, i) => (i === 0 ? '' : outer) + line).join(nl);
+
+  let text = data;
+  const existing = /<SimulationList\s*\/>|<SimulationList\b[^>]*>[\s\S]*?<\/SimulationList>/.exec(text);
+  if (existing != null)
+    text = text.slice(0, existing.index) + list + text.slice(existing.index + existing[0].length);
+  else
+    text = text.slice(0, close.index) + outer + list + nl + text.slice(close.index);
+  return Buffer.from(text, 'utf8');
+}
+
 module.exports = {
   format: FORMAT,
   extension: '.cdx1',
   mimeType: MIME,
   parse,
+  withMotor,
 };

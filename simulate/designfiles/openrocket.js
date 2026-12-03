@@ -4,10 +4,12 @@
  */
 'use strict';
 
+const crypto = require('crypto');
 const zlib = require('zlib');
 const xmlparser = require('xml-parser');
 const errors = require('../../lib/errors');
 const finish = require('./finish');
+const motorfit = require('./motorfit');
 const xml = require('./xml');
 
 const FORMAT = 'OpenRocket';
@@ -97,6 +99,12 @@ function parse(data, error) {
 }
 
 function decode(data, error) {
+  return open(data, error)?.text;
+}
+
+// The XML text and how it was stored: plain text, gzip, or a zip archive, whose
+// entries come along so the archive can be written back with the rest intact.
+function open(data, error) {
   if (data == null || data === '') {
     error(errors.DATA_FILE_EMPTY, 'missing data');
     return;
@@ -105,7 +113,7 @@ function decode(data, error) {
   if (typeof data === 'string') {
     const trimmed = data.replace(/^\uFEFF/, '').trim();
     if (trimmed.startsWith('<'))
-      return trimmed;
+      return { text: trimmed, kind: 'xml' };
     data = Buffer.from(data, 'latin1');
   }
   if (!Buffer.isBuffer(data) || data.length === 0) {
@@ -114,70 +122,148 @@ function decode(data, error) {
   }
   if (data.length >= 2 && data[0] === 0x1f && data[1] === 0x8b) {
     try {
-      return zlib.gunzipSync(data).toString('utf8');
+      return { text: zlib.gunzipSync(data).toString('utf8'), kind: 'gzip' };
     } catch {
       error(errors.DATA_FILE_FORMAT, 'invalid gzip OpenRocket file');
       return;
     }
   }
   if (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b) {
-    const xmlText = unzipDesign(data);
+    const entries = zipEntries(data);
+    const entry = entries && designEntry(entries);
+    const xmlText = entry && readEntry(data, entry);
     if (xmlText == null) {
       error(errors.DATA_FILE_FORMAT, 'OpenRocket archive has no rocket.ork entry');
       return;
     }
-    return xmlText;
+    return { text: xmlText, kind: 'zip', zip: data, entries, entry };
   }
 
   const text = data.toString('utf8').replace(/^\uFEFF/, '').trim();
   if (text.startsWith('<'))
-    return text;
+    return { text, kind: 'xml' };
   error(errors.DATA_FILE_FORMAT, 'design file is not OpenRocket XML or a zip archive');
 }
 
-function unzipDesign(buf) {
+function designEntry(entries) {
+  return entries.find(e => e.name === 'rocket.ork' || e.name.endsWith('/rocket.ork')) ??
+         entries.find(e => e.name.endsWith('.ork') || e.name.endsWith('.xml'));
+}
+
+// The central directory, one record per entry, or null when it is unreadable.
+function zipEntries(buf) {
   const eocd = findEocd(buf);
   if (eocd == null)
     return null;
 
   const count = buf.readUInt16LE(eocd + 10);
   let offset = buf.readUInt32LE(eocd + 16);
-  let fallback = null;
+  const entries = [];
   for (let i = 0; i < count; i++) {
     if (offset + 46 > buf.length || buf.readUInt32LE(offset) !== 0x02014b50)
       return null;
-    const method = buf.readUInt16LE(offset + 10);
-    const compSize = buf.readUInt32LE(offset + 20);
     const nameLen = buf.readUInt16LE(offset + 28);
     const extraLen = buf.readUInt16LE(offset + 30);
     const commentLen = buf.readUInt16LE(offset + 32);
-    const localOff = buf.readUInt32LE(offset + 42);
-    const name = buf.toString('utf8', offset + 46, offset + 46 + nameLen);
-    const preferred = name === 'rocket.ork' || name.endsWith('/rocket.ork');
-    const possible = name.endsWith('.ork') || name.endsWith('.xml');
-    if (preferred || (fallback == null && possible)) {
-      const text = readEntry(buf, localOff, method, compSize);
-      if (text == null)
-        return null;
-      if (preferred)
-        return text;
-      fallback = text;
-    }
+    const nameBytes = buf.subarray(offset + 46, offset + 46 + nameLen);
+    entries.push({
+      name: nameBytes.toString('utf8'),
+      nameBytes,
+      flags: buf.readUInt16LE(offset + 8),
+      method: buf.readUInt16LE(offset + 10),
+      time: buf.readUInt16LE(offset + 12),
+      date: buf.readUInt16LE(offset + 14),
+      crc: buf.readUInt32LE(offset + 16),
+      compSize: buf.readUInt32LE(offset + 20),
+      size: buf.readUInt32LE(offset + 24),
+      localOff: buf.readUInt32LE(offset + 42),
+    });
     offset += 46 + nameLen + extraLen + commentLen;
   }
-  return fallback;
+  return entries;
 }
 
-function readEntry(buf, localOff, method, compSize) {
+function entryData(buf, entry) {
+  const localOff = entry.localOff;
   if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== 0x04034b50)
     return null;
   const nameLen = buf.readUInt16LE(localOff + 26);
   const extraLen = buf.readUInt16LE(localOff + 28);
   const dataStart = localOff + 30 + nameLen + extraLen;
-  const dataEnd = dataStart + compSize;
+  const dataEnd = dataStart + entry.compSize;
   if (dataEnd > buf.length)
     return null;
-  return inflate(buf.subarray(dataStart, dataEnd), method);
+  return buf.subarray(dataStart, dataEnd);
+}
+
+function readEntry(buf, entry) {
+  const slice = entryData(buf, entry);
+  return slice == null ? null : inflate(slice, entry.method);
+}
+
+// The same archive with one entry's contents replaced. The other entries are
+// copied as stored.
+function rezip(buf, entries, replaced, text) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const entry of entries) {
+    let stored, method, crc, size;
+    if (entry === replaced) {
+      const raw = Buffer.from(text, 'utf8');
+      stored = zlib.deflateRawSync(raw);
+      method = 8;
+      crc = zlib.crc32(raw);
+      size = raw.length;
+    } else {
+      stored = entryData(buf, entry);
+      if (stored == null)
+        return null;
+      method = entry.method;
+      crc = entry.crc;
+      size = entry.size;
+    }
+    // sizes are known up front, so no trailing data descriptor
+    const flags = entry.flags & ~0x0008;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(flags, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt16LE(entry.time, 10);
+    local.writeUInt16LE(entry.date, 12);
+    local.writeUInt32LE(crc >>> 0, 14);
+    local.writeUInt32LE(stored.length, 18);
+    local.writeUInt32LE(size, 22);
+    local.writeUInt16LE(entry.nameBytes.length, 26);
+    local.writeUInt16LE(0, 28);
+    locals.push(local, entry.nameBytes, stored);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(flags, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt16LE(entry.time, 12);
+    central.writeUInt16LE(entry.date, 14);
+    central.writeUInt32LE(crc >>> 0, 16);
+    central.writeUInt32LE(stored.length, 20);
+    central.writeUInt32LE(size, 24);
+    central.writeUInt16LE(entry.nameBytes.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, entry.nameBytes);
+
+    offset += local.length + entry.nameBytes.length + stored.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(directory.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, eocd]);
 }
 
 function findEocd(buf) {
@@ -204,28 +290,31 @@ function stageElements(rocket) {
   return (xml.child(rocket, 'subcomponents')?.children ?? []).filter(el => el.name === 'stage');
 }
 
-function mountsOf(stage, error) {
+function mountsOf(stage, error, ordinals) {
   const found = [];
-  gather(stage, 1, found, error);
+  gather(stage, 1, found, error, ordinals);
   return found;
 }
 
-function gather(el, multiplier, found, error) {
+function gather(el, multiplier, found, error, ordinals) {
   const children = el.children ?? [];
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
     const { name } = child;
     if (name === 'podset' || name === 'parallelstage') {
       const copies = count(xml.text(child, 'instancecount'), 1);
-      gather(child, multiplier * copies, found, error);
+      gather(child, multiplier * copies, found, error, ordinals);
       continue;
     }
     if (MountTags.has(name) && xml.child(child, 'motormount') != null) {
       const mmt = toMount(child, multiplier, children, i, error);
-      if (mmt != null)
+      if (mmt != null) {
+        if (ordinals != null)
+          mmt.ordinal = ordinals.get(xml.child(child, 'motormount'));
         found.push(mmt);
+      }
     }
-    gather(child, multiplier, found, error);
+    gather(child, multiplier, found, error, ordinals);
   }
 }
 
@@ -318,9 +407,163 @@ function rodLength(root) {
   }
 }
 
+// Per-configuration elements; all of them name a configid that is removed.
+const ConfigTags = 'motorconfiguration|ignitionconfiguration|deploymentconfiguration|separationconfiguration';
+const ConfigPattern = new RegExp('[ \\t]*<(' + ConfigTags + ')\\b[^>]*?\\/>[ \\t]*\\r?\\n?|' +
+                                 '[ \\t]*<(' + ConfigTags + ')\\b[^>]*>[\\s\\S]*?<\\/\\2>[ \\t]*\\r?\\n?', 'g');
+const MotorPattern = /[ \t]*<motor\b[^>]*?\/>[ \t]*\r?\n?|[ \t]*<motor\b[^>]*>[\s\S]*?<\/motor>[ \t]*\r?\n?/g;
+const Marker = '\u0000motorconfiguration\u0000';
+
+const MotorType = { SU: 'single', reload: 'reload', hybrid: 'hybrid' };
+
+/*
+ * The design with every motor and flight configuration taken out and one new
+ * configuration, the default, that puts this motor in the launch stage's mount
+ * that best fits it. Simulations are dropped, since they name the old
+ * configurations. The result is stored the way the original was (XML, gzip, or
+ * zip, keeping the archive's other entries).
+ */
+function withMotor(data, motor, error) {
+  const opened = open(data, error);
+  if (opened == null)
+    return;
+
+  const doc = xmlparser(opened.text);
+  const rocket = doc?.root?.name === 'openrocket' ? xml.child(doc.root, 'rocket') : null;
+  if (rocket == null) {
+    error(errors.DATA_FILE_FORMAT, 'design file is not an OpenRocket document');
+    return;
+  }
+  const ordinals = new Map();
+  for (const el of xml.descendants(rocket)) {
+    if (el.name === 'motormount')
+      ordinals.set(el, ordinals.size);
+  }
+  const stages = stageElements(rocket);
+  const launch = stages.length > 0 ? mountsOf(stages[stages.length - 1], () => {}, ordinals) : [];
+  const mmt = motorfit.chooseMount(launch, motor);
+  if (mmt == null || mmt.ordinal == null) {
+    error(errors.INVALID_INFO, 'OpenRocket design has no motor mount in the launch stage');
+    return;
+  }
+
+  const id = crypto.randomUUID();
+  // 1.8 and later name when each configuration's motor lights
+  const version = /<openrocket\b[^>]*\bversion=["'](\d+)\.(\d+)/.exec(opened.text);
+  const ignition = version != null && (Number(version[1]) > 1 || Number(version[2]) >= 8);
+  let text = opened.text;
+  const nl = motorfit.eol(text);
+
+  // take out the old motors and configurations, remembering where the first configuration was
+  let marked = false;
+  text = text.replace(ConfigPattern, (match, tag1, tag2) => {
+    if (!marked && (tag1 ?? tag2) === 'motorconfiguration') {
+      marked = true;
+      return match.replace(/<[\s\S]*>/, Marker);
+    }
+    return '';
+  });
+  text = text.replace(MotorPattern, '');
+
+  const rocketAt = text.search(/<rocket\b/);
+  // from 1.8 a configuration lists its stages, and one it leaves out does not fly
+  let configuration = '<motorconfiguration configid="' + id + '" default="true"/>';
+  if (ignition) {
+    const at = marked ? text.indexOf(Marker) : text.indexOf('<referencetype', rocketAt);
+    const indent = at > 0 ? motorfit.indentAt(text, at) : '';
+    configuration = '<motorconfiguration configid="' + id + '" default="true">' + nl +
+                    stages.map((stage, n) => indent + '  <stage number="' + n + '" active="true"/>' + nl).join('') +
+                    indent + '</motorconfiguration>';
+  }
+  if (marked) {
+    text = text.replace(Marker, configuration);
+  } else {
+    const ref = text.indexOf('<referencetype', rocketAt);
+    if (ref > 0) {
+      const indent = motorfit.indentAt(text, ref);
+      text = text.slice(0, ref) + configuration + nl + indent + text.slice(ref);
+    } else {
+      const rocketTag = /<rocket\b[^>]*>/.exec(text.slice(rocketAt));
+      const at = rocketAt + rocketTag.index + rocketTag[0].length;
+      text = text.slice(0, at) + nl + configuration + text.slice(at);
+    }
+  }
+
+  text = addMotor(text, rocketAt, mmt.ordinal, id, motor, ignition, nl, stages.length > 1);
+  if (text == null) {
+    error(errors.INVALID_INFO, 'OpenRocket motor mount not found');
+    return;
+  }
+
+  text = text.replace(/(<simulations\b[^>]*>)[\s\S]*?([ \t]*<\/simulations>)/, (all, start, end) => start + nl + end);
+
+  if (opened.kind === 'gzip')
+    return zlib.gzipSync(Buffer.from(text, 'utf8'));
+  if (opened.kind === 'zip') {
+    const zipped = rezip(opened.zip, opened.entries, opened.entry, text);
+    if (zipped == null)
+      error(errors.DATA_FILE_FORMAT, 'unable to rewrite OpenRocket archive');
+    return zipped ?? undefined;
+  }
+  return Buffer.from(text, 'utf8');
+}
+
+// Put the motor at the end of the nth <motormount> after the start of the rocket.
+// Files from 1.8 on also say when it lights, since the mount may default to never.
+function addMotor(text, from, ordinal, id, motor, ignition, nl, booster) {
+  const pattern = /<motormount\b[^>]*?(\/?)>/g;
+  pattern.lastIndex = from;
+  let found, n = 0;
+  while ((found = pattern.exec(text)) != null) {
+    if (n++ === ordinal)
+      break;
+  }
+  if (found == null)
+    return;
+
+  const outer = motorfit.indentAt(text, found.index);
+  const inner = outer + '  ';
+  const delay = motorfit.delaySeconds(motor, booster);
+  let lines = [
+    '<motor configid="' + id + '">',
+    '  <type>' + (MotorType[motor.type] ?? 'single') + '</type>',
+    // OpenRocket's motors come from ThrustCurve under the short name ("Estes", not "Estes Industries")
+    '  <manufacturer>' + xml.escape(motor.manufacturerAbbrev || motor.manufacturer) + '</manufacturer>',
+    '  <designation>' + xml.escape(motor.designation) + '</designation>',
+    '  <diameter>' + motor.diameter + '</diameter>',
+    '  <length>' + motor.length + '</length>',
+    '  <delay>' + (delay == null ? 'none' : delay.toFixed(1)) + '</delay>',
+    '</motor>',
+  ];
+  if (ignition) {
+    lines = lines.concat([
+      '<ignitionconfiguration configid="' + id + '">',
+      '  <ignitionevent>launch</ignitionevent>',
+      '  <ignitiondelay>0.0</ignitiondelay>',
+      '</ignitionconfiguration>',
+    ]);
+  }
+  const block = lines.map(line => inner + line + nl).join('');
+
+  if (found[1] === '/') {
+    const startTag = found[0].replace(/\s*\/>$/, '>');
+    return text.slice(0, found.index) + startTag + nl + block + outer + '</motormount>' +
+           text.slice(found.index + found[0].length);
+  }
+  const close = text.indexOf('</motormount>', found.index);
+  if (close < 0)
+    return;
+  const lineStart = text.lastIndexOf('\n', close - 1) + 1;
+  const at = /^[ \t]*$/.test(text.slice(lineStart, close)) ? lineStart : close;
+  const lead = at === close ? nl : '';
+  const tail = at === close ? outer : '';
+  return text.slice(0, at) + lead + block + tail + text.slice(at);
+}
+
 module.exports = {
   format: FORMAT,
   extension: '.ork',
   mimeType: MIME,
   parse,
+  withMotor,
 };

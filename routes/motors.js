@@ -19,6 +19,8 @@ const _ = require('underscore'),
       analyze = require('../simulate/analyze'),
       graphs = require('../render/graphs'),
       guiderun = require('../simulate/guiderun'),
+      designfiles = require('../simulate/designfiles'),
+      rocketdesign = require('../lib/rocketdesign'),
       locals = require('./locals.js'),
       authorized = require('./authorized.js'),
       authenticated = require('./authenticated.js');
@@ -223,6 +225,8 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
               // MMRocket Sim: store the /describe link, then append &motor=<id> at click time
               if (rocket.designFile != null && rocket.designFile.mmrsimShareLink)
                 rocket.mmrsimLink = rocket.designFile.mmrsimShareLink + '&motor=' + motorId;
+              // the design file itself, rewritten to fly this motor
+              Object.assign(rocket, designWithMotorLinks(motorLink, rocket));
             });
             details.rockets = rockets;
           }
@@ -310,15 +314,68 @@ router.get('/motors/:mfr/:desig/rocket/:rocketId', authenticated, function(req, 
         run.motor = motor;
         run.manufacturer = manufacturer;
         run.rocket = rocket;
-        res.render('guide/details', locals(req, defaults, {
+        res.render('guide/details', locals(req, defaults, Object.assign({
           title: 'Motor Guide Run Details',
           rocket: rocket,
           motor: motor,
           manufacturer: manufacturer,
           run: run,
           rocketLink: '/mystuff/rocket/' + rocket._id + '/',
-        }));
+        }, designWithMotorLinks(req.helpers.motorLink(manufacturer, motor), rocket))));
       }));
+    }));
+  });
+});
+
+// designAppLink and designAppName for a rocket whose design file can be rewritten
+// to fly this motor (see designfiles.canAddMotor)
+function designWithMotorLinks(motorLink, rocket) {
+  const file = rocket && rocket.designFile;
+  if (file == null || !designfiles.canAddMotor(file.format))
+    return {};
+  return {
+    designAppLink: motorLink + 'rocket/' + rocket._id + '/design',
+    designAppName: file.format,
+  };
+}
+
+/*
+ * /motors/:mfr/:desig/rocket/:rocketId/design
+ * Download the rocket's design file with its motors replaced by this one.
+ */
+router.get('/motors/:mfr/:desig/rocket/:rocketId/design', function(req, res, next) {
+  if (!req.db.isId(req.params.rocketId)) {
+    res.status(404).send();
+    return;
+  }
+  getMotor(req, res, false, false, function(motor, manufacturer) {
+    req.db.Rocket.findOne({ _id: req.params.rocketId }, req.success(function(rocket) {
+      const file = rocket && rocket.designFile;
+      if (file == null || file.content == null || !designfiles.canAddMotor(file.format)) {
+        res.status(404).send();
+        return;
+      }
+      const isOwner = req.user != null && req.user._id.toString() == rocket._contributor.toString();
+      if (!rocket.public && !isOwner) {
+        res.status(403).send();
+        return;
+      }
+
+      function send(simfiles) {
+        const download = rocketdesign.motorDownload(rocket, manufacturer, motor, simfiles);
+        if (download.status != null) {
+          res.status(download.status).type('text/plain').send(download.message || '');
+          return;
+        }
+        res.attachment(download.name).type(download.type).send(download.content);
+      }
+      const dataFormat = rocketdesign.engineDataFormat(rocket);
+      if (dataFormat != null) {
+        req.db.SimFile.find({ _motor: motor._id, format: dataFormat }, undefined, { sort: { updatedAt: -1 } })
+          .exec(req.success(send));
+      } else {
+        send([]);
+      }
     }));
   });
 });

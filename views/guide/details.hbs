@@ -108,6 +108,22 @@
           <p class="form-control-static">{{formatVelocity run.simulation.maxVelocity}}</p>
         </div>
       </div>
+      {{#if run.simulation.maxMach}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Max. Mach</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatMach run.simulation.maxMach}}</p>
+        </div>
+      </div>
+      {{/if}}
+      {{#if run.simulation.transonicDrag}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Drag Above Mach 0.8</label>
+        <div class="col-sm-6">
+          <p class="form-control-static" title="share of the energy lost to drag while above Mach 0.8, where this simulation underestimates drag">{{formatPercent run.simulation.transonicDrag}}</p>
+        </div>
+      </div>
+      {{/if}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Max. Acceleration</label>
         <div class="col-sm-6">
@@ -123,7 +139,7 @@
       <div class="form-group">
         <label class="col-sm-6 control-label">Max. Altitude</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{formatAltitude run.simulation.maxAltitude}}</p>
+          <p class="form-control-static">{{formatAltitude run.simulation.maxAltitude}}{{#if run.transonic}}<sup>*</sup>{{/if}}</p>
         </div>
       </div>
       <div class="form-group">
@@ -132,6 +148,9 @@
           <p class="form-control-static">{{formatImpulse run.simulation.integratedImpulse}}</p>
         </div>
       </div>
+      {{#if run.transonic}}
+      <p class="help-block"><sup>*</sup> Max. altitude is likely high, since this simulation does not model transonic drag.</p>
+      {{/if}}
       {{else}}
       <p>No simulation run</p>
       {{/if}}

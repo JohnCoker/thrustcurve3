@@ -152,7 +152,7 @@ const MOTORCATO = 'https://www.motorcato.org';
 
 router.get('/motors/:mfr/:desig/', function(req, res, next) {
   getMotor(req, res, true, true, function(motor, manufacturer, info) {
-    req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: { updatedAt: -1 } }).populate('_contributor').exec(req.success(function(simfiles) {
+    req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: guiderun.NewestFirst }).populate('_contributor').exec(req.success(function(simfiles) {
       req.db.MotorNote.find({ _motor: motor._id }, undefined, { sort: { updatedAt: -1 } }).populate('_contributor').exec(req.success(function(notes) {
         var initialThrust, parsed, stats, n, i;
 
@@ -211,11 +211,12 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
         metadata.getMotorMyRockets(req, motor, rockets => {
           const motorLink = req.helpers.motorLink(manufacturer, motor);
           if (rockets && rockets.length > 0) {
-            // parse the motor's curves once; each rocket only re-runs the flight sim
-            const curves = guiderun.prepareCurves(simfiles, motor);
+            // pick and parse the motor's curve once; each rocket only re-runs the flight sim
+            const chosen = guiderun.representativeDataFile(motor, simfiles);
+            const curve = chosen && chosen.data;
             const motorId = motor._id.toString().toLowerCase();
             rockets.forEach(rocket => {
-              const run = guiderun.guideOneMotor(rocket, motor, curves);
+              const run = guiderun.guideOneMotor(rocket, motor, curve);
               rocket.pass = run.pass;
               rocket.fail = run.fail;
               rocket.reason = run.reason;
@@ -309,7 +310,7 @@ router.get('/motors/:mfr/:desig/rocket/:rocketId', authenticated, function(req, 
         res.status(404).send();
         return;
       }
-      req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: { updatedAt: -1 } }).exec(req.success(function(simfiles) {
+      req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: guiderun.NewestFirst }).exec(req.success(function(simfiles) {
         const run = guiderun.guideOneMotor(rocket, motor, simfiles);
         run.motor = motor;
         run.manufacturer = manufacturer;
@@ -371,7 +372,7 @@ router.get('/motors/:mfr/:desig/rocket/:rocketId/design', function(req, res, nex
       }
       const dataFormat = rocketdesign.engineDataFormat(rocket);
       if (dataFormat != null) {
-        req.db.SimFile.find({ _motor: motor._id, format: dataFormat }, undefined, { sort: { updatedAt: -1 } })
+        req.db.SimFile.find({ _motor: motor._id, format: dataFormat }, undefined, { sort: guiderun.NewestFirst })
           .exec(req.success(send));
       } else {
         send([]);
@@ -382,12 +383,9 @@ router.get('/motors/:mfr/:desig/rocket/:rocketId/design', function(req, res, nex
 
 router.get('/motors/:mfr/:desig/thrustcurve.svg', function(req, res, next) {
   getMotor(req, res, true, true, function(motor, manufacturer) {
-    req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: { updatedAt: -1 } }).exec(req.success(function(simfiles) {
-      let data = simfiles.reduce((prev, simfile) => {
-        if (prev != null)
-          return prev;
-        return parsers.parseData(simfile.format, simfile.data, new errors.Collector());
-      }, null);
+    req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: guiderun.NewestFirst }).exec(req.success(function(simfiles) {
+      const chosen = guiderun.representativeDataFile(motor, simfiles);
+      const data = chosen && chosen.data;
       if (data == null) {
         res.status(400).send('no simfiles to graph');
         return;
@@ -1262,16 +1260,12 @@ router.get(comp_thrustCurveImg, function(req, res, next) {
   var ids = req.query.motors;
   if (ids && ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName burnTime').exec(req.success(function(motors) {
-      req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: { updatedAt: -1 } }).exec(req.success(function(simfiles) {
-        var i, j;
+      req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: guiderun.NewestFirst }).exec(req.success(function(simfiles) {
+        var i;
 
         for (i = 0; i < motors.length; i++) {
-          for (j = 0; j < simfiles.length; j++) {
-            if (simfiles[j]._motor.toString() == motors[i]._id.toString()) {
-              motors[i].data = parsers.parseData(simfiles[j].format, simfiles[j].data, new errors.Collector());
-              break;
-            }
-          }
+          const chosen = guiderun.representativeDataFile(motors[i], simfiles);
+          motors[i].data = chosen && chosen.data;
         }
         graphs.sendThrustCurveComparison(res, {
           motors: motors,
@@ -1341,22 +1335,19 @@ function merge(req, res, params, submit) {
         ids.push(input.motor._id);
     });
     if (submit && allErrors.length === 0) {
-      req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: { updatedAt: -1 } })
+      req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: guiderun.NewestFirst })
                     .exec(req.success(function(simfiles) {
         inputs.forEach(input => {
-          let file = simfiles.find(f => f._motor.toString() == input.motorId);
-          if (file == null)
+          let e = new errors.Collector();
+          let chosen = guiderun.representativeDataFile(input.motor, simfiles, e);
+          if (chosen) {
+            input.file = chosen.file;
+            input.info = chosen.data.info;
+            input.points = chosen.data.points;
+          } else if (e.hasErrors()) {
+            e.errors.forEach(info => allErrors.push(input.motor.designation + ': ' + info.message + '.'));
+          } else {
             allErrors.push('No simulator file for ' + input.motor.designation + '.');
-          else {
-            input.file = file;
-            let e = new errors.Collector();
-            let parsed = parsers.parseData(file.format, file.data, e);
-            if (parsed) {
-              input.info = parsed.info;
-              input.points = parsed.points;
-            } else {
-              e.errors.forEach(info => allErrors.push(input.motor.designation + ': ' + info.message + '.'));
-            }
           }
         });
         if (allErrors.length === 0) {

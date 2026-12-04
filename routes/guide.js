@@ -391,34 +391,14 @@ function doRunGuide(req, res, rocket) {
   metadata.getAvailableMotors(req, function(available) {
     var errors = [], warnings = [],
         inputs, cluster, conditions,
-        mmts, steps, results, totalFit, totalSim, totalFail, totalPass, g, i;
+        mmts, steps, results, totalFit, totalSim, totalFail, totalPass, i;
 
     // collect rocket inputs
-    inputs = {};
-    inputs.rocketMass = units.convertUnitToMKS(rocket.weight, 'mass', rocket.weightUnit);
-    if (inputs.rocketMass == null || isNaN(inputs.rocketMass) || inputs.rocketMass <= 0)
-      errors.push('No rocket dry weight specified.');
-
-    inputs.bodyDiameter = units.convertUnitToMKS(rocket.bodyDiameter, 'length', rocket.bodyDiameterUnit);
-    if (inputs.bodyDiameter == null || isNaN(inputs.bodyDiameter) || inputs.bodyDiameter <= 0)
-      errors.push('No rocket body diameter specified.');
-
-    inputs.cd = rocket.cd;
-    if (inputs.cd == null || isNaN(inputs.cd) || inputs.cd < 0.1)
-      errors.push('No rocket coefficient of drag specified.');
-
-    inputs.guideLength = units.convertUnitToMKS(rocket.guideLength, 'length', rocket.guideLengthUnit);
-    if (inputs.guideLength == null || isNaN(inputs.guideLength) || inputs.guideLength <= 0) {
-      g = units.defaultGuideLength();
-      inputs.guideLength = g.mks;
-      warnings.push('No guide length specified; using ' + units.formatUnit(g.value, 'length', g.unit) + '.');
-    }
-
-    if (rocket.mmtCount > 1.5)
-      cluster = inputs.cluster = Math.round(rocket.mmtCount);
-    else
-      cluster = 1;
-
+    var built = guiderun.rocketInputs(rocket);
+    inputs = built.inputs;
+    cluster = built.cluster;
+    Array.prototype.push.apply(errors, built.errors);
+    Array.prototype.push.apply(warnings, built.warnings);
     Object.freeze(inputs);
 
     // collect launch conditions
@@ -541,36 +521,22 @@ function doRunGuide(req, res, rocket) {
               req.db.Motor.find(query)
                 .sort({ totalImpulse: 1 })
                 .exec(req.success(function(motors) {
-                  var mmtInputs, simCount = 0, passCount = 0, failCount = 0;
-  
-                  // adjust inputs to account for MMT weight (in case of adapter)
-                  mmtInputs = _.extend({}, inputs, { rocketMass: inputs.rocketMass + cluster * mmt.weight });
+                  var simCount = 0, passCount = 0, failCount = 0;
   
                   // query all sim files for the motors that fit
                   req.db.SimFile.find({ _motor: { $in: _.pluck(motors, '_id') } })
-                    .sort({ updatedAt: -1 })
+                    .sort(guiderun.NewestFirst)
                     .exec(req.success(function(simfiles) {
-                      var motor, result, simInputs, i;
-  
+                      var motor, result, i;
+                      var filesFor = guiderun.simfilesByMotor(simfiles);
+
                       // for each motor, get what info we can
                       for (i = 0; i < motors.length; i++) {
                         motor = motors[i];
-  
-                        // simulation inputs for this motor
-                        simInputs = _.extend({}, mmtInputs, {
-                          motorInitialMass: cluster * flightsim.motorInitialMass(motor),
-                          motorBurnoutMass: cluster * flightsim.motorBurnoutMass(motor)
-                        });
-  
-                        // set up result info, simulate, and apply the shared pass/fail rules
-                        result = {
-                          _motor: motor._id,
-                          mmt: mmt.name,
-                          thrustWeight: (cluster * motor.avgThrust / flightsim.GravityMSL) / (mmtInputs.rocketMass + simInputs.motorInitialMass),
-                          recoveredMass: simInputs.rocketMass + simInputs.motorBurnoutMass,
-                        };
-                        Object.assign(result, guiderun.simulateMotor(simInputs, motor, simfiles, conditions, cluster));
-                        guiderun.judgeResult(result, motor, conditions);
+
+                        // simulate and apply the shared pass/fail rules
+                        result = Object.assign({ _motor: motor._id, mmt: mmt.name },
+                                               guiderun.runMotor(inputs, cluster, mmt, motor, filesFor(motor), conditions));
                         if (result.simulation)
                           simCount++;
                         if (result.pass)

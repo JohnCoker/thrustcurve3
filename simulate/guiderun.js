@@ -13,6 +13,18 @@ const units = require('../lib/units'),
 
 const MinThrustWeight = 4.5;
 
+// Sim-file query order wherever one file is picked for a motor: newest first,
+// with _id breaking ties (bulk imports share an updatedAt), so every page and
+// the API choose the same file.
+const NewestFirst = Object.freeze({ updatedAt: -1, _id: -1 });
+
+// Drag rises from about Mach 0.8 (flightsim.DragRiseMach) and steeply from about
+// 0.95, which the flight sim does not model, so results that fast are optimistic.
+// Flights peaking just above 0.8 lose little, so the flag starts at 0.9; the
+// simulation's transonicDrag gives the share of drag affected. This only flags
+// results; it is not a failure.
+const TransonicMach = 0.9;
+
 // Same floor the motor guide has long used: 10m times the impulse class (log2 of N·s).
 function minAltitude(motor) {
   return 10.0 * (Math.log(motor.totalImpulse) / Math.log(2));
@@ -23,6 +35,7 @@ function minAltitude(motor) {
  * optionally simulation. conditions.stableVel defaults to the flight-sim default.
  * When requireSimulation is set, a motor with enough thrust but no usable curve
  * fails as "no simulation"; the full guide leaves those as a pass.
+ * transonic is set when the simulation reached TransonicMach.
  */
 function judgeResult(result, motor, conditions, options) {
   conditions = conditions || flightsim.DefaultConditions;
@@ -45,57 +58,115 @@ function judgeResult(result, motor, conditions, options) {
 
   result.pass = result.reason == null;
   result.fail = !result.pass;
+  result.transonic = result.simulation != null && result.simulation.maxMach >= TransonicMach;
   return result;
 }
 
 /*
- * Parse a motor's simfiles once for reuse across several rockets. Returns the
- * successfully parsed thrust curves in file order. Pass the result to
- * guideOneMotor / simulateMotor instead of the raw simfile docs.
+ * The data file that stands for a motor wherever one is needed: the guide and
+ * motor-page simulations, the motor's thrust-curve graph, and curve comparison
+ * and merging. Today that is the first of the motor's files, in the order given
+ * (query with NewestFirst), that parses into a thrust curve the simulator can
+ * use. Change the rule here to change it everywhere. (The per-manufacturer
+ * download skips this and takes the newest file of its format, unparsed.)
+ *
+ * simfiles may include other motors' files, which are skipped; _motor may be
+ * an id or a populated doc. Files are parsed only until one is usable, since
+ * parsing (RockSim XML especially) costs more than a simulation. When none is
+ * usable and error (a Collector) is given, it gets the first file's errors.
+ *
+ * Returns { file, data } or undefined.
  */
-function prepareCurves(simfiles, motor) {
-  const curves = [];
-  simfilesFor(motor, simfiles).forEach(file => {
-    const data = parsers.parseData(file.format, file.data, new errors.Collector());
-    if (data != null)
-      curves.push(data);
-  });
-  return curves;
-}
-
-function isPreparedCurves(list) {
-  return Array.isArray(list) &&
-         (list.length < 1 || (list[0] != null && Array.isArray(list[0].points)));
+function representativeDataFile(motor, simfiles, error) {
+  let firstErrors;
+  for (const file of simfilesFor(motor, simfiles)) {
+    const e = new errors.Collector();
+    const data = parsers.parseData(file.format, file.data, e);
+    if (data != null && analyze.stats(data, e) != null)
+      return { file, data };
+    if (firstErrors == null)
+      firstErrors = e.errors;
+  }
+  if (error != null && firstErrors != null)
+    firstErrors.forEach(info => error.errors.push(info));
+  return undefined;
 }
 
 /*
- * Run the first usable curve for a motor. curvesOrFiles may be prepareCurves
- * output or raw simfile docs. cluster > 1 scales a copy of the curve; the
- * masses on simInputs are left as the caller set them.
+ * Simulate a motor's thrust curve. dataOrFiles is either the parsed curve
+ * (representativeDataFile().data, when simulating one motor for many rockets)
+ * or simfile docs to pick it from. Given files, the first one (in the order
+ * given) that parses and simulates is used: the same file as
+ * representativeDataFile, unless the simulator rejects that file's curve, in
+ * which case the next file is tried. cluster > 1 scales a copy of the curve;
+ * the masses on simInputs are left as the caller set them.
  * Returns { simulation, optimalDelay } or {}.
  */
-function simulateMotor(simInputs, motor, curvesOrFiles, conditions, cluster) {
+function simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster) {
   conditions = conditions || flightsim.DefaultConditions;
   if (!(cluster > 1))
     cluster = 1;
 
-  const curves = isPreparedCurves(curvesOrFiles)
-    ? curvesOrFiles
-    : prepareCurves(curvesOrFiles, motor);
-
-  for (let i = 0; i < curves.length; i++) {
-    let data = curves[i];
+  function run(data) {
     if (cluster > 1)
       data = analyze.scale(data, cluster);
-    const simulation = flightsim.simulate(simInputs, data, conditions, new errors.Collector());
-    if (simulation == null)
-      continue;
-    const out = { simulation };
-    if (simulation.apogeeTime > simulation.burnoutTime)
-      out.optimalDelay = simulation.apogeeTime - simulation.burnoutTime;
-    return out;
+    const e = new errors.Collector();
+    return { simulation: flightsim.simulate(simInputs, data, conditions, e), e };
   }
-  return {};
+
+  let simulation;
+  if (Array.isArray(dataOrFiles)) {
+    // parse lazily; the simulator checks the curve itself (no separate stats pass)
+    for (const file of simfilesFor(motor, dataOrFiles)) {
+      const data = parsers.parseData(file.format, file.data, new errors.Collector());
+      if (data == null)
+        continue;
+      const tried = run(data);
+      simulation = tried.simulation;
+      // only a bad curve is worth trying the next file for; bad rocket info fails them all
+      if (simulation != null || !tried.e.errors.some(info => info.code === errors.BAD_MOTOR_DATA))
+        break;
+    }
+  } else if (dataOrFiles != null) {
+    simulation = run(dataOrFiles).simulation;
+  }
+  if (simulation == null)
+    return {};
+  const out = { simulation };
+  if (simulation.apogeeTime > simulation.burnoutTime)
+    out.optimalDelay = simulation.apogeeTime - simulation.burnoutTime;
+  return out;
+}
+
+/*
+ * Run one motor in one mount: the shared core of the motor guide, the
+ * single-motor run and the API guide. inputs are rocketInputs().inputs (MKS);
+ * the mount's weight (an adapter's) is added once per cluster motor and the
+ * motor's masses and thrust curve are scaled by cluster. options.requireSimulation
+ * is passed to judgeResult.
+ *
+ * {
+ *   thrustWeight, recoveredMass, simulation, optimalDelay,
+ *   pass, fail, reason, transonic
+ * }
+ */
+function runMotor(inputs, cluster, mmt, motor, dataOrFiles, conditions, options) {
+  conditions = conditions || flightsim.DefaultConditions;
+  if (!(cluster > 1))
+    cluster = 1;
+
+  const simInputs = Object.assign({}, inputs, {
+    rocketMass: inputs.rocketMass + cluster * ((mmt && mmt.weight) || 0),
+    motorInitialMass: cluster * flightsim.motorInitialMass(motor),
+    motorBurnoutMass: cluster * flightsim.motorBurnoutMass(motor),
+  });
+  const result = {
+    thrustWeight: (cluster * motor.avgThrust / flightsim.GravityMSL) /
+                  (simInputs.rocketMass + simInputs.motorInitialMass),
+    recoveredMass: simInputs.rocketMass + simInputs.motorBurnoutMass,
+  };
+  Object.assign(result, simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster));
+  return judgeResult(result, motor, conditions, options);
 }
 
 /*
@@ -104,15 +175,15 @@ function simulateMotor(simInputs, motor, curvesOrFiles, conditions, cluster) {
  * it; otherwise the first adapter that fits. Launch conditions are the guide
  * defaults (sea level, 20°C, 15m/s off the guide).
  *
- * curvesOrFiles may be prepareCurves output (preferred when simulating the
- * same motor for many rockets) or raw simfile docs.
+ * dataOrFiles is a parsed curve (representativeDataFile().data, preferred when
+ * simulating the same motor for many rockets) or raw simfile docs.
  *
  * {
- *   pass, fail, reason, mmt, thrustWeight,
+ *   pass, fail, reason, transonic, mmt, thrustWeight, recoveredMass,
  *   simulation, optimalDelay
  * }
  */
-function guideOneMotor(rocket, motor, curvesOrFiles) {
+function guideOneMotor(rocket, motor, dataOrFiles) {
   const built = rocketInputs(rocket);
   const mmt = mountForMotor(rocket, motor);
   const result = {
@@ -128,29 +199,20 @@ function guideOneMotor(rocket, motor, curvesOrFiles) {
     return result;
   }
 
-  const cluster = built.cluster;
-  const rocketMass = built.inputs.rocketMass + cluster * (mmt.weight || 0);
-  const motorInitialMass = cluster * flightsim.motorInitialMass(motor);
-  const motorBurnoutMass = cluster * flightsim.motorBurnoutMass(motor);
-  const simInputs = {
-    rocketMass: rocketMass,
-    bodyDiameter: built.inputs.bodyDiameter,
-    cd: built.inputs.cd,
-    guideLength: built.inputs.guideLength,
-    motorInitialMass: motorInitialMass,
-    motorBurnoutMass: motorBurnoutMass,
-  };
-
-  result.thrustWeight = (cluster * motor.avgThrust / flightsim.GravityMSL) /
-                         (rocketMass + motorInitialMass);
-  Object.assign(result, simulateMotor(simInputs, motor, curvesOrFiles,
-                                      flightsim.DefaultConditions, cluster));
-  return judgeResult(result, motor, flightsim.DefaultConditions, { requireSimulation: true });
+  return Object.assign(result, runMotor(built.inputs, built.cluster, mmt, motor, dataOrFiles,
+                                        flightsim.DefaultConditions, { requireSimulation: true }));
 }
 
+/*
+ * Collect a rocket's guide inputs in MKS from its stored or entered values.
+ * A missing guide length falls back to the default, with a warning.
+ *
+ * { inputs, cluster, errors, warnings }
+ */
 function rocketInputs(rocket) {
   const inputs = {};
   const problems = [];
+  const warnings = [];
 
   inputs.rocketMass = units.convertUnitToMKS(rocket.weight, 'mass', rocket.weightUnit);
   if (!(inputs.rocketMass > 0))
@@ -165,8 +227,11 @@ function rocketInputs(rocket) {
     problems.push('No rocket coefficient of drag specified.');
 
   inputs.guideLength = units.convertUnitToMKS(rocket.guideLength, 'length', rocket.guideLengthUnit);
-  if (!(inputs.guideLength > 0))
-    inputs.guideLength = units.defaultGuideLength().mks;
+  if (!(inputs.guideLength > 0)) {
+    const g = units.defaultGuideLength();
+    inputs.guideLength = g.mks;
+    warnings.push('No guide length specified; using ' + units.formatUnit(g.value, 'length', g.unit) + '.');
+  }
 
   let cluster = 1;
   if (rocket.mmtCount > 1.5) {
@@ -174,7 +239,7 @@ function rocketInputs(rocket) {
     inputs.cluster = cluster;
   }
 
-  return { inputs, cluster, errors: problems };
+  return { inputs, cluster, errors: problems, warnings };
 }
 
 function mountForMotor(rocket, motor) {
@@ -219,18 +284,53 @@ function motorFits(motor, mount) {
          motor.length < mount.length + tol;
 }
 
+/*
+ * Index simfile docs by motor once, for loops over many motors. Returns a
+ * function taking a motor and giving its files in their original order
+ * (sort the query newest first so the guide simulates the newest curve).
+ * Filtering the whole list per motor is O(motors × files) and dominated the
+ * guide's run time.
+ */
+// a simfile's motor id as a string, whether _motor is an id or a populated doc
+function fileMotorId(file) {
+  if (file == null || file._motor == null)
+    return undefined;
+  return (file._motor._id != null ? file._motor._id : file._motor).toString();
+}
+
+function simfilesByMotor(simfiles) {
+  const byMotor = new Map();
+  if (Array.isArray(simfiles)) {
+    simfiles.forEach(file => {
+      const id = fileMotorId(file);
+      if (id == null)
+        return;
+      let list = byMotor.get(id);
+      if (list == null)
+        byMotor.set(id, list = []);
+      list.push(file);
+    });
+  }
+  return motor => (motor == null || motor._id == null) ? [] : (byMotor.get(motor._id.toString()) || []);
+}
+
 function simfilesFor(motor, simfiles) {
   if (!Array.isArray(simfiles) || motor == null || motor._id == null)
     return Array.isArray(simfiles) ? simfiles : [];
   const id = motor._id.toString();
-  return simfiles.filter(file => file != null && file._motor != null && file._motor.toString() === id);
+  return simfiles.filter(file => fileMotorId(file) === id);
 }
 
 module.exports = {
   MinThrustWeight,
+  TransonicMach,
+  NewestFirst,
   minAltitude,
   judgeResult,
-  prepareCurves,
+  representativeDataFile,
+  simfilesByMotor,
   simulateMotor,
+  rocketInputs,
+  runMotor,
   guideOneMotor,
 };

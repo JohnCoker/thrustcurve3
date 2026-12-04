@@ -196,6 +196,14 @@ test.describe('guide', () => {
     await expect(page.locator('.odd').locator('.visible-md')).toContainText('AeroTech');
     await expect(page.locator('#result-list_info')).toContainText(/filtered from/);
 
+    // F24W has a newer RASP file and an older RockSim file with different apogees;
+    // the guide must fly the newest
+    await page.locator('.odd').first().locator('.fa').click();
+    await expect(page).toHaveTitle(/Motor Guide Run Details • ThrustCurve/);
+    await expect(page.locator('.form-group').filter({ hasText: 'Max. Altitude' }).locator('.form-control-static'))
+      .toHaveText('1,120 m');
+    await page.goBack();
+
     await page.locator('#result-list_filter input').fill(' \n');
     await expect(page.getByRole('link', { name: 'E20W' })).toHaveText('E20W');
   });
@@ -548,6 +556,9 @@ test.describe('mystuff', () => {
   });
 
   test('a design file missing dry weight asks for it, then saves', async ({ page }) => {
+    // with a key the server asks MMRocket Sim, which may fill in the dry weight;
+    // this assumes the server was started from the same environment as the tests
+    test.skip(!!process.env.MMRSIM_API_KEY, 'MMRSIM_API_KEY is set, so MMRocket Sim may supply the dry weight');
     const { name, fileName } = perProject({
       chromium: { name: 'ZZ e2e partial chromium', fileName: 'zz-e2e-partial-chromium.ork' },
       webkit: { name: 'ZZ e2e partial webkit', fileName: 'zz-e2e-partial-webkit.ork' },

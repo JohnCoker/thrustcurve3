@@ -32,6 +32,18 @@ describe("flightsim", function() {
         expect(params.G).toBeCloseTo(9.803, 3);
         expect(params.rho).toBeCloseTo(1.024, 3);
       });
+      it("lapse above the ground", function() {
+        const ground = flightsim.calculateParams(0, 20);
+        expect(ground.a).toBeCloseTo(343.2, 1);
+        // 3km up, the air is 19.5℃ colder than the ground
+        const aloft = flightsim.calculateParams(3000, 20, 0);
+        const noLapse = flightsim.calculateParams(3000, 20);
+        expect(aloft.rho / noLapse.rho).toBeCloseTo(293.15 / 273.65, 6);
+        expect(aloft.a).toBeCloseTo(331.6, 1);
+        expect(noLapse.a).toBeCloseTo(ground.a, 9);
+        // bounded at the tropopause
+        expect(flightsim.calculateParams(11000, -50, 0).a).toBeCloseTo(Math.sqrt(1.4 * 287.05 * 213.15), 6);
+      });
     });
   });
 
@@ -166,13 +178,15 @@ describe("flightsim", function() {
       it("result", function() {
         expect(result.liftoffTime).toBeCloseTo(0.0, 1);
         expect(result.burnoutTime).toBeCloseTo(7.0, 1);
-        expect(result.apogeeTime).toBeCloseTo(27.4, 1);
-        expect(result.guideVelocity).toBeCloseTo(23.3, 1);
-        expect(result.stableDist).toBeCloseTo(1.7, 1);
-        expect(result.maxAcceleration).toBeCloseTo(76.9, 1);
-        expect(result.maxVelocity).toBeCloseTo(315.0, 1);
-        expect(result.burnoutAltitude).toBeCloseTo(1487.4, 1);
-        expect(result.maxAltitude).toBeCloseTo(3911.3, 1);
+        expect(result.apogeeTime).toBeCloseTo(26.8, 1);
+        expect(result.guideVelocity).toBeCloseTo(23.7, 1);
+        expect(result.stableDist).toBeCloseTo(1.6, 1);
+        expect(result.maxAcceleration).toBeCloseTo(88.2, 1);
+        expect(result.maxVelocity).toBeCloseTo(365.3, 1);
+        expect(result.maxMach).toBeCloseTo(1.08, 2);
+        expect(result.transonicDrag).toBeCloseTo(0.73, 2);
+        expect(result.burnoutAltitude).toBeCloseTo(1688.8, 1);
+        expect(result.maxAltitude).toBeCloseTo(4085.3, 1);
         expect(result.integratedImpulse).toBeCloseTo(result.inputs.motorTotalImpulse, 1);
       });
     });
@@ -203,15 +217,38 @@ describe("flightsim", function() {
       it("result", function() {
         expect(result.liftoffTime).toBeCloseTo(0.0, 1);
         expect(result.burnoutTime).toBeCloseTo(7.0, 1);
-        expect(result.apogeeTime).toBeCloseTo(28.8, 1);
-        expect(result.guideVelocity).toBeCloseTo(23.3, 1);
+        expect(result.apogeeTime).toBeCloseTo(28.7, 1);
+        expect(result.guideVelocity).toBeCloseTo(23.7, 1);
         expect(result.stableDist).toBeCloseTo(2.9, 1);
-        expect(result.maxAcceleration).toBeCloseTo(77.2, 1);
-        expect(result.maxVelocity).toBeCloseTo(324.2, 1);
-        expect(result.burnoutAltitude).toBeCloseTo(1517.1, 1);
-        expect(result.maxAltitude).toBeCloseTo(4260.2, 1);
+        expect(result.maxAcceleration).toBeCloseTo(89.6, 1);
+        expect(result.maxVelocity).toBeCloseTo(380.4, 1);
+        expect(result.maxMach).toBeCloseTo(1.10, 2);
+        expect(result.transonicDrag).toBeCloseTo(0.74, 2);
+        expect(result.burnoutAltitude).toBeCloseTo(1737.0, 1);
+        expect(result.maxAltitude).toBeCloseTo(4579.8, 1);
         expect(result.integratedImpulse).toBeCloseTo(result.inputs.motorTotalImpulse, 1);
       });
+    });
+  });
+
+  describe("thrust below weight after liftoff", function() {
+    it("stays on the ground", function() {
+      // a short kick, then a long tail too weak to hold the rocket up
+      const data = { points: [
+        { time: 0.05, thrust: 20 },
+        { time: 0.1, thrust: 20 },
+        { time: 0.15, thrust: 0.1 },
+        { time: 10, thrust: 0.1 },
+      ] };
+      const result = flightsim.simulate({
+        rocketMass: 0.1, bodyDiameter: 0.025, cd: 0.5, guideLength: 1,
+        motorInitialMass: 0.02, motorBurnoutMass: 0.01,
+      }, data);
+      expect(result.maxAltitude).toBeGreaterThan(10);
+      expect(result.burnoutAltitude).toBe(0);
+      // apogee came during the burn, so its time is before burnout, not at it
+      expect(result.apogeeTime).toBeGreaterThan(result.liftoffTime);
+      expect(result.apogeeTime).toBeLessThan(result.burnoutTime - 1);
     });
   });
 });

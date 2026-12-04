@@ -24,6 +24,9 @@ const DefaultConditions = {
 };
 Object.freeze(DefaultConditions);
 
+// Drag rises sharply from about this Mach number, which this simulation does not model.
+const DragRiseMach = 0.8;
+
 function simulateRocket(rocket, motor, data, conditions, error) {
   var inputs;
 
@@ -101,16 +104,17 @@ function simulate(inputs, data, conditions, error) {
   // start with the liftoff mass and delta
   mass = inputs.rocketMass + inputs.motorInitialMass;
   if (inputs.motorBurnoutMass < inputs.motorInitialMass) {
-    // mass delta is propellant weight over the number of steps during motor burn
-    dm = (inputs.motorBurnoutMass - inputs.motorInitialMass) / (tBurnout / dt);
+    // mass delta (positive) is propellant weight over the number of steps during motor burn
+    dm = (inputs.motorInitialMass - inputs.motorBurnoutMass) / (tBurnout / dt);
   } else {
     // no mass delta
     dm = 0;
   }
   inputs.loadedInitialMass = mass;
 
-  // calculate drag at launch
-  let params = calculateParams(conditions.baseAlt, conditions.temp);
+  // calculate drag at launch; per step only the air changes (½·A·Cd is fixed)
+  let params = airParams(conditions.baseAlt, conditions.temp);
+  const dragArea = standardDrag(inputs.bodyDiameter, inputs.cd, { rho: 1 });
   inputs.standardDrag = standardDrag(inputs.bodyDiameter, inputs.cd, params);
 
   // simulate through motor burn
@@ -118,11 +122,27 @@ function simulate(inputs, data, conditions, error) {
   liftoff = false;
   accMax = velGuide = velMax = altMax = 0;
   impulse = 0;
+
+  // energy lost to drag, overall and above the drag-rise Mach number,
+  // and the highest Mach number (against the speed of sound where the rocket is)
+  let dragWork = 0, transonicWork = 0, machMax = 0;
+  function addDragWork(f, v, step, a) {
+    if (v > 0) {
+      const w = f * v * step, mach = v / a;
+      dragWork += w;
+      if (mach >= DragRiseMach)
+        transonicWork += w;
+      if (mach > machMax)
+        machMax = mach;
+    }
+  }
   for (t = dt; t <= tBurnout; t += dt) {
-    // drag force is proportional to velocity squared
+    // drag force is proportional to velocity squared and opposes motion
+    // (the rocket can descend before burnout if a weak tail can't hold it up)
     if (alt > 0)
-      params = calculateParams(conditions.baseAlt + alt, conditions.temp);
-    fDrag = (vel * vel) * standardDrag(inputs.bodyDiameter, inputs.cd, params);
+      params = airParams(conditions.baseAlt + alt, conditions.temp, conditions.baseAlt);
+    fDrag = (vel * Math.abs(vel)) * params.rho * dragArea;
+    addDragWork(fDrag, vel, dt, params.a);
 
     // get instantaneous thrust
     fThrust = curve(t);
@@ -144,6 +164,12 @@ function simulate(inputs, data, conditions, error) {
     vel += acc * dt;
     alt += vel * dt;
 
+    // thrust below weight after liftoff can't push the rocket below the ground
+    if (alt < 0) {
+      alt = 0;
+      vel = 0;
+    }
+
     // track velocity at end of launch guide
     if (vel > 0) {
       if (alt >= inputs.guideLength && velGuide <= 0)
@@ -157,14 +183,17 @@ function simulate(inputs, data, conditions, error) {
         accMax = acc;
     if (vel > velMax)
         velMax = vel;
-    if (alt > altMax)
+    if (alt > altMax) {
         altMax = alt;
+        tApogee = t;
+    }
 
     // reduce mass by delta
     mass -= dm;
   }
   altBurnout = alt;
-  tApogee    = t;
+  if (tApogee == null)
+    tApogee = t;
 
   // continue until apogee (at 20Hz)
   dt = 0.05;
@@ -173,8 +202,9 @@ function simulate(inputs, data, conditions, error) {
     t += dt;
 
     // drag force is proportional to velocity squared
-    params = calculateParams(conditions.baseAlt + alt, conditions.temp);
-    fDrag = (vel * vel) * inputs.standardDrag;
+    params = airParams(conditions.baseAlt + alt, conditions.temp, conditions.baseAlt);
+    fDrag = (vel * vel) * params.rho * dragArea;
+    addDragWork(fDrag, vel, dt, params.a);
 
     // calculate acceleration, velocity and altitude
     acc = (-fDrag / mass) - params.G;
@@ -197,6 +227,8 @@ function simulate(inputs, data, conditions, error) {
     stableDist,
     maxAcceleration: accMax,
     maxVelocity: velMax,
+    maxMach: machMax,
+    transonicDrag: dragWork > 0 ? transonicWork / dragWork : 0,
     burnoutAltitude: altBurnout,
     maxAltitude: altMax,
     integratedImpulse: impulse,
@@ -214,33 +246,53 @@ function sqr(n) {
   return n * n;
 }
 
-function calculateParams(altitude, temperature) {
-  var G, rho, Pd;
+// standard tropospheric lapse rate (℃ per meter of altitude)
+// https://en.wikipedia.org/wiki/Lapse_rate#Environmental_lapse_rate
+const LapseRate = 0.0065;
 
-  // bound altitude
-  if (typeof altitude != 'number' || isNaN(altitude))
-    altitude = DefaultConditions.baseAlt;
-  else if (altitude < MinAltitude)
-    altitude = MinAltitude;
-  else if (altitude > MaxAltitude)
-    altitude = MaxAltitude;
+// coldest air we expect in the troposphere (the standard tropopause is -56.5℃)
+const MinAirTemperature = -60;
 
-  // bound temperature
-  if (typeof temperature != 'number' || isNaN(temperature))
-    temperature = DefaultConditions.temp;
-  if (temperature < MinTemperature)
-    temperature = MinTemperature;
-  if (temperature > MaxTemperature)
-    temperature = MaxTemperature;
+// G, ρ and the speed of sound (a): called every simulation step.
+// temperature is measured at groundAlt (default: altitude itself, so no lapse);
+// air above the ground is colder by LapseRate.
+function airParams(altitude, temperature, groundAlt) {
+  var G, rho, Pd, T;
+
+  altitude = boundAltitude(altitude);
+  groundAlt = groundAlt == null ? altitude : boundAltitude(groundAlt);
+
+  T = boundTemperature(temperature) - LapseRate * (altitude - groundAlt);
+  if (T < MinAirTemperature)
+    T = MinAirTemperature;
+  T += 273.15;
 
   // G is calculated from just altitude
   G = GravityMSL * (sqr(EarthRadius) / sqr(EarthRadius + altitude));
 
   // https://en.wikipedia.org/wiki/Barometric_formula
   Pd = 101325 * Math.pow(1 - 2.25577e-5 * altitude, 5.25588);
-  rho = (Pd * 0.0289644) / (8.31447 * (temperature + 273.15));
+  rho = (Pd * 0.0289644) / (8.31447 * T);
 
-  return { G: G, rho: rho };
+  // speed of sound in dry air
+  // https://en.wikipedia.org/wiki/Speed_of_sound#Speed_of_sound_in_ideal_gases_and_air
+  return { G: G, rho: rho, a: Math.sqrt(1.4 * 287.05 * T) };
+}
+
+function boundAltitude(altitude) {
+  if (typeof altitude != 'number' || isNaN(altitude))
+    return DefaultConditions.baseAlt;
+  return Math.min(MaxAltitude, Math.max(MinAltitude, altitude));
+}
+
+function boundTemperature(temperature) {
+  if (typeof temperature != 'number' || isNaN(temperature))
+    return DefaultConditions.temp;
+  return Math.min(MaxTemperature, Math.max(MinTemperature, temperature));
+}
+
+function calculateParams(altitude, temperature, groundAlt) {
+  return airParams(altitude, temperature, groundAlt);
 }
 
 function motorInitialMass(motor) {
@@ -273,7 +325,7 @@ function standardDrag(diameter, cd, params) {
 
 /**
  * <p>The <b>flightsim</b> module implements a quick-and-dirty rocket flight simulator based on
- * simple assumptions, notably sub-Mach flight near mean sea level.
+ * simple assumptions, notably sub-Mach flight in the troposphere (no transonic drag rise).
  * The intention is not to replace full flight simulation products, but to perform
  * quick simulations to ensure that a motor can safely be used in a rocket.</p>
  *
@@ -304,6 +356,9 @@ function standardDrag(diameter, cd, params) {
  * <li>guideVelocity: velocity at end of launch guide</li>
  * <li>maxAcceleration: maximum accleration</li>
  * <li>maxVelocity: maximum velocity</li>
+ * <li>maxMach: maximum Mach number (against the speed of sound at the rocket's altitude)</li>
+ * <li>transonicDrag: fraction of the energy lost to drag while above DragRiseMach,
+ *     where the simulation underestimates drag</li>
  * <li>burnoutAltitude: altitude at burnout</li>
  * <li>maxAltitude: altitude of apogee</li>
  * <li>integratedImpulse: total impulse as seen by simulation</li>
@@ -331,16 +386,19 @@ function standardDrag(diameter, cd, params) {
  *     motorBurnoutMass: 3.2689999999999992,
  *     motorTotalImpulse: 10339.815,
  *     loadedInitialMass: 21.234983999999997,
- *     standardDrag: 0.005965087120805519
+ *     standardDrag: 0.005863236091312633
  *   },
  *   liftoffTime: 0.02,
  *   burnoutTime: 7,
- *   apogeeTime: 26.96000000000016,
- *   guideVelocity: 23.313125598256043,
- *   maxAcceleration: 76.81186949540442,
- *   maxVelocity: 310.2119118361769,
- *   burnoutAltitude: 1472.999637516778,
- *   maxAltitude: 3798.4749725549436,
+ *   apogeeTime: 26.760000000000158,
+ *   guideVelocity: 23.722338709676258,
+ *   stableDist: 1.6073079188812884,
+ *   maxAcceleration: 88.17180520561018,
+ *   maxVelocity: 365.3096427904222,
+ *   maxMach: 1.0792409782236467,
+ *   transonicDrag: 0.7295738868661212,
+ *   burnoutAltitude: 1688.7713866792546,
+ *   maxAltitude: 4085.347986013097,
  *   integratedImpulse: 10339.808350000132
  * }
  * </pre>
@@ -361,20 +419,29 @@ module.exports = {
   RhoMSL: RhoMSL,
 
   /**
+   * <p>The Mach number from which drag rises sharply (0.8); this simulation does not model it.</p>
+   * @member {number} DragRiseMach
+   */
+  DragRiseMach: DragRiseMach,
+
+  /**
    * <p>The default launch conditions (20℃ at sea level).</p>
    * @member {object} DefaultConditions
    */
   DefaultConditions: DefaultConditions,
 
   /**
-   * <p>Calculate simulation parameters from altitude and temperature,
-   * using the standard atmospheric model.</p>
-   * <p>If unspecified, altitude is taken as 0m (MSL) and temperature as 20℃.
-   * Individual values are bounded by conditions found on Earth;
-   * altitude is bounded to 9km, utilizing 𝝆₀ of the atmospheric model table.</p>
+   * <p>Calculate simulation parameters (G, ρ and the speed of sound a) from altitude
+   * and temperature, using the barometric formula with the temperature falling
+   * 6.5℃ per km above the ground.</p>
+   * <p>If unspecified, altitude is taken as 0m (MSL), temperature as 20℃ and the
+   * ground as the given altitude (no lapse). Individual values are bounded by conditions
+   * found on Earth: altitude to the troposphere (-60m to 11km), ground temperature
+   * to -50℃ to 60℃ and the air no colder than -60℃.</p>
    * @function
    * @param {number} altitude altitude above MSL in meters
    * @param {number} temperature ground temperature in ℃
+   * @param {number} [groundAlt] altitude above MSL where temperature was measured
    * @return {object} simulation parameters
    */
   calculateParams: calculateParams,

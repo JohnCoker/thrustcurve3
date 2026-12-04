@@ -17,7 +17,6 @@ const express = require('express'),
       metadata = require('../lib/metadata'),
       schema = require('../database/schema'),
       parsers = require('../simulate/parsers'),
-      flightsim = require('../simulate/flightsim'),
       guiderun = require('../simulate/guiderun'),
       data = require('../render/data'),
       api1 = require('../lib/api'),
@@ -811,11 +810,6 @@ function doMotorGuide(req, res, format) {
 
   const maxResults = api1.getMaxResults(request, errs);
 
-  const conditions = {
-    temperature: 20,
-    altitude: 0,
-  };
-
   metadata.get(req, function(cache) {
     let rocket = api1.guideRocket(req, request, errs);
     let search = api1.searchQuery(request, cache, errs);
@@ -841,37 +835,18 @@ function doMotorGuide(req, res, format) {
                     .sort({ totalImpulse: 1 })
                     .exec(success(req, res, function(motors) {
           req.db.SimFile.find({ _motor: { $in: _.pluck(motors, '_id') } })
-                        .sort({ _motor: 1, updatedAt: -1 })
+                        .sort(Object.assign({ _motor: 1 }, guiderun.NewestFirst))
                         .exec(success(req, res, function(simfiles) {
             // for each motor, get what info we can
+            const filesFor = guiderun.simfilesByMotor(simfiles);
             motors.forEach(motor => {
 
-              // simulation inputs for this motor
-              let simInputs = _.extend({}, rocket, {
-                motorInitialMass: flightsim.motorInitialMass(motor),
-                motorBurnoutMass: flightsim.motorBurnoutMass(motor),
-              });
-
-              // for each motor, run the first simulation we can
-              let motorFiles = _.filter(simfiles, function(f) {
-                return f._motor.toString() == motor._id.toString();
-              });
-              let simulation;
-              motorFiles.forEach(motorFile => {
-                // parse the data in the sim file
-                let data = parsers.parseData(motorFile.format, motorFile.data, new errors.Collector());
-                if (data != null) {
-                  let simErrors = new errors.Collector();
-                  simulation = flightsim.simulate(simInputs, data, conditions, simErrors);
-                }
-              });
-
-              // determine if this motor works or not (same rules as the site guide)
-              let ttw = (motor.avgThrust / flightsim.GravityMSL) / (simInputs.rocketMass + simInputs.motorInitialMass);
-              let judged = guiderun.judgeResult({
-                thrustWeight: ttw,
-                simulation: simulation,
-              }, motor, flightsim.DefaultConditions);
+              // simulate the newest usable sim file (files are sorted newest first per motor)
+              // and apply the same pass/fail rules as the site guide, at the default
+              // launch conditions (sea level, 20°C, 15m/s off the guide)
+              let judged = guiderun.runMotor(rocket, 1, null, motor, filesFor(motor));
+              let simulation = judged.simulation;
+              let ttw = judged.thrustWeight;
               let result = {};
               if (judged.reason === 'slow off guide')
                 result.status = 'guide-vel';

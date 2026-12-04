@@ -669,6 +669,7 @@ function makeGuideResultModel(mongoose) {
       optimalDelay: { type: Number },
       pass: { type: Boolean, required: true },
       reason: { type: String },
+      transonic: { type: Boolean },
     } ]
   }, stdOptions());
   stdHooks(schema);

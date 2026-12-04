@@ -11,6 +11,7 @@ const express = require('express'),
       metadata = require('../lib/metadata'),
       errors = require('../lib/errors'),
       parsers = require('../simulate/parsers'),
+      guiderun = require('../simulate/guiderun'),
       locals = require('./locals.js');
 
 var defaults = {
@@ -278,15 +279,18 @@ router.get(setLink + ':file', function(req, res, next) {
       let ids = motors.map(m => m._id);
       req.db.SimFile.find({ _motor: { $in: ids }, format: combiner.format })
                     .populate('_motor')
-                    .sort([['updatedAt', -1]])
+                    .sort(guiderun.NewestFirst)
                     .exec(req.success(function(simfiles) {
-        let seenMotors = [];
-        let uniqueFiles = [];
-        simfiles.forEach(simfile => {
-          if (seenMotors.indexOf(simfile._motor._id.toString()) >= 0)
-            return;
-          seenMotors.push(simfile._motor._id.toString());
-          uniqueFiles.push(simfile);
+        // the newest file of this format for each motor (kept in file order,
+        // newest first); not parsed, since a whole manufacturer's line is too
+        // many to parse per request
+        const seenMotors = new Set();
+        let uniqueFiles = simfiles.filter(simfile => {
+          const id = simfile._motor._id.toString();
+          if (seenMotors.has(id))
+            return false;
+          seenMotors.add(id);
+          return true;
         });
         if (uniqueFiles.length < 1) {
           noFiles(req, res);

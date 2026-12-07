@@ -1470,6 +1470,18 @@ function toMMGS(v) {
     return v * 1000;
 }
 
+// small diameters (nozzle exits) are edited in mm to 0.01
+function toFracMM(v) {
+  if (v == null || typeof v != 'number' || !(v > 0))
+    return;
+  else
+    return Math.round(v * 100000) / 100;
+}
+
+function fromFracMM(n) {
+  return Math.round(n * 100) / 100000;
+}
+
 router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, res, next) {
   metadata.get(req, function(caches) {
     if (!req.params.mfr || req.params.mfr == '-') {
@@ -1496,6 +1508,7 @@ router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, 
             motor.length = toMMGS(motor.length);
             motor.totalWeight = toMMGS(motor.totalWeight);
             motor.propellantWeight = toMMGS(motor.propellantWeight);
+            motor.nozzleExitDiameter = toFracMM(motor.nozzleExitDiameter);
 
             // edit this data
             res.render('motors/edit', locals(req, defaults, {
@@ -1589,6 +1602,7 @@ function doSubmit(req, res, motor) {
     'certDesignation',
     'caseInfo',
     'propellantInfo',
+    'nozzleType',
     'dataSheet',
     'availability',
   ].forEach(function(p) {
@@ -1681,6 +1695,23 @@ function doSubmit(req, res, motor) {
       }
     }
   });
+
+  // nozzle exit diameter, entered in mm to 0.01
+  if (req.hasBodyProperty('nozzleExitDiameter')) {
+    let n = parseValue(req.body.nozzleExitDiameter);
+    if (n == null) {
+      if (motor.nozzleExitDiameter != null) {
+        motor.nozzleExitDiameter = undefined;
+        isChanged = true;
+      }
+    } else {
+      n = fromFracMM(n);
+      if (n != motor.nozzleExitDiameter) {
+        motor.nozzleExitDiameter = n;
+        isChanged = true;
+      }
+    }
+  }
 
   // boolean values
   [ 'delayAdjustable',

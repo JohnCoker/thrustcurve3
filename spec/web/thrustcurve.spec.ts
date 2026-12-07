@@ -662,4 +662,45 @@ test.describe('admin', () => {
       await page.request.post('/admin/propellants/', { form: { manufacturer: mfr, name: propellant } });
     }
   });
+
+  test('set and clear motor nozzle info', async ({ page }) => {
+    // these motors have no nozzle info, so clearing restores the original state
+    const designation = perProject({ chromium: 'D10W', webkit: 'E20W' });
+    const detailsUrl = `/motors/AeroTech/${designation}/`;
+    const editUrl = detailsUrl + 'edit.html';
+    const form = page.locator('form[name="edit-motor"]');
+    const detail = (label: string) => page.locator('.form-group', { has: page.locator('label', { hasText: label }) })
+                                          .locator('.form-control-static');
+
+    await page.goto(editUrl);
+    const id = await form.locator('input[name="_id"]').inputValue();
+    try {
+      await expect(form.locator('input[name="nozzleType"]')).toHaveValue('');
+      await expect(form.locator('input[name="nozzleExitDiameter"]')).toHaveValue('');
+      await page.goto(detailsUrl);
+      await expect(page.getByText('Nozzle Exit')).toHaveCount(0);
+
+      await page.goto(editUrl);
+      await form.locator('input[name="nozzleType"]').fill('Medusa: center + 2 outer open');
+      await form.locator('input[name="nozzleExitDiameter"]').fill('4.78');
+      await form.getByRole('button', { name: 'Submit' }).click();
+      await page.waitForURL(/result=saved/);
+      await expect(form.locator('input[name="nozzleExitDiameter"]')).toHaveValue('4.78');
+
+      await page.goto(detailsUrl);
+      await expect(detail('Nozzle Type')).toHaveText('Medusa: center + 2 outer open');
+      await expect(detail('Nozzle Exit')).toHaveText('4.78 mm');
+
+      await page.goto(editUrl);
+      await form.locator('input[name="nozzleType"]').fill('');
+      await form.locator('input[name="nozzleExitDiameter"]').fill('');
+      await form.getByRole('button', { name: 'Submit' }).click();
+      await page.waitForURL(/result=saved/);
+      await page.goto(detailsUrl);
+      await expect(page.getByText('Nozzle Type')).toHaveCount(0);
+      await expect(page.getByText('Nozzle Exit')).toHaveCount(0);
+    } finally {
+      await page.request.post(editUrl, { form: { _id: id, nozzleType: '', nozzleExitDiameter: '' } });
+    }
+  });
 });

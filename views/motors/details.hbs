@@ -187,6 +187,24 @@
       </div>
       {{/if}}
 
+      {{#if motor.nozzleType}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Nozzle Type</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{motor.nozzleType}}</p>
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if motor.nozzleExitDiameter}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Nozzle Exit</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatNozzle motor.nozzleExitDiameter}}</p>
+        </div>
+      </div>
+      {{/if}}
+
       {{#if motor.propellantInfo}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Propellant</label>

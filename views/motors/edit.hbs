@@ -251,6 +251,27 @@ No changes to save;
     </div>
   </div>
   <div class="form-group">
+    <label for="nozzleType" class="col-sm-3 control-label">Nozzle Type</label>
+    <div class="col-sm-9">
+      <input type="text" class="form-control" name="nozzleType"
+             placeholder="leave blank for single throat"
+             value="{{{motor.nozzleType}}}">
+      <span class="help-block with-errors"></span>
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="nozzleExitDiameter" class="col-sm-3 control-label">Nozzle Exit</label>
+    <div class="col-sm-9">
+      <div class="input-group">
+        <input type="number" class="form-control" name="nozzleExitDiameter"
+               step="0.01" min="1"
+               value="{{{motor.nozzleExitDiameter}}}">
+        <span class="input-group-addon">mm</span>
+      </div>
+      <span class="help-block with-errors"></span>
+    </div>
+  </div>
+  <div class="form-group">
     <label for="propellantInfo" class="col-sm-3 control-label">Propellant Info</label>
     <div class="col-sm-9">
       <input type="text" class="form-control" name="propellantInfo"

@@ -35,7 +35,7 @@ Please check that the MMT diameter is a standard size and the length is correct 
 by
 {{#if singleManufacturer}}{{singleManufacturer.abbrev}}{{/if}}
 {{#unless singleManufacturer}}{{manufacturerCount}} manufacturers{{/unless}}
-fit this rocket's motor mount tube{{#if rocket.adapters}} or adapters{{/if}}.
+fit this rocket's motor mount tube{{#if mount.adapters}} or adapters{{/if}}.
 {{#if editLink}}
 </br>
 <a href="{{editLink}}">Edit this rocket</a>.
@@ -71,12 +71,12 @@ Narrow down the possible motors if desired:
     </div> <!-- types -->
     {{/unless}}
 
-    {{#if rocket.adapters}}
+    {{#if mount.adapters}}
     <div class="col-md-3">
       <label for="adapters" class="column-title">Adapters</label>
       <ul class="checkboxes">
         <li><input type="checkbox" name="adapters" value="-" checked> None</li>
-        {{#each rocket.adapters}}
+        {{#each mount.adapters}}
         <li><input type="checkbox" name="adapters" value="{{@index}}" checked> {{formatLength mmtDiameter mmtDiameterUnit}}</li>
         {{/each}}
       </ul>

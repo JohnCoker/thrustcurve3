@@ -33,6 +33,9 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
   {{#if designImport}}
   <input type="hidden" name="designImport" value="{{designImport}}">
   {{/if}}
+  {{#if copyFrom}}
+  <input type="hidden" name="copyFrom" value="{{copyFrom}}">
+  {{/if}}
   {{#if isNew}}
   <div class="form-group">
     <label for="design-file" class="col-sm-3 control-label">Design File</label>
@@ -112,7 +115,7 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
     <div class="col-sm-6">
       <select class="form-control" name="mmtDiameter">
         {{#each mmtDiametersMM}}
-	<option value="{{this}}" {{#equal this ../rocket.mmtDiameter}}selected{{/equal}}>{{this}}</option>
+	<option value="{{this}}" {{#equal this ../mount.mmtDiameter}}selected{{/equal}}>{{this}}</option>
 	{{/each}}
       </select>
       <span class="help-block with-errors"></span>
@@ -125,13 +128,13 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
     <div class="col-sm-6">
       <input type="number" class="form-control" name="mmtDiameter"
              step="0.001" min="0.001" required
-             value="{{rocket.mmtDiameter}}">
+             value="{{mount.mmtDiameter}}">
       <span class="help-block with-errors"></span>
     </div>
     <div class="col-sm-3">
       <select class="form-control" name="mmtDiameterUnit" required>
         {{#each lengthUnits}}
-        <option value="{{label}}" {{#equal label ../rocket.mmtDiameterUnit}}selected{{/equal}}>{{description}}</option>
+        <option value="{{label}}" {{#equal label ../mount.mmtDiameterUnit}}selected{{/equal}}>{{description}}</option>
         {{/each}}
       </select>
     </div>
@@ -142,13 +145,13 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
     <div class="col-sm-6">
       <input type="number" class="form-control" name="mmtLength"
              step="0.001" min="0.001" required
-             value="{{rocket.mmtLength}}">
+             value="{{mount.mmtLength}}">
       <span class="help-block with-errors"></span>
     </div>
     <div class="col-sm-3">
       <select class="form-control" name="mmtLengthUnit" required>
         {{#each lengthUnits}}
-	<option value="{{label}}" {{#equal label ../rocket.mmtLengthUnit}}selected{{/equal}}>{{description}}</option>
+	<option value="{{label}}" {{#equal label ../mount.mmtLengthUnit}}selected{{/equal}}>{{description}}</option>
 	{{/each}}
       </select>
     </div>
@@ -158,7 +161,7 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
     <div class="col-sm-6">
       <input type="number" class="form-control" name="mmtCount"
              step="1" min="1" required
-             value="{{rocket.mmtCount}}">
+             value="{{mount.mmtCount}}">
       <span class="help-block with-errors"></span>
     </div>
     <div class="col-sm-3">
@@ -240,14 +243,14 @@ setupDesignDrop('#design-drop', '#design-upload');
 {{#if adapterLink}}
 <h2>Motor Adapters</h2>
 
-{{#unless rocket.adapters}}
+{{#unless mount.adapters}}
 <p>
 If you have an adapter to a smaller motor mount diameter for this rocket,
 enter it here to find motors that fit the adapter as well.
 </p>
 {{/unless}}
 
-{{#if rocket.adapters}}
+{{#if mount.adapters}}
 <table id="adapter-list" class="table table-bordered adapters">
   <thead>
     <th class="number">Diameter</th>
@@ -256,7 +259,7 @@ enter it here to find motors that fit the adapter as well.
     <th class="actions">&nbsp;</th>
   </thead>
   <tbody>
-  {{#each rocket.adapters}}
+  {{#each mount.adapters}}
     <tr data-index="{{@index}}">
       <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
@@ -298,7 +301,7 @@ If you have an adapter for another motor diameter, you can add it as well.
     <div class="col-sm-3">
       <select class="form-control" name="mmtDiameterUnit" required>
         {{#each lengthUnits}}
-	<option value="{{label}}" {{#equal label ../rocket.mmtDiameterUnit}}selected{{/equal}}>{{description}}</option>
+	<option value="{{label}}" {{#equal label ../mount.mmtDiameterUnit}}selected{{/equal}}>{{description}}</option>
 	{{/each}}
       </select>
     </div>
@@ -313,7 +316,7 @@ If you have an adapter for another motor diameter, you can add it as well.
     <div class="col-sm-3">
       <select class="form-control" name="mmtLengthUnit" required>
         {{#each lengthUnits}}
-	<option value="{{label}}" {{#equal label ../rocket.mmtLengthUnit}}selected{{/equal}}>{{description}}</option>
+	<option value="{{label}}" {{#equal label ../mount.mmtLengthUnit}}selected{{/equal}}>{{description}}</option>
 	{{/each}}
       </select>
     </div>

@@ -500,6 +500,36 @@ test.describe('mystuff', () => {
     }
   });
 
+  test('copy rocket keeps its adapters', async ({ page }) => {
+    const name = perProject({
+      chromium: 'ZZ e2e copy chromium',
+      webkit: 'ZZ e2e copy webkit',
+    });
+    let rocketUrl: string | undefined;
+    try {
+      // Versatile is a public rocket with a 24mm mount and an 18mm adapter
+      await page.goto('/mystuff/rocket/5f711cc28a854d83fee8efd9/copy.html');
+      await expect(page).toHaveTitle(/Copy Rocket • ThrustCurve/);
+      const form = page.locator('form[name="edit-rocket"]');
+      await form.locator('input[name="name"]').fill(name);
+      await form.locator('input[name="public"]').uncheck();
+      await form.locator('button[type="submit"]').click();
+
+      await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
+      rocketUrl = page.url();
+      await expect(labeledValue(page, 'MMT Diameter')).toHaveText(/24\s*mm/);
+      await expect(labeledValue(page, 'Adapters')).toHaveText(/18\s*mm/);
+
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.getByRole('link', { name: 'delete it entirely' }).click();
+      await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
+      rocketUrl = undefined;
+    } finally {
+      if (rocketUrl)
+        await page.goto(new URL('delete.html', rocketUrl).toString());
+    }
+  });
+
   test('a complete design file fills the form, saves, and keeps later mount edits', async ({ page }) => {
     const { name, fileName } = perProject({
       chromium: { name: 'ZZ e2e complete chromium', fileName: 'zz-e2e-complete-chromium.ork' },

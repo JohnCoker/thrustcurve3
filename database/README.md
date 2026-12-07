@@ -17,6 +17,18 @@ It assumes both database servers are running locally.
 All configuration is static here in the module file, but it depends on the
 Mongoose schema defined in the __schema__ module.
 
+## Launch Mount Backfill
+
+`util/launchmounts.mongo` is a mongosh script that gives every rocket saved before
+rockets had stages a launch mount (`stages[0].mmts[0]`) copied from its root mount
+fields. The site reads and queries the launch mount there, so run it once on each
+database after deploying that change. It is a dry run unless `apply` is set, and
+running it again changes nothing:
+```
+mongosh "<connection string>" util/launchmounts.mongo
+mongosh "<connection string>" --eval 'var apply = true' util/launchmounts.mongo
+```
+
 ## Schema
 
 The __schema__ module contains the Mongoose schema used by the site.

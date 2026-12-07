@@ -78,27 +78,27 @@ This rocket was entered by
       <div class="form-group">
         <label for="mmtDiameter" class="col-sm-6 control-label">MMT Diameter</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{formatLength rocket.mmtDiameter rocket.mmtDiameterUnit}}</p>
+          <p class="form-control-static">{{formatLength mount.mmtDiameter mount.mmtDiameterUnit}}</p>
         </div>
       </div>
       <div class="form-group">
         <label for="mmtLength" class="col-sm-6 control-label">Max Motor Len</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{formatLength rocket.mmtLength rocket.mmtLengthUnit}}</p>
+          <p class="form-control-static">{{formatLength mount.mmtLength mount.mmtLengthUnit}}</p>
         </div>
       </div>
       <div class="form-group">
         <label for="mmtCount" class="col-sm-6 control-label">Cluster</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{#equal rocket.mmtCount 1}}single{{else}}{{rocket.mmtCount}}{{/equal}}</p>
+          <p class="form-control-static">{{#equal mount.mmtCount 1}}single{{else}}{{mount.mmtCount}}{{/equal}}</p>
         </div>
       </div>
-      {{#if rocket.adapters}}
+      {{#if mount.adapters}}
       <div class="form-group">
         <label for="mmtCount" class="col-sm-6 control-label">Adapters</label>
         <div class="col-sm-6">
           <p class="form-control-static">
-          {{#each rocket.adapters}}
+          {{#each mount.adapters}}
           {{formatLength mmtDiameter mmtDiameterUnit}}
           {{/each}}
           </p>
@@ -146,7 +146,7 @@ Please check that the MMT diameter is a standard size and the length is correct 
 by
 {{#if singleManufacturer}}{{singleManufacturer.abbrev}}{{/if}}
 {{#unless singleManufacturer}}{{manufacturerCount}} manufacturers{{/unless}}
-fit the rocket's motor mount tube{{#if rocket.adapters}} or adapters{{/if}}.
+fit the rocket's motor mount tube{{#if mount.adapters}} or adapters{{/if}}.
 If this doesn't seem right, check that the MMT diameter and length above are correct.
 </p>
 {{/if}}

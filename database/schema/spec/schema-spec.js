@@ -3,7 +3,8 @@
 const async = require('async'),
       mongoose = require('mongoose'),
       { MongoMemoryServer } = require('mongodb-memory-server'),
-      schema = require('..');
+      schema = require('..'),
+      mounts = require('../../../lib/mounts');
 mongoose.Promise = require('bluebird');
 
 describe('schemas', function() {
@@ -450,16 +451,18 @@ describe('schemas', function() {
       }, extra);
     }
 
-    it('keeps root mount fields when the rocket has no stages', function(done) {
+    it('gives a rocket without stages an empty launch tube, ignoring root mount fields', function(done) {
       new RocketModel(baseRocket()).save(function(err, rocket) {
         expect(err).toBeNull();
-        expect(rocket.mmtDiameter).toBe(18);
-        expect(rocket.mmtDiameterUnit).toBe('mm');
-        expect(rocket.mmtDiameterMKS).toBeCloseTo(0.018);
-        expect(rocket.mmtLength).toBe(3);
-        expect(rocket.mmtLengthMKS).toBeCloseTo(0.0762);
+        expect(rocket.stages.length).toBe(1);
+        const mount = rocket.stages[0].mmts[0];
+        expect(mounts.launchMount(rocket)).toBe(mount);
+        expect(mount.mmtDiameter).toBeUndefined();
+        expect(mount.mmtDiameterMKS).toBeNull();
+        expect(mount.mmtCount).toBe(1);
+        expect(rocket.mmtDiameter).toBeNull();
+        expect(rocket.mmtDiameterMKS).toBeNull();
         expect(rocket.mmtCount).toBe(1);
-        expect(rocket.stages.length).toBe(0);
         done();
       });
     });
@@ -524,6 +527,8 @@ describe('schemas', function() {
         expect(err).toBeNull();
         RocketModel.findById(rocket._id).exec(function(err, found) {
           expect(err).toBeNull();
+          expect(found.stages[0].mmts.length).toBe(0);
+          expect(mounts.launchMount(found)).toEqual({});
           expect(found.mmtDiameter).toBeNull();
           expect(found.mmtDiameterUnit).toBeNull();
           expect(found.mmtDiameterMKS).toBeNull();
@@ -532,6 +537,21 @@ describe('schemas', function() {
           expect(found.mmtLengthMKS).toBeNull();
           expect(found.mmtCount).toBeNull();
           expect(found.adapters.length).toBe(0);
+          done();
+        });
+      });
+    });
+
+    it('does not bring back a removed launch tube from the root copy', function(done) {
+      new RocketModel(stagedRocket()).save(function(err, rocket) {
+        expect(err).toBeNull();
+        expect(rocket.stages[0].mmts.length).toBe(1);
+        rocket.stages[0].mmts.splice(0, 1);
+        rocket.save(function(err, saved) {
+          expect(err).toBeNull();
+          expect(saved.stages[0].mmts.length).toBe(0);
+          expect(saved.mmtDiameter).toBeNull();
+          expect(saved.mmtCount).toBeNull();
           done();
         });
       });

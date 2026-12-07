@@ -7,7 +7,8 @@
 const async = require('async'),
       bcrypt = require('bcrypt-nodejs'),
       SALT_WORK_FACTOR = 11,
-      units = require('../../lib/units');
+      units = require('../../lib/units'),
+      mounts = require('../../lib/mounts');
 
 // date-only data type
 var DateOnly;
@@ -506,24 +507,12 @@ function makeRocketModel(mongoose) {
     });
   }
 
-  function adapterFields(adapter) {
-    return {
-      mmtDiameter: adapter.mmtDiameter,
-      mmtDiameterUnit: adapter.mmtDiameterUnit,
-      mmtLength: adapter.mmtLength,
-      mmtLengthUnit: adapter.mmtLengthUnit,
-      weight: adapter.weight,
-      weightUnit: adapter.weightUnit,
-    };
-  }
-
-  const LaunchMountFields = ['mmtDiameter', 'mmtDiameterUnit', 'mmtLength', 'mmtLengthUnit', 'mmtCount'];
-
-  // Root mount fields mirror stages[0].mmts[0]. A rocket with no stages keeps
-  // the mount fields entered at the root, which is every rocket saved today.
+  // Root mount fields are a copy of stages[0].mmts[0], the launch mount, kept for
+  // older clients and never read. A rocket saved without stages gets an empty
+  // launch tube. When the first stage has no tube the root fields are cleared.
   function copyLaunchMount(doc) {
-    if (!Array.isArray(doc.stages) || doc.stages.length < 1)
-      return;
+    if (!mounts.hasStages(doc))
+      mounts.ensureLaunchMount(doc);
 
     doc.stages.forEach(stage => {
       if (!Array.isArray(stage.mmts))
@@ -534,10 +523,10 @@ function makeRocketModel(mongoose) {
     });
 
     const mmt = Array.isArray(doc.stages[0].mmts) ? doc.stages[0].mmts[0] : null;
-    LaunchMountFields.forEach(name => {
+    mounts.LaunchMountFields.forEach(name => {
       doc[name] = mmt == null || mmt[name] == null ? null : mmt[name];
     });
-    doc.adapters = mmt == null || mmt.adapters == null ? [] : mmt.adapters.map(adapterFields);
+    doc.adapters = mmt == null || mmt.adapters == null ? [] : mmt.adapters.map(mounts.adapterFields);
   }
 
   schema.pre('save', function(next) {

@@ -7,6 +7,7 @@
 const units = require('../lib/units'),
       errors = require('../lib/errors'),
       metadata = require('../lib/metadata'),
+      mounts = require('../lib/mounts'),
       parsers = require('./parsers'),
       analyze = require('./analyze'),
       flightsim = require('./flightsim');
@@ -234,8 +235,9 @@ function rocketInputs(rocket) {
   }
 
   let cluster = 1;
-  if (rocket.mmtCount > 1.5) {
-    cluster = Math.round(rocket.mmtCount);
+  const mount = mounts.launchMount(rocket);
+  if (mount.mmtCount > 1.5) {
+    cluster = Math.round(mount.mmtCount);
     inputs.cluster = cluster;
   }
 
@@ -246,14 +248,15 @@ function mountForMotor(rocket, motor) {
   if (rocket == null || motor == null)
     return;
 
-  const main = measureMount(rocket.mmtDiameter, rocket.mmtDiameterUnit,
-                             rocket.mmtLength, rocket.mmtLengthUnit, 0);
+  const mount = mounts.launchMount(rocket);
+  const main = measureMount(mount.mmtDiameter, mount.mmtDiameterUnit,
+                             mount.mmtLength, mount.mmtLengthUnit, 0);
   if (main != null && motorFits(motor, main)) {
-    main.name = units.formatUnit(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit) + ' MMT';
+    main.name = units.formatUnit(mount.mmtDiameter, 'length', mount.mmtDiameterUnit) + ' MMT';
     return main;
   }
 
-  const adapters = Array.isArray(rocket.adapters) ? rocket.adapters : [];
+  const adapters = Array.isArray(mount.adapters) ? mount.adapters : [];
   for (let i = 0; i < adapters.length; i++) {
     const adapter = adapters[i];
     if (adapter == null)

@@ -12,6 +12,7 @@ const express = require('express'),
       https = require('https'),
       config = require('../config/server.js'),
       schema = require('../database/schema'),
+      mounts = require('../lib/mounts'),
       units = require('../lib/units'),
       metadata = require('../lib/metadata'),
       errors = require('../lib/errors'),
@@ -673,7 +674,7 @@ router.get(searchLink, authenticated, function(req, res, next) {
   }
   if (req.query.mmtDiameter > 0 && req.query.mmtDiameterUnit != null) {
     let v = units.convertUnitToMKS(req.query.mmtDiameter, 'length', req.query.mmtDiameterUnit);
-    q.mmtDiameterMKS = { $gt: v - metadata.MotorDiameterTolerance, $lt: v + metadata.MotorDiameterTolerance };
+    Object.assign(q, metadata.launchMountDiameterQuery(v));
     criteria++;
   }
 
@@ -716,8 +717,8 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
         return;
       }
 
-      mmtDiameter = units.convertUnitToMKS(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit);
-      mmtLength = units.convertUnitToMKS(rocket.mmtLength, 'length', rocket.mmtLengthUnit);
+      const mount = mounts.launchMount(rocket);
+      ({ mmtDiameter, mmtLength } = mounts.mountMKS(mount));
       fillSimLink(req, rocket);
 
       metadata.getRocketMotors(req, rocket, function(fit) {
@@ -740,6 +741,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
           res.render('mystuff/rocketdetails', locals(req, defaults, {
             title: rocket.name,
             rocket: rocket,
+            mount: mount,
             mmtDiameter: mmtDiameter,
             mmtLength: mmtLength,
             fit: fit,
@@ -772,6 +774,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
           res.render('mystuff/rocketdetails', locals(req, defaults, {
             title: rocket.name,
             rocket: rocket,
+            mount: mount,
             fit: fit,
             result: req.query.result,
             isCreated: req.query.result == 'created',
@@ -870,15 +873,17 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
           res.redirect(303, rocketsLink);
           return;
         }
+        const mount = mounts.launchMount(rocket);
         res.render('mystuff/editrocket', locals(req, defaults, {
           title: 'Edit Rocket',
           isNew: false,
           rocket: rocket,
+          mount: mount,
           lengthUnits: units.length,
           massUnits: units.mass,
           finishes: metadata.CdFinishes,
           mmtDiametersMM: metadata.diametersMM(),
-          mmtDiameterIsMM: rocket.mmtDiameterUnit === 'mm',
+          mmtDiameterIsMM: mount.mmtDiameterUnit === 'mm',
           submitLink: '/mystuff/rocket/' + id + '/edit.html',
           adapterLink: '/mystuff/rocket/' + id + '/adapter.html',
           cancelLink: '/mystuff/rocket/' + id + '/',
@@ -890,6 +895,12 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
       var lengthUnit = units.getUnitPref('length').label,
           massUnit = units.getUnitPref('mass').label,
           guideDefault = units.defaultGuideLength();
+      const mount = {
+        mmtDiameter: 18,
+        mmtDiameterUnit: 'mm',
+        mmtLengthUnit: lengthUnit,
+        mmtCount: 1,
+      };
 
       res.render('mystuff/editrocket', locals(req, defaults, {
         title: 'Add Rocket',
@@ -898,14 +909,11 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
           'public': true,
           bodyDiameterUnit: lengthUnit,
           weightUnit: massUnit,
-          mmtDiameter: 18,
-          mmtDiameterUnit: 'mm',
-          mmtLengthUnit: lengthUnit,
-          mmtCount: 1,
           cd: 0.6,
           guideLength: guideDefault.value,
           guideLengthUnit: guideDefault.unit,
         },
+        mount: mount,
         lengthUnits: units.length,
         massUnits: units.mass,
         finishes: metadata.CdFinishes,
@@ -935,21 +943,24 @@ router.get('/updaterocket.jsp', function(req, res, next) {
 function showEditRocket(req, res, options) {
   metadata.getAllMotors(req, function(info) {
     const rocket = options.rocket;
+    const mount = mounts.launchMount(rocket);
     const diameters = info.diametersMM();
     res.render('mystuff/editrocket', locals(req, defaults, {
       title: options.title,
       isNew: options.isNew,
       rocket: rocket,
+      mount: mount,
       lengthUnits: units.length,
       massUnits: units.mass,
       finishes: metadata.CdFinishes,
       mmtDiametersMM: diameters,
-      mmtDiameterIsMM: mmtMenu(rocket, diameters),
+      mmtDiameterIsMM: mmtMenu(mount, diameters),
       errors: options.errors,
       designImport: options.designImport,
       designNote: options.designNote,
       designNotes: options.designNotes,
       designFileName: options.designFileName,
+      copyFrom: options.copyFrom,
       designFileUrl: options.isNew ? undefined : rocketdesign.designFileUrl(rocket),
       submitLink: options.submitLink,
       adapterLink: options.adapterLink,
@@ -959,10 +970,10 @@ function showEditRocket(req, res, options) {
 }
 
 // The diameter menu only lists motor diameters. Anything else is typed in.
-function mmtMenu(rocket, diameters) {
-  if (rocket == null || rocket.mmtDiameterUnit !== 'mm' || !(Number(rocket.mmtDiameter) > 0))
+function mmtMenu(mount, diameters) {
+  if (mount == null || mount.mmtDiameterUnit !== 'mm' || !(Number(mount.mmtDiameter) > 0))
     return false;
-  return diameters.some(d => Number(d) === Number(rocket.mmtDiameter));
+  return diameters.some(d => Number(d) === Number(mount.mmtDiameter));
 }
 
 // Design files held for add forms not yet saved, one entry per dropped file so
@@ -979,6 +990,26 @@ function holdRocketImport(req, saved) {
   while (held.length > MaxHeldImports)
     removeRocketImport(req, held.shift());
   req.session.rocketImports = held;
+}
+
+// A new rocket's starting point when copying another: everything but its
+// identity and timestamps, with stages, tubes and adapters getting new IDs.
+function copyOf(source) {
+  const copy = mounts.withoutIds(source.toObject());
+  [ '_contributor', 'createdAt', 'updatedAt', 'migratedId', '__v' ].forEach(name => delete copy[name]);
+  return copy;
+}
+
+// Calls done(source), the rocket the submitted form copies (one the user owns or
+// a public one), or undefined when it copies none or that rocket is gone.
+function loadCopySource(req, done) {
+  const id = req.body.copyFrom;
+  if (!req.db.isId(id)) {
+    done();
+    return;
+  }
+  req.db.Rocket.findOne({ $or: [ { _contributor: req.user._id }, { public: true } ], _id: id },
+                        req.success(source => done(source || undefined)));
 }
 
 // Calls done(pending, missing). pending is the held design file the submitted form
@@ -1073,20 +1104,17 @@ function fileContents(file) {
   return Buffer.from(file.data);
 }
 
-const MountFields = ['mmtDiameter', 'mmtDiameterUnit', 'mmtLength', 'mmtLengthUnit', 'mmtCount'];
-
-const launchMountOf = rocketdesign.launchMountOf;
-
 // pending is the held design file for a new rocket, from loadRocketImport(), and
-// importMissing is true when the form named one that is no longer held
-function doSubmitRocket(req, res, rocket, pending, importMissing) {
+// importMissing is true when the form named one that is no longer held, and
+// source is the rocket a new one copies, from copy.html
+function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
   var isNew = false, isChanged = false,
       errors = [], url, v;
 
   if (rocket == null) {
-    rocket = {
+    rocket = Object.assign(source != null ? copyOf(source) : {}, {
       _contributor: req.user._id
-    };
+    });
     isNew = true;
   }
 
@@ -1126,7 +1154,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing) {
   }
 
   // the motor mount fields go to the launch mount, which saving copies onto the rocket
-  const mount = launchMountOf(rocket);
+  const mount = mounts.ensureLaunchMount(rocket);
 
   // dimensions with units
   [ 'bodyDiameter',
@@ -1136,7 +1164,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing) {
     'guideLength',
   ].forEach(function(valueProp) {
     var unitProp = valueProp + 'Unit',
-        target = MountFields.includes(valueProp) ? mount : rocket,
+        target = mounts.LaunchMountFields.includes(valueProp) ? mount : rocket,
         u, v;
 
     if (req.hasBodyProperty(valueProp)) {
@@ -1162,7 +1190,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing) {
   [ 'mmtCount',
     'cd',
   ].forEach(function(p) {
-    var target = MountFields.includes(p) ? mount : rocket,
+    var target = mounts.LaunchMountFields.includes(p) ? mount : rocket,
         v;
     if (req.hasBodyProperty(p)) {
       v = parseFloat(req.body[p]);
@@ -1185,9 +1213,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing) {
     url = '/mystuff/rocket/' + rocket._id + '/edit.html';
 
   if (errors.length > 0) {
-    // the form reads the rocket's own mount fields; nothing is saved on this path
-    if (mount !== rocket)
-      MountFields.forEach(name => rocket[name] = mount[name]);
+    // nothing is saved on this path
     showEditRocket(req, res, {
       title: isNew ? 'Add Rocket' : 'Edit Rocket',
       isNew: isNew,
@@ -1196,7 +1222,8 @@ function doSubmitRocket(req, res, rocket, pending, importMissing) {
       designImport: pending && pending.token,
       designNote: pending && pending.note,
       designNotes: pending && pending.notes,
-      designFileName: pending && pending.name,
+      designFileName: pending ? pending.name : rocket.designFile && rocket.designFile.name,
+      copyFrom: source != null ? source._id : undefined,
       submitLink: url,
       adapterLink: !isNew && rocket._id != null ? '/mystuff/rocket/' + rocket._id + '/adapter.html' : undefined,
       cancelLink: !isNew && rocket._id != null ? '/mystuff/rocket/' + rocket._id + '/' : rocketsLink,
@@ -1233,7 +1260,9 @@ router.post('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, n
     }));
   } else {
     loadRocketImport(req, function(pending, missing) {
-      doSubmitRocket(req, res, undefined, pending, missing);
+      loadCopySource(req, function(source) {
+        doSubmitRocket(req, res, undefined, pending, missing, source);
+      });
     });
   }
 });
@@ -1252,15 +1281,20 @@ router.get('/mystuff/rocket/:id/copy.html', authenticated, function(req, res, ne
         return;
       }
       metadata.getAllMotors(req, function(metadata) {
+        const copy = copyOf(rocket);
+        const mount = mounts.launchMount(copy);
         res.render('mystuff/editrocket', locals(req, defaults, {
           title: 'Copy Rocket',
           isNew: true,
-          rocket: rocket.toObject(),
+          rocket: copy,
+          mount: mount,
+          copyFrom: id,
+          designFileName: copy.designFile && copy.designFile.name,
           lengthUnits: units.length,
           massUnits: units.mass,
           finishes: metadata.CdFinishes,
           mmtDiametersMM: metadata.diametersMM(),
-          mmtDiameterIsMM: rocket.mmtDiameterUnit === 'mm',
+          mmtDiameterIsMM: mount.mmtDiameterUnit === 'mm',
           submitLink: '/mystuff/rocket/new/edit.html',
           cancelLink: '/mystuff/rocket/' + id + '/',
         }));
@@ -1286,7 +1320,7 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
         res.redirect(303, rocketsLink);
         return;
       }
-      const adapters = launchMountOf(rocket).adapters;
+      const adapters = mounts.ensureLaunchMount(rocket).adapters;
 
       // get the existing adapter
       if (req.body.index) {

@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 John Coker for ThrustCurve.org
+ * Licensed under the ISC License, https://opensource.org/licenses/ISC
+ *
+ * Backfill the launch mount, stages[0].mmts[0], for rockets saved before rockets
+ * had stages. The site reads and queries the launch mount there; the root mount
+ * fields (mmtDiameter, mmtLength, mmtCount, adapters, ...) are only a copy.
+ *
+ * This does what the Rocket pre-save hook does for a rocket without stages: one
+ * stage whose only tube holds the root mount fields, MKS values and adapters.
+ * Adapters keep their IDs. updatedAt is left alone, since no user changed the
+ * rocket. Rockets that already have stages are not changed, only checked.
+ *
+ * Dry run (counts and samples only):
+ *   mongosh "<connection string>" database/util/launchmounts.mongo
+ * Apply:
+ *   mongosh "<connection string>" --eval 'var apply = true' database/util/launchmounts.mongo
+ */
+
+const doApply = typeof apply !== 'undefined' && apply === true;
+const MountFields = [
+  'mmtDiameter', 'mmtDiameterUnit', 'mmtDiameterMKS',
+  'mmtLength', 'mmtLengthUnit', 'mmtLengthMKS',
+  'mmtCount',
+];
+const AdapterFields = ['mmtDiameter', 'mmtDiameterUnit', 'mmtLength', 'mmtLengthUnit', 'weight', 'weightUnit', '_id'];
+const BatchSize = 500;
+
+const noStages = { $or: [{ stages: { $exists: false } }, { stages: null }, { stages: { $size: 0 } }] };
+
+function launchMountOf(rocket) {
+  const mmt = { _id: new ObjectId() };
+  MountFields.forEach(name => {
+    if (rocket[name] != null)
+      mmt[name] = rocket[name];
+  });
+  if (mmt.mmtCount == null)
+    mmt.mmtCount = 1;  // the schema default
+  mmt.adapters = (rocket.adapters || []).filter(a => a != null).map(adapter => {
+    const copy = {};
+    AdapterFields.forEach(name => {
+      if (adapter[name] != null)
+        copy[name] = adapter[name];
+    });
+    if (copy._id == null)
+      copy._id = new ObjectId();
+    return copy;
+  });
+  return mmt;
+}
+
+print(doApply ? 'APPLYING changes' : 'DRY RUN (pass --eval \'var apply = true\' to write)');
+print('rockets:', db.rockets.countDocuments({}));
+print('without stages:', db.rockets.countDocuments(noStages));
+print('stages but no launch tube:',
+      db.rockets.countDocuments({ 'stages.0': { $exists: true }, 'stages.0.mmts.0': { $exists: false } }));
+
+let ops = [], seen = 0, written = 0, samples = 0;
+function flush() {
+  if (ops.length < 1)
+    return;
+  if (doApply)
+    written += db.rockets.bulkWrite(ops, { ordered: false }).modifiedCount;
+  ops = [];
+}
+
+db.rockets.find(noStages, { stages: 1, adapters: 1, ...Object.fromEntries(MountFields.map(f => [f, 1])) })
+  .forEach(rocket => {
+    seen++;
+    const stages = [{ _id: new ObjectId(), mmts: [launchMountOf(rocket)] }];
+    if (samples < 3) {
+      print('sample', rocket._id.toString());
+      printjson(stages);
+      samples++;
+    }
+    // repeat the filter so a rocket saved by the site meanwhile is left alone
+    ops.push({ updateOne: { filter: { _id: rocket._id, ...noStages }, update: { $set: { stages } } } });
+    if (ops.length >= BatchSize)
+      flush();
+  });
+flush();
+print(doApply ? 'updated: ' + written + ' of ' + seen : 'would update: ' + seen);
+
+// The rest should already agree: the root fields copy the launch tube.
+let mismatched = 0;
+db.rockets.find({ 'stages.0.mmts.0': { $exists: true } },
+                { stages: 1, adapters: 1, ...Object.fromEntries(MountFields.map(f => [f, 1])) })
+  .forEach(rocket => {
+    const mmt = rocket.stages[0].mmts[0];
+    const differs = MountFields.some(f => (rocket[f] ?? null) !== (mmt[f] ?? null)) ||
+                    (rocket.adapters || []).length !== (mmt.adapters || []).length;
+    if (differs) {
+      if (mismatched < 5)
+        print('root differs from launch tube:', rocket._id.toString());
+      mismatched++;
+    }
+  });
+print('root/launch tube mismatches:', mismatched);

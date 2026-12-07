@@ -214,7 +214,21 @@ describe('guideOneMotor', function() {
     expect(run.simulation.maxAltitude).toBeGreaterThan(0);
   });
 
-  it('ignores a stage tube that is not the rocket mount', function() {
+  it('ignores a stage tube that is not the launch mount', function() {
+    const run = guiderun.guideOneMotor(rocket({
+      stages: [{
+        mmts: [
+          { mmtDiameter: 29, mmtDiameterUnit: 'mm', mmtLength: 200, mmtLengthUnit: 'mm' },
+          { mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 100, mmtLengthUnit: 'mm' },
+        ],
+      }],
+    }), motor, simfiles);
+    expect(run.pass).toBe(false);
+    expect(run.reason).toBe('motor does not fit');
+    expect(run.simulation).toBeUndefined();
+  });
+
+  it('uses the launch mount over the root mount fields', function() {
     const run = guiderun.guideOneMotor(rocket({
       mmtDiameter: 29,
       mmtLength: 200,
@@ -222,9 +236,8 @@ describe('guideOneMotor', function() {
         mmts: [{ mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 100, mmtLengthUnit: 'mm' }],
       }],
     }), motor, simfiles);
-    expect(run.pass).toBe(false);
-    expect(run.reason).toBe('motor does not fit');
-    expect(run.simulation).toBeUndefined();
+    expect(run.pass).toBe(true);
+    expect(run.mmt).toBe('18\u00A0mm MMT');
   });
 
   it('reports a rocket that cannot be simulated', function() {

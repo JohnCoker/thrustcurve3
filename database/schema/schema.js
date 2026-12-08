@@ -474,6 +474,17 @@ function makeRocketModel(mongoose) {
     ...MMT,
     stages: [{
       name: String,
+      // the stage's widest airframe diameter, its airframe length nose to tail, and its
+      // own dry weight, without the stages it carries; the body lengths sum to the rocket's
+      bodyDiameter: Number,
+      bodyDiameterUnit: { type: String, enum: units.length.labels },
+      bodyDiameterMKS: Number,
+      bodyLength: Number,
+      bodyLengthUnit: { type: String, enum: units.length.labels },
+      bodyLengthMKS: Number,
+      weight: Number,
+      weightUnit: { type: String, enum: units.mass.labels },
+      weightMKS: Number,
       mmts: [ MMT ],
     }],
     cd: { type: Number, min: 0.1 },
@@ -515,6 +526,8 @@ function makeRocketModel(mongoose) {
       mounts.ensureLaunchMount(doc);
 
     doc.stages.forEach(stage => {
+      applyMKS(stage, ['bodyDiameter', 'bodyLength'], 'length');
+      applyMKS(stage, ['weight'], 'mass');
       if (!Array.isArray(stage.mmts))
         return;
       stage.mmts.forEach(mmt => {

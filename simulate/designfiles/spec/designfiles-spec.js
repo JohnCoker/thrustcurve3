@@ -227,6 +227,32 @@ describe('designfiles', function() {
       const rocket = designfiles.parseRockSim(rocksimStaged(true), error);
       expect(error.errors).toEqual([]);
       expect(rocket.mass).toBeCloseTo(0.2);
+      expect(rocket.stages.map(stage => stage.mass)).toEqual([0.12, 0.08]);
+    });
+
+    it('RockSim leaves the dry mass out when one stage has no known mass', function() {
+      const error = reporter();
+      const xml = rocksimStaged(true)
+        .replace('<Stage2Mass>120</Stage2Mass>', '<Stage2Mass>0.</Stage2Mass>')
+        .replace('<Len>100</Len>', '<Len>100</Len><CalcMass>45</CalcMass>');
+      const rocket = designfiles.parseRockSim(xml, error);
+      expect(error.errors).toEqual([]);
+      expect(rocket.mass).toBeUndefined();
+      // the stage without a known mass takes its calculated one; the other keeps its known mass
+      expect(rocket.stages[0].mass).toBeCloseTo(0.045);
+      expect(rocket.stages[1].mass).toBeCloseTo(0.08);
+    });
+
+    it('RockSim stages have their airframe diameter and length', function() {
+      const error = reporter();
+      const rocket = designfiles.parseRockSim(rocksimStaged(), error);
+      expect(error.errors).toEqual([]);
+      expect(rocket.stages[0].bodyDiameter).toBeCloseTo(0.0416);
+      expect(rocket.stages[0].bodyLength).toBeCloseTo(0.1);
+      expect(rocket.stages[1].bodyDiameter).toBeCloseTo(0.0248);
+      // the motor tube inside the body tube does not add to the length
+      expect(rocket.stages[1].bodyLength).toBeCloseTo(0.2);
+      rocket.stages.forEach(stage => expect(stage.mass).toBeUndefined());
     });
 
     it('RASAero II diameters are inches and the file has no mount', function() {
@@ -241,7 +267,12 @@ describe('designfiles', function() {
       expect(rocket.mass).toBeUndefined();
       expect(rocket.cd).toBeCloseTo(0.45);
       expect(rocket.cdInferred).toBe(true);
-      expect(rocket.stages).toBeUndefined();
+      expect(rocket.stages.map(stage => stage.name)).toEqual(['Booster 1', 'Sustainer']);
+      expect(rocket.stages[0].bodyDiameter).toBeCloseTo(2.2 * 0.0254);
+      expect(rocket.stages[1].bodyDiameter).toBeCloseTo(2.6 * 0.0254);
+      expect(rocket.stages[0].bodyLength).toBeCloseTo(18 * 0.0254);
+      expect(rocket.stages[1].bodyLength).toBeCloseTo(40 * 0.0254);
+      rocket.stages.forEach(stage => expect(stage.mmts).toEqual([]));
     });
   });
 });
@@ -342,7 +373,7 @@ function rasaeroStaged() {
     '<BodyTube>30 2.6 0 0 0 0 0 10 Black</BodyTube>',
     '<Booster1BodyTube>18 2.2 0 0</Booster1BodyTube>',
     '<Surface>Smooth Paint</Surface>',
-    '<RailGuideHeight>72</RailGuideHeight>',
+    '<LaunchSite><RodLength>6</RodLength></LaunchSite>',
     '</RASAeroDocument>',
   ].join('');
 }

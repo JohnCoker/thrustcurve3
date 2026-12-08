@@ -161,13 +161,17 @@ function fillGaps(local, remote) {
 }
 
 // Both readings list the launch stage first. A file with no mounts takes the
-// remote stages. Otherwise each stage keeps its own tubes and only a missing
-// diameter, length, or count is copied across.
+// remote stages, keeping the file's stage diameters, body lengths, and masses when it has the
+// same number of stages. Otherwise each stage keeps its own tubes and only a
+// missing diameter, length, or count is copied across.
 function mergeStages(localStages, remoteStages) {
   if (!Array.isArray(remoteStages) || remoteStages.length === 0)
     return localStages;
-  if (!hasMount(localStages))
-    return remoteStages;
+  if (!hasMount(localStages)) {
+    if (!Array.isArray(localStages) || localStages.length !== remoteStages.length)
+      return remoteStages;
+    return remoteStages.map((remote, index) => Object.assign({}, remote, stageMeasures(localStages[index])));
+  }
 
   let changed = false;
   const merged = localStages.map((stage, index) => {
@@ -187,7 +191,19 @@ function mergeStage(local, remote) {
   const mmts = mergeMounts(local.mmts, remote && remote.mmts);
   if (name === local.name && mmts === local.mmts)
     return local;
-  return { name, mmts };
+  return Object.assign({}, local, { name, mmts });
+}
+
+// The stage's own body diameter, body length, and mass, which only the file states.
+function stageMeasures(stage) {
+  const measures = {};
+  if (stage != null && stage.bodyDiameter > 0)
+    measures.bodyDiameter = stage.bodyDiameter;
+  if (stage != null && stage.bodyLength > 0)
+    measures.bodyLength = stage.bodyLength;
+  if (stage != null && stage.mass > 0)
+    measures.mass = stage.mass;
+  return measures;
 }
 
 function mergeMounts(localMmts, remoteMmts) {
@@ -261,7 +277,7 @@ function blank(value) {
  *
  * The overall dry weight is the design's mass override. OpenRocket states that as one rocket value,
  * or as each stage's own mass. RockSim states it as each stage's known mass when UseKnownMass is set.
- * The stage masses are summed.
+ * The stage masses are summed. A calculated mass never becomes the dry weight.
  *
  * Cd is the file's stated drag coefficient when it has one, and cdInferred is false. Otherwise it is
  * inferred from the outside finish and cdInferred is true. read() sits on top of that result. When
@@ -278,12 +294,19 @@ function blank(value) {
  * so the result has one, built from the file's first simulation when it has one, with the motor in
  * the launch stage's mount nearest its diameter. canAddMotor() says whether a format has a
  * withMotor(). The motor is
- * { manufacturer, manufacturerAbbrev, designation, commonName, type, diameter, length, delays }
- * with lengths in meters. For RASAero, raspName and raspMfg name the motor as its RASP (.eng) data
+ * { manufacturer, manufacturerAbbrev, designation, commonName, type, diameter, length, delays,
+ *   totalWeight, dryMass }
+ * with lengths in meters and weights in kilograms. totalWeight is the loaded motor and dryMass the
+ * rocket without it; RASAero's simulation states their sum as the launch weight. For RASAero, raspName and raspMfg name the motor as its RASP (.eng) data
  * does, which is how RASAero looks it up, when known. For RockSim, rocksimCode and rocksimMfg
  * name it as its RockSim engine data does, when known.
  *
- * RASAero II has no motor-mount tube, so the local result omits stages. The mounts come from
+ * Each stage has its widest body diameter and its body length, the airframe nose to tail, when
+ * the file shows them. The body lengths add up to the whole rocket's. A RockSim stage also has its
+ * mass: the stage's known mass when UseKnownMass is set, or else the sum of its parts' masses
+ * as RockSim calculated them, with any part's known mass in place of its calculated one.
+ *
+ * RASAero II has no motor-mount tube, so its stages have no mounts. The mounts come from
  * MMRocket Sim when that call returns them.
  *
  * {
@@ -298,6 +321,9 @@ function blank(value) {
  *   stages: [
  *     {
  *       name: "Sustainer",
+ *       bodyDiameter: 0.0248,
+ *       bodyLength: 0.6,
+ *       mass: 0.085,
  *       mmts: [ { diameter: 0.018, length: 0.073, count: 1 } ]
  *     }
  *   ]

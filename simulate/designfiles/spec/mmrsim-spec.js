@@ -406,6 +406,64 @@ describe('designfiles MMRocket Sim', function() {
     });
   });
 
+  it('keeps the file stage diameters, body lengths, and masses when the mounts come from the service', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    local.stages = [
+      { name: 'Booster 1', bodyDiameter: 0.03, bodyLength: 0.2, mass: 0.02, mmts: [] },
+      { name: 'Sustainer', bodyDiameter: 0.025, mmts: [] },
+    ];
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(describedBody()));
+      },
+    }).then(result => {
+      expect(result.stages.map(stage => stage.name)).toEqual(['Booster stage', 'Sustainer']);
+      expect(result.stages[0].bodyDiameter).toBe(0.03);
+      expect(result.stages[0].mass).toBe(0.02);
+      expect(result.stages[0].bodyLength).toBe(0.2);
+      expect(result.stages[0].mmts[0].diameter).toBe(0.018);
+      expect(result.stages[1].bodyDiameter).toBe(0.025);
+      expect(result.stages[1].mass).toBeUndefined();
+    });
+  });
+
+  it('takes the service stages alone when the file without mounts has a different number', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    local.stages = [{ name: 'Sustainer', bodyDiameter: 0.025, bodyLength: 0.4, mmts: [] }];
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(describedBody()));
+      },
+    }).then(result => {
+      // which file stage matches which service stage is unknown, so none is guessed
+      expect(result.stages.map(stage => stage.name)).toEqual(['Booster stage', 'Sustainer']);
+      result.stages.forEach(stage => {
+        expect(stage.bodyDiameter).toBeUndefined();
+        expect(stage.bodyLength).toBeUndefined();
+      });
+    });
+  });
+
+  it('keeps the file stage diameters when the service fills a mount length', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    local.stages[0].bodyDiameter = 0.0248;
+    delete local.stages[0].mmts[0].length;
+    const body = describedBody();
+    body.mounts[1].maxMotorLengthM = 0.07;
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.stages).not.toBe(local.stages);
+      expect(result.stages[0].mmts[0].length).toBe(0.07);
+      expect(result.stages[0].bodyDiameter).toBe(0.0248);
+    });
+  });
+
   it('fills a missing body diameter from the reference diameter', function() {
     const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
     delete local.bodyDiameter;

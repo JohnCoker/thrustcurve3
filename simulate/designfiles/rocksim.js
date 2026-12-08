@@ -45,19 +45,34 @@ function parse(data, error) {
     return;
   }
 
+  // UseKnownMass is the design's mass override, stated as each stage's known mass.
+  // A file can hold known masses with the override off; those are not used.
+  const useKnownMass = xml.flag(xml.text(design, 'UseKnownMass'));
   let bodyDiameter = 0;
+  let allKnown = useKnownMass;
   const stages = [];
-  const stageMasses = [];
   for (const spec of StageParts) {
     const parts = xml.child(design, spec.element);
     if (!parts?.children?.length)
       continue;
-    bodyDiameter = Math.max(bodyDiameter, maxDiameter(parts));
-    stages.push({
+    const stageDiameter = maxDiameter(parts);
+    bodyDiameter = Math.max(bodyDiameter, stageDiameter);
+    const knownMass = xml.number(xml.text(design, spec.mass));
+    const stage = {
       name: spec.name,
       mmts: mergeMounts(mountsOf(parts, error)),
-    });
-    stageMasses.push(xml.number(xml.text(design, spec.mass)));
+    };
+    if (stageDiameter > 0)
+      stage.bodyDiameter = stageDiameter;
+    const bodyLength = airframeLength(parts);
+    if (bodyLength > 0)
+      stage.bodyLength = bodyLength * MM;
+    if (!(knownMass > 0))
+      allKnown = false;
+    const stageMass = useKnownMass && knownMass > 0 ? knownMass : partsMass(parts);
+    if (stageMass > 0)
+      stage.mass = stageMass * G;
+    stages.push(stage);
   }
 
   // Later files store the body diameter. Version 1 leaves it to be read from the parts.
@@ -84,10 +99,10 @@ function parse(data, error) {
   const calculateCd = xml.text(design, 'CalculateCD') ?? xml.text(design, 'ProCalculateCD');
   const stated = calculateCd != null && !xml.flag(calculateCd) ? statedCd(design, stages.length) : undefined;
   finish.assignCd(result, stated, finish.fromRockSim(design));
-  // UseKnownMass is the design's mass override. The known stage masses sum to the dry weight.
-  if (xml.flag(xml.text(design, 'UseKnownMass')) &&
-      stageMasses.length > 0 && stageMasses.every(mass => mass > 0))
-    result.mass = stageMasses.reduce((sum, mass) => sum + mass, 0) * G;
+  // Only the override gives the dry weight: the known stage masses, summed. A
+  // calculated mass is only as good as the parts and ballast in the model.
+  if (allKnown && stages.length > 0)
+    result.mass = stages.reduce((sum, stage) => sum + stage.mass, 0);
   return result;
 }
 
@@ -141,6 +156,36 @@ function mergeMounts(mounts) {
       merged.push({ ...mmt });
   }
   return merged;
+}
+
+// Each part states the mass RockSim calculated from its material (CalcMass),
+// and a KnownMass that replaces it when set. A mass object has only the
+// KnownMass. Neither includes the parts attached to it, which are listed
+// separately, nor any motor.
+function partsMass(el) {
+  let sum = 0;
+  for (const part of xml.descendants(el)) {
+    const known = xml.number(xml.text(part, 'KnownMass'));
+    const calc = xml.number(xml.text(part, 'CalcMass'));
+    if (known > 0)
+      sum += known;
+    else if (calc > 0)
+      sum += calc;
+  }
+  return sum;
+}
+
+// The stage's airframe, end to end: its outside parts, which follow one another
+// from the nose down. Parts attached to them, such as couplers, inner tubes, and
+// pods, do not add to it. RockSim's own CalculatedStageLen can be longer, by
+// something outside the airframe.
+function airframeLength(parts) {
+  let sum = 0;
+  for (const part of parts.children ?? []) {
+    if (BodyTags.has(part.name))
+      sum += Math.max(0, xml.number(xml.text(part, 'Len')) ?? 0);
+  }
+  return sum;
 }
 
 function maxDiameter(el) {

@@ -511,6 +511,40 @@ describe('schemas', function() {
       });
     });
 
+    it('stores each stage body diameter, body length, and weight with their MKS values', async function() {
+      const created = await new RocketModel(baseRocket({
+        stages: [{
+          name: 'Booster',
+          bodyDiameter: 2.6,
+          bodyDiameterUnit: 'in',
+          bodyLength: 40,
+          bodyLengthUnit: 'in',
+          weight: 4,
+          weightUnit: 'oz',
+          mmts: [{ mmtDiameter: 29, mmtDiameterUnit: 'mm', mmtLength: 6, mmtLengthUnit: 'in', mmtCount: 1 }],
+        }, {
+          name: 'Sustainer',
+          bodyDiameter: 41.6,
+          bodyDiameterUnit: 'mm',
+          mmts: [],
+        }],
+      })).save();
+
+      const found = await RocketModel.findById(created._id);
+      expect(found.stages[0].bodyDiameter).toBe(2.6);
+      expect(found.stages[0].bodyDiameterUnit).toBe('in');
+      expect(found.stages[0].bodyDiameterMKS).toBeCloseTo(0.06604, 5);
+      expect(found.stages[0].bodyLength).toBe(40);
+      expect(found.stages[0].bodyLengthMKS).toBeCloseTo(1.016, 5);
+      expect(found.stages[1].bodyLengthMKS).toBeNull();
+      expect(found.stages[0].weight).toBe(4);
+      expect(found.stages[0].weightUnit).toBe('oz');
+      expect(found.stages[0].weightMKS).toBeCloseTo(0.1134, 4);
+      expect(found.stages[1].bodyDiameterMKS).toBeCloseTo(0.0416, 5);
+      expect(found.stages[1].weight).toBeUndefined();
+      expect(found.stages[1].weightMKS).toBeNull();
+    });
+
     it('clears the root mount when the first stage has no tube', function(done) {
       new RocketModel(baseRocket({
         mmtCount: 3,

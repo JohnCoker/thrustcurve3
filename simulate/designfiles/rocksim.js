@@ -91,7 +91,7 @@ function parse(data, error) {
     bodyDiameter,
     stages,
   };
-  const guide = xml.number(xml.text(design, 'LaunchGuideLength'));
+  const guide = launchGuideLength(doc.root, design);
   if (guide > 0)
     result.guideLength = guide * MM;
   // Version 1 has one FixedCd. Later files add FixedCd2 and FixedCd3 for the stack.
@@ -101,9 +101,60 @@ function parse(data, error) {
   finish.assignCd(result, stated, finish.fromRockSim(design));
   // Only the override gives the dry weight: the known stage masses, summed. A
   // calculated mass is only as good as the parts and ballast in the model.
-  if (allKnown && stages.length > 0)
+  if (allKnown && stages.length > 0) {
     result.mass = stages.reduce((sum, stage) => sum + stage.mass, 0);
+    knownCGs(design, stages, result);
+  }
   return result;
+}
+
+// With known masses, the design also states known CGs, aft from the nose tip:
+// the top stage's alone (Stage3CG), then the stack with each stage below added
+// (Stage32CG, Stage321CG). Each stage's own CG follows from those and the known
+// masses, without needing where the stage starts. The full stack's is the rocket's.
+// A missing CG leaves out that stage's and every one below it.
+const StackCGs = ['Stage3CG', 'Stage32CG', 'Stage321CG'];
+
+function knownCGs(design, stages, result) {
+  // stages are launch first; RockSim fills them from the top (Stage3) down
+  const topDown = stages.toReversed();
+  let mass = 0, moment = 0;
+  for (let i = 0; i < topDown.length; i++) {
+    const stage = topDown[i];
+    const stackCg = xml.number(xml.text(design, StackCGs[i])) * MM;
+    if (!(stackCg > 0) || !(stage.mass > 0))
+      return;
+    const stackMoment = stackCg * (mass + stage.mass);
+    const cg = (stackMoment - moment) / stage.mass;
+    if (!(cg > 0))
+      return;
+    stage.cg = cg;
+    mass += stage.mass;
+    moment = stackMoment;
+  }
+  if (mass > 0)
+    result.cg = moment / mass;
+}
+
+// The launch guide the simulations fly, as the OpenRocket reader takes its rod
+// length from a simulation: the first simulation's, or else the design's own
+// setting, which is only the default for new simulations. Millimeters.
+//
+// The design's setting is in millimeters, but a simulation's is in meters or
+// millimeters depending on the RockSim that saved it, whatever the file version
+// (Arreaux_2.RKT has 1.8288, Aerobe4in.rkt 1828.8, both version 4). No guide is
+// under 50 mm or over 50 m, so a smaller value is meters.
+const GuideMetersBelow = 50;
+
+function launchGuideLength(root, design) {
+  for (const sim of xml.child(root, 'SimulationResultsList')?.children ?? []) {
+    if (sim.name !== 'SimulationResults')
+      continue;
+    const length = xml.number(xml.text(sim, 'LaunchGuideLen'));
+    if (length > 0)
+      return length < GuideMetersBelow ? length * 1000 : length;
+  }
+  return xml.number(xml.text(design, 'LaunchGuideLength'));
 }
 
 function statedCd(design, stageCount) {
@@ -179,11 +230,15 @@ function partsMass(el) {
 // from the nose down. Parts attached to them, such as couplers, inner tubes, and
 // pods, do not add to it. RockSim's own CalculatedStageLen can be longer, by
 // something outside the airframe.
+// A nose cone's base extension is a cylinder of its base diameter behind the
+// cone, outside its Len.
 function airframeLength(parts) {
   let sum = 0;
   for (const part of parts.children ?? []) {
-    if (BodyTags.has(part.name))
+    if (BodyTags.has(part.name)) {
       sum += Math.max(0, xml.number(xml.text(part, 'Len')) ?? 0);
+      sum += Math.max(0, xml.number(xml.text(part, 'BaseExtensionLen')) ?? 0);
+    }
   }
   return sum;
 }

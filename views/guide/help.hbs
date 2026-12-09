@@ -131,7 +131,13 @@ you might make sure that you entered the data properly and have sensible filters
 <LI><i>N motors failed safety checks</i><br>
  tells you how many motors aren't safe with your rocket.  This is most often caused by
  motors having too low an initial thrust for the weight of your rocket.
- <br>Tip: If all motors are failing, check the dry weight.
+ When a saved rocket has its CG and CP (and its length, or a design file that shows where
+ the motor sits), motors that would leave the CG too close to the CP at liftoff also fail,
+ as "unstable".
+ The CG must be at least one body diameter (caliber) forward of the CP, or a tenth of the
+ rocket's length if that is less, since short, wide rockets need less than a caliber.
+ The motor's weight is placed at the middle of its length, ending at the aft end of the mount.
+ <br>Tip: If all motors are failing, check the dry weight, and the CG and CP if you entered them.
 </UL>
 
 <p>

@@ -97,6 +97,9 @@ describe('designfiles MMRocket Sim', function() {
         name: 'Three-staged rocket',
         bodyDiameter: 0.025,
         mass: 0.07989,
+        bodyLength: 0.56,
+        cg: 0.316,
+        cp: 0.4321,
         cd: 1.5298,
         cdInferred: true,
         mmrsimShareLink: 'https://mmrsim.mountainmanrockets.com/#d=1.secret',
@@ -227,7 +230,7 @@ describe('designfiles MMRocket Sim', function() {
 
   it('carries the notes when a figure came from MMRocket Sim', function() {
     const body = describedBody();
-    body.notes = { analysis: ['The dry figures include a motor.'] };
+    body.notes = { analysis: ['The CP is the most forward over roll angles.'] };
     return designfiles.read(localReading({ cd: 0.55, cdInferred: false }), Buffer.from('<openrocket/>'), 'Alpha.ork', {
       key: 'test-key',
       fetch: function() {
@@ -235,16 +238,18 @@ describe('designfiles MMRocket Sim', function() {
       },
     }).then(result => {
       expect(result.mass).toBeCloseTo(0.07989);
-      expect(result.mmrsimNotes).toEqual(['The dry figures include a motor.']);
+      expect(result.mmrsimNotes).toEqual(['The CP is the most forward over roll angles.']);
     });
   });
 
   it('drops the notes when no figure came from MMRocket Sim', function() {
     const body = describedBody();
     body.analysis.dryMassKg = 0;
+    body.analysis.dryCgM = null;
+    body.analysis.cpM = null;
     body.analysis.cdEstimate.value = null;
     body.mounts = [];
-    body.notes = { analysis: ['The dry figures include a motor.'] };
+    body.notes = { analysis: ['The CP is the most forward over roll angles.'] };
     const local = localReading({ cd: 0.55, cdInferred: false });
     delete local.stages[0].mmts[0].length;
     return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
@@ -255,6 +260,134 @@ describe('designfiles MMRocket Sim', function() {
     }).then(result => {
       expect(result.mmrsimShareLink).toBe(describedBody().link);
       expect(result.mmrsimNotes).toBeUndefined();
+    });
+  });
+
+  it('leaves out the dry mass and CG when they include a motor it could not back out', function() {
+    const body = threeStageBody();
+    body.notes = { analysis: [
+      'A mass override in this file states that it includes a motor the import could not back out, ' +
+      'so the dry mass and CG include that motor.',
+    ] };
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.dryIncludesMotor).toBe(true);
+      expect(result.mass).toBeUndefined();
+      expect(result.cg).toBeUndefined();
+      result.stages.forEach(stage => {
+        expect(stage.mass).toBeUndefined();
+        expect(stage.cg).toBeUndefined();
+      });
+      // the rest is not about the motor
+      expect(result.cp).toBeCloseTo(0.4321);
+      expect(result.cd).toBeCloseTo(1.5298);
+      expect(result.stages[0].bodyLength).toBe(0.08);
+      expect(result.stages[0].mmts[0].aft).toBe(0.56);
+    });
+  });
+
+  it('shows why the dry mass and CG were left out even when nothing else is used', function() {
+    const local = localReading({ cd: 0.55, cdInferred: false, cp: 0.4 });
+    const body = describedBody();
+    body.notes = { analysis: ['The dry figures include a motor the file could not separate.'] };
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.mass).toBeUndefined();
+      expect(result.cg).toBeUndefined();
+      expect(result.mmrsimNotes).toEqual(['The dry figures include a motor the file could not separate.']);
+    });
+  });
+
+  it('keeps the dry mass and CG when a note mentions a motor for another reason', function() {
+    const body = describedBody();
+    body.notes = { analysis: ['No motor can be placed in the design: it has no motor mount.'] };
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.dryIncludesMotor).toBeUndefined();
+      expect(result.mass).toBeCloseTo(0.07989);
+      expect(result.cg).toBeCloseTo(0.316);
+    });
+  });
+
+  describe('notes that the dry figures include a motor', function() {
+    function withheld(note) {
+      const body = describedBody();
+      body.notes = { analysis: [note] };
+      return designfiles.describe(Buffer.from('<openrocket/>'), 'Alpha.ork', {
+        key: 'test-key',
+        fetch: function() {
+          return Promise.resolve(jsonResponse(body));
+        },
+      }).then(result => result.dryIncludesMotor === true);
+    }
+
+    [
+      'The dry figures include a motor the file could not separate.',
+      'The dry mass of 1.2 kg includes the motor.',
+      'The dry mass and CG include motors the file could not separate.',
+      'A mass override includes the motor, so the figures are off.',
+      'Dry mass includes the custom motor.',
+      'Mass override with motor installed.',
+      'The dry mass and CG are with the motor loaded.',
+      'The mass override is the loaded weight, with motor.',
+    ].forEach(note => {
+      it('withholds them for "' + note + '"', function() {
+        return withheld(note).then(result => expect(result).toBe(true));
+      });
+    });
+
+    [
+      'The dry mass does not include the motor.',
+      'The dry mass doesn\'t include any motor.',
+      'Dry mass includes motor retainer and mount hardware.',
+      'Dry mass excludes the motor; CG includes the motor mount.',
+      'The motor includes its own delay. The dry mass is 1.2 kg.',
+      'The dry mass is 1.2 kg; it was simulated with an F67 motor.',
+      'Dry mass override without motor.',
+      'Dry mass with motor mount hardware.',
+      'The dry mass is not with the motor.',
+    ].forEach(note => {
+      it('keeps them for "' + note + '"', function() {
+        return withheld(note).then(result => expect(result).toBe(false));
+      });
+    });
+  });
+
+  it('drops the file\'s own dry mass and CGs when its override includes a motor', function() {
+    const local = localReading({
+      mass: 0.25,
+      cg: 0.3,
+      stages: [{ name: 'Sustainer', mass: 0.25, cg: 0.3, bodyLength: 0.6,
+                 mmts: [{ diameter: 0.018, length: 0.07, count: 1 }] }],
+    });
+    const body = describedBody();
+    body.notes = { analysis: ['A mass override in this file states that it includes a motor, ' +
+                              'so the dry mass and CG include that motor.'] };
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.mass).toBeUndefined();
+      expect(result.cg).toBeUndefined();
+      expect(result.stages[0].mass).toBeUndefined();
+      expect(result.stages[0].cg).toBeUndefined();
+      expect(result.stages[0].bodyLength).toBe(0.6);
+      expect(local.mass).toBe(0.25);
+      expect(result.mmrsimNotes.length).toBe(1);
     });
   });
 
@@ -314,7 +447,7 @@ describe('designfiles MMRocket Sim', function() {
   });
 
   it('does not call out when the file already has the figures MMRocket Sim returns', function() {
-    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false, cg: 0.3, cp: 0.4 });
     let called = false;
     return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
       key: 'test-key',
@@ -480,6 +613,202 @@ describe('designfiles MMRocket Sim', function() {
     });
   });
 
+  it('calls out for CG and CP when the file has every other figure', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(describedBody()));
+      },
+    }).then(result => {
+      expect(result.mass).toBe(0.085);
+      expect(result.cg).toBeCloseTo(0.316);
+      expect(result.cp).toBeCloseTo(0.4321);
+    });
+  });
+
+  it('maps stages, CG, CP, and mount positions', function() {
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Three stage.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(threeStageBody()));
+      },
+    }).then(result => {
+      expect(result.cg).toBeCloseTo(0.316);
+      expect(result.cp).toBeCloseTo(0.4321);
+      expect(result.stages).toEqual([
+        {
+          name: 'Booster 2', bodyDiameter: 0.025, bodyLength: 0.08, mass: 0.0152, cg: 0.5207,
+          mmts: [{ count: 1, diameter: 0.018, aft: 0.56, overhang: 0, launch: true }],
+        },
+        {
+          name: 'Booster 1', bodyDiameter: 0.025, bodyLength: 0.08, mass: 0.0166, cg: 0.4499,
+          mmts: [{ count: 1, diameter: 0.018, aft: 0.48, overhang: 0 }],
+        },
+        {
+          name: 'Sustainer', bodyDiameter: 0.025, bodyLength: 0.4, mass: 0.0481, cg: 0.205,
+          mmts: [{ count: 1, diameter: 0.018, aft: 0.4, overhang: 0.003 }],
+        },
+      ]);
+    });
+  });
+
+  it('leaves out a position the service could not work out', function() {
+    const body = threeStageBody();
+    body.analysis.cpM = null;
+    body.stages[0].dryCgM = null;
+    body.mounts[0].aftM = null;
+    body.mounts[0].motorOverhangM = null;
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Three stage.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.cp).toBeUndefined();
+      expect(result.cg).toBeCloseTo(0.316);
+      const sustainer = result.stages[2];
+      expect(sustainer.cg).toBeUndefined();
+      expect(sustainer.mass).toBeCloseTo(0.0481);
+      expect(sustainer.mmts[0]).toEqual({ count: 1, diameter: 0.018 });
+    });
+  });
+
+  it('keeps a stage without a motor mount and folds strap-ons into their stage', function() {
+    const body = parallelBody();
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Parallel.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.stages.map(stage => stage.name)).toEqual(['Core Stage', 'Payload Fairing']);
+      const core = result.stages[0];
+      expect(core.mass).toBeCloseTo(0.2486 + 0.0383);
+      expect(core.cg).toBeCloseTo((0.6799 * 0.2486 + 0.6314 * 0.0383) / (0.2486 + 0.0383));
+      expect(core.mmts.map(mmt => mmt.count)).toEqual([1, 3]);
+      expect(result.stages[1]).toEqual({
+        name: 'Payload Fairing', bodyDiameter: 0.06, bodyLength: 0.2578, mass: 0.0509, cg: 0.1608, mmts: [],
+      });
+    });
+  });
+
+  it('does not add strap-ons to a stage mass that already includes them', function() {
+    const body = parallelBody();
+    body.stages[1].massIncludesStrapOns = true;
+    body.stages[2].dryMassKg = null;
+    body.stages[2].dryCgM = null;
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Parallel.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.stages[0].mass).toBe(0.2486);
+      expect(result.stages[0].cg).toBe(0.6799);
+    });
+  });
+
+  it('leaves out a stage mass and CG when a strap-on set has none', function() {
+    const body = parallelBody();
+    body.stages[2].dryMassKg = null;
+    return designfiles.describe(Buffer.from('<openrocket/>'), 'Parallel.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.stages[0].mass).toBeUndefined();
+      expect(result.stages[0].cg).toBeUndefined();
+    });
+  });
+
+  it('fills stage masses, CGs, and mount positions the file left out when the stages line up', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    local.stages = [
+      { name: 'Booster 2', bodyDiameter: 0.025, mmts: [{ diameter: 0.018, length: 0.07, count: 1 }] },
+      { name: 'Booster 1', mass: 0.02, mmts: [{ diameter: 0.018, length: 0.07, count: 1 }] },
+      { name: 'Sustainer', mmts: [{ diameter: 0.018, length: 0.078, count: 1, overhang: 0.01 }] },
+    ];
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(threeStageBody()));
+      },
+    }).then(result => {
+      expect(result.cg).toBeCloseTo(0.316);
+      expect(result.stages[0].mass).toBeCloseTo(0.0152);
+      expect(result.stages[0].cg).toBeCloseTo(0.5207);
+      expect(result.stages[0].bodyLength).toBe(0.08);
+      expect(result.stages[0].mmts[0]).toEqual({ diameter: 0.018, length: 0.07, count: 1, aft: 0.56, overhang: 0, launch: true });
+      expect(result.stages[1].mass).toBe(0.02);
+      expect(result.stages[1].cg).toBeCloseTo(0.4499);
+      expect(result.stages[2].mmts[0].overhang).toBe(0.01);
+      expect(result.stages[2].mmts[0].aft).toBe(0.4);
+    });
+  });
+
+  it('fills mount positions but not stage measures when the stages do not line up', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(threeStageBody()));
+      },
+    }).then(result => {
+      expect(result.stages.length).toBe(1);
+      expect(result.stages[0].mass).toBeUndefined();
+      expect(result.stages[0].cg).toBeUndefined();
+      expect(result.stages[0].mmts[0].aft).toBe(0.56);
+    });
+  });
+
+  it('takes a tube\'s position from the tube of its size, whatever the order', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    local.stages = [{ name: 'Core', mmts: [
+      { diameter: 0.018, length: 0.07, count: 2 },
+      { diameter: 0.029, length: 0.15, count: 1 },
+    ] }];
+    const body = describedBody();
+    body.launchMount = 'core';
+    body.mounts = [
+      { key: 'core', stageIndex: 0, stageName: 'Core', diameterM: 0.029, maxMotorLengthM: 0.15, count: 1,
+        aftM: 0.9, motorOverhangM: 0.01 },
+      { key: 'pods', stageIndex: 0, stageName: 'Core', diameterM: 0.018, maxMotorLengthM: 0.07, count: 2,
+        aftM: 0.8, motorOverhangM: 0 },
+    ];
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(body));
+      },
+    }).then(result => {
+      expect(result.stages[0].mmts).toEqual([
+        { diameter: 0.018, length: 0.07, count: 2, aft: 0.8, overhang: 0 },
+        { diameter: 0.029, length: 0.15, count: 1, aft: 0.9, overhang: 0.01, launch: true },
+      ]);
+    });
+  });
+
+  it('fills positions only in the launch stage when the stages do not line up', function() {
+    const local = localReading({ mass: 0.085, cd: 0.55, cdInferred: false });
+    local.stages = [
+      { name: 'Booster', mmts: [{ diameter: 0.018, length: 0.07, count: 1 }] },
+      { name: 'Sustainer', mmts: [{ diameter: 0.018, length: 0.07, count: 1 }] },
+    ];
+    return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
+      key: 'test-key',
+      fetch: function() {
+        return Promise.resolve(jsonResponse(threeStageBody()));
+      },
+    }).then(result => {
+      expect(result.stages.length).toBe(2);
+      expect(result.stages[0].mmts[0].aft).toBe(0.56);
+      expect(result.stages[1].mmts[0].aft).toBeUndefined();
+      expect(result.stages[1].mmts[0].overhang).toBeUndefined();
+    });
+  });
+
   it('keeps the local reading when the service does not answer in time', function() {
     const local = localReading({ cd: 0.6, cdInferred: true });
     return designfiles.read(local, Buffer.from('<openrocket/>'), 'Alpha.ork', {
@@ -506,6 +835,51 @@ function localReading(extra) {
       { name: 'Sustainer', mmts: [{ diameter: 0.018, length: 0.07, count: 1 }] },
     ],
   }, extra);
+}
+
+// the shape of a live response for "Three-stage rocket.ork", rounded
+function threeStageBody() {
+  const body = describedBody();
+  body.stages = [
+    { kind: 'stage', stageIndex: 0, name: 'Sustainer', count: 1, foreM: 0, lengthM: 0.4, maxDiameterM: 0.025,
+      dryMassKg: 0.0481, dryCgM: 0.205, massIncludesStrapOns: false },
+    { kind: 'stage', stageIndex: 1, name: 'Booster 1', count: 1, foreM: 0.4, lengthM: 0.08, maxDiameterM: 0.025,
+      dryMassKg: 0.0166, dryCgM: 0.4499, massIncludesStrapOns: false },
+    { kind: 'stage', stageIndex: 2, name: 'Booster 2', count: 1, foreM: 0.48, lengthM: 0.08, maxDiameterM: 0.025,
+      dryMassKg: 0.0152, dryCgM: 0.5207, massIncludesStrapOns: false },
+  ];
+  body.launchMount = 'm3';
+  body.mounts = [
+    { key: 'm1', stageIndex: 0, stageName: 'Sustainer', diameterM: 0.018, maxMotorLengthM: null,
+      aftM: 0.4, motorOverhangM: 0.003, count: 1 },
+    { key: 'm2', stageIndex: 1, stageName: 'Booster 1', diameterM: 0.018, maxMotorLengthM: null,
+      aftM: 0.48, motorOverhangM: 0, count: 1 },
+    { key: 'm3', stageIndex: 2, stageName: 'Booster 2', diameterM: 0.018, maxMotorLengthM: null,
+      aftM: 0.56, motorOverhangM: 0, count: 1 },
+  ];
+  return body;
+}
+
+// the shape of a live response for "Parallel Staging Example.ork", rounded;
+// the strap-on set shares its core's stage index, and so do its mounts
+function parallelBody() {
+  const body = describedBody();
+  body.stages = [
+    { kind: 'stage', stageIndex: 0, name: 'Payload Fairing', count: 1, foreM: 0, lengthM: 0.2578,
+      maxDiameterM: 0.06, dryMassKg: 0.0509, dryCgM: 0.1608, massIncludesStrapOns: false },
+    { kind: 'stage', stageIndex: 1, name: 'Core Stage', count: 1, foreM: 0.2578, lengthM: 0.522,
+      maxDiameterM: 0.048, dryMassKg: 0.2486, dryCgM: 0.6799, massIncludesStrapOns: false },
+    { kind: 'strapOn', stageIndex: 1, name: 'Booster Set (Booster Stage)', count: 3, foreM: 0.4798, lengthM: 0.3,
+      maxDiameterM: 0.02, dryMassKg: 0.0383, dryCgM: 0.6314, massIncludesStrapOns: false },
+  ];
+  body.launchMount = 'm1';
+  body.mounts = [
+    { key: 'm1', stageIndex: 1, stageName: 'Core Stage', diameterM: 0.047, maxMotorLengthM: null,
+      aftM: 0.7798, motorOverhangM: 0, count: 1 },
+    { key: 'm2', stageIndex: 1, stageName: 'Core Stage', diameterM: 0.018, maxMotorLengthM: null,
+      aftM: 0.7798, motorOverhangM: 0, count: 3 },
+  ];
+  return body;
 }
 
 function errorResponse(status, code) {
@@ -538,8 +912,11 @@ function describedBody() {
     name: 'Three-staged rocket',
     sourceFormat: 'ork',
     analysis: {
+      lengthM: 0.56,
       referenceDiameterM: 0.025,
       dryMassKg: 0.07989,
+      dryCgM: 0.316,
+      cpM: 0.4321,
       cdEstimate: { value: 1.5298 },
     },
     mounts: [

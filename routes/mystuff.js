@@ -18,6 +18,7 @@ const express = require('express'),
       errors = require('../lib/errors'),
       designfiles = require('../simulate/designfiles'),
       rocketdesign = require('../lib/rocketdesign'),
+      guiderun = require('../simulate/guiderun'),
       fileUpload = require('express-fileupload'),
       locals = require('./locals.js'),
       authenticated = require('./authenticated.js'),
@@ -768,6 +769,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
             deleteLink: '/mystuff/rocket/' + id + '/delete.html',
             copyLink: '/mystuff/rocket/' + id + '/copy.html',
             designFileUrl: rocketdesign.designFileUrl(rocket),
+            stabilityMissing: stabilityMissing(rocket),
             guideLink: '/motors/guide.html',
           }));
         } else {
@@ -784,6 +786,7 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
             deleteLink: '/mystuff/rocket/' + id + '/delete.html',
             copyLink: '/mystuff/rocket/' + id + '/copy.html',
             designFileUrl: rocketdesign.designFileUrl(rocket),
+            stabilityMissing: stabilityMissing(rocket),
           }));
         }
       });
@@ -792,6 +795,23 @@ router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
     res.redirect(303, rocketsLink);
   }
 });
+
+// What the rocket lacks for the motor guide's stability check, as a phrase for
+// the details page ("CG, CP and length"), or undefined when the check runs.
+function stabilityMissing(rocket) {
+  if (guiderun.rocketInputs(rocket).inputs.cg != null)
+    return;
+  const missing = [];
+  if (!(rocket.cg > 0))
+    missing.push('CG');
+  if (!(rocket.cp > 0))
+    missing.push('CP');
+  if (!(mounts.launchMount(rocket).mmtAft > 0) && !(rocket.bodyLength > 0))
+    missing.push('length');
+  if (missing.length < 1)
+    return;
+  return missing.length === 1 ? missing[0] : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1];
+}
 
 // Nobody waits on this request, so it gets the API's suggested two minutes.
 const SimLinkTimeoutMs = 120 * 1000;
@@ -879,6 +899,7 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
           isNew: false,
           rocket: rocket,
           mount: mount,
+          ...positionUnits(rocket),
           lengthUnits: units.length,
           massUnits: units.mass,
           finishes: metadata.CdFinishes,
@@ -914,6 +935,9 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
           guideLengthUnit: guideDefault.unit,
         },
         mount: mount,
+        bodyLengthUnit: lengthUnit,
+        cgUnit: lengthUnit,
+        cpUnit: lengthUnit,
         lengthUnits: units.length,
         massUnits: units.mass,
         finishes: metadata.CdFinishes,
@@ -950,6 +974,7 @@ function showEditRocket(req, res, options) {
       isNew: options.isNew,
       rocket: rocket,
       mount: mount,
+      ...positionUnits(rocket),
       lengthUnits: units.length,
       massUnits: units.mass,
       finishes: metadata.CdFinishes,
@@ -974,6 +999,16 @@ function mmtMenu(mount, diameters) {
   if (mount == null || mount.mmtDiameterUnit !== 'mm' || !(Number(mount.mmtDiameter) > 0))
     return false;
   return diameters.some(d => Number(d) === Number(mount.mmtDiameter));
+}
+
+// The length, CG and CP unit menus start at the rocket's own units, or else its body diameter's.
+function positionUnits(rocket) {
+  const fallback = (rocket && rocket.bodyDiameterUnit) || units.getUnitPref('length').label;
+  return {
+    bodyLengthUnit: (rocket && rocket.bodyLengthUnit) || fallback,
+    cgUnit: (rocket && rocket.cgUnit) || fallback,
+    cpUnit: (rocket && rocket.cpUnit) || fallback,
+  };
 }
 
 // Design files held for add forms not yet saved, one entry per dropped file so
@@ -1118,6 +1153,13 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
     isNew = true;
   }
 
+  // the launch tube a design file measured (an import's, or a copied rocket's), so
+  // saving drops where it ends if the form makes it another tube; an existing
+  // rocket remembers its own
+  const launchTube = isNew
+    ? mounts.tubeOf(mounts.launchMount(pending != null ? { stages: pending.stages } : rocket))
+    : undefined;
+
   // non-numeric values
   [ 'name',
     'website',
@@ -1186,6 +1228,34 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
     }
   });
 
+  // optional length, and positions aft from the nose tip; blank clears one
+  [ [ 'bodyLength', 'length' ],
+    [ 'cg', 'CG' ],
+    [ 'cp', 'CP' ],
+  ].forEach(function([valueProp, label]) {
+    const unitProp = valueProp + 'Unit';
+    if (!req.hasBodyProperty(valueProp))
+      return;
+    const s = String(req.body[valueProp]).trim();
+    if (s === '') {
+      if (rocket[valueProp] != null) {
+        rocket[valueProp] = undefined;
+        rocket[unitProp] = undefined;
+        isChanged = true;
+      }
+      return;
+    }
+    const v = parseFloat(s),
+          u = units.length.get(req.body[unitProp]);
+    if (isNaN(v) || v <= 0 || u == null)
+      errors.push('Rocket ' + label + ' must be a positive length (with unit), or left blank.');
+    else if (rocket[valueProp] != v || rocket[unitProp] != u.label) {
+      rocket[valueProp] = v;
+      rocket[unitProp] = u.label;
+      isChanged = true;
+    }
+  });
+
   // simple numeric values
   [ 'mmtCount',
     'cd',
@@ -1231,7 +1301,9 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
   } else if (isNew) {
     if (pending)
       rocketdesign.applyImport(rocket, pending);
-    req.db.Rocket.create(new req.db.Rocket(rocket), req.success(function(updated) {
+    const created = new req.db.Rocket(rocket);
+    created.$locals.launchTube = launchTube;
+    req.db.Rocket.create(created, req.success(function(updated) {
       clearRocketImport(req, pending);
       url = '/mystuff/rocket/' + updated._id + '/';
       res.redirect(303, url + '?result=created');
@@ -1288,6 +1360,7 @@ router.get('/mystuff/rocket/:id/copy.html', authenticated, function(req, res, ne
           isNew: true,
           rocket: copy,
           mount: mount,
+          ...positionUnits(copy),
           copyFrom: id,
           designFileName: copy.designFile && copy.designFile.name,
           lengthUnits: units.length,

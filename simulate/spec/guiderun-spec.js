@@ -278,3 +278,123 @@ describe('guideOneMotor', function() {
     expect(run.reason).toBe('no simulation');
   });
 });
+
+describe('stability', function() {
+  const inch = 0.0254;
+  const dryMass = 3 * 0.028349523125;
+
+  // the loaded CG with the motor's CG at the middle of its length
+  function margin(cg, cp, motorAft, extraMass, extraCg) {
+    let mass = dryMass + 0.02, moment = dryMass * cg + 0.02 * (motorAft - 0.035);
+    if (extraMass) {
+      mass += extraMass;
+      moment += extraMass * extraCg;
+    }
+    return (cp - moment / mass) / inch;
+  }
+
+  it('has no stability inputs without both CG and CP', function() {
+    const inputs = guiderun.rocketInputs(rocket({ cg: 10, cgUnit: 'in', bodyLength: 15, bodyLengthUnit: 'in' })).inputs;
+    expect(inputs.cg).toBeUndefined();
+    expect(inputs.motorAft).toBeUndefined();
+    const run = guiderun.guideOneMotor(rocket({ cg: 10, cgUnit: 'in', bodyLength: 15, bodyLengthUnit: 'in' }), motor, simfiles);
+    expect(run.stability).toBeUndefined();
+    expect(run.pass).toBe(true);
+  });
+
+  it('has no stability inputs without a motor position', function() {
+    const inputs = guiderun.rocketInputs(rocket({ cg: 10, cgUnit: 'in', cp: 13, cpUnit: 'in' })).inputs;
+    expect(inputs.cg).toBeUndefined();
+    expect(inputs.cp).toBeUndefined();
+  });
+
+  it('puts the motor flush with the aft end of the rocket', function() {
+    const inputs = guiderun.rocketInputs(rocket({
+      cg: 10, cgUnit: 'in', cp: 13, cpUnit: 'in', bodyLength: 15, bodyLengthUnit: 'in',
+    })).inputs;
+    expect(inputs.cg).toBeCloseTo(10 * inch, 9);
+    expect(inputs.cp).toBeCloseTo(13 * inch, 9);
+    expect(inputs.motorAft).toBeCloseTo(15 * inch, 9);
+  });
+
+  it('puts the motor at the launch mount aft end plus its overhang', function() {
+    const inputs = guiderun.rocketInputs(rocket({
+      cg: 10, cgUnit: 'in', cp: 13, cpUnit: 'in', bodyLength: 15, bodyLengthUnit: 'in',
+      stages: [{
+        mmts: [{
+          mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 100, mmtLengthUnit: 'mm',
+          mmtAft: 14, mmtAftUnit: 'in', mmtOverhang: -5, mmtOverhangUnit: 'mm',
+        }],
+      }],
+    })).inputs;
+    expect(inputs.motorAft).toBeCloseTo(14 * inch - 0.005, 9);
+  });
+
+  it('passes a motor that leaves the rocket stable and simulates it', function() {
+    const run = guiderun.guideOneMotor(rocket({
+      cg: 10, cgUnit: 'in', cp: 13, cpUnit: 'in', bodyLength: 15, bodyLengthUnit: 'in',
+    }), motor, simfiles);
+    expect(run.stability).toBeCloseTo(margin(10 * inch, 13 * inch, 15 * inch), 6);
+    expect(run.stability).toBeGreaterThan(guiderun.MinStabilityCalibers);
+    expect(run.pass).toBe(true);
+    expect(run.simulation).toBeDefined();
+  });
+
+  it('fails a motor that moves the CG within a caliber of the CP, without simulating', function() {
+    const run = guiderun.guideOneMotor(rocket({
+      cg: 10, cgUnit: 'in', cp: 11, cpUnit: 'in', bodyLength: 15, bodyLengthUnit: 'in',
+    }), motor, simfiles);
+    expect(run.stability).toBeCloseTo(margin(10 * inch, 11 * inch, 15 * inch), 6);
+    expect(run.stability).toBeGreaterThan(0);
+    expect(run.stability).toBeLessThan(guiderun.MinStabilityCalibers);
+    expect(run.pass).toBe(false);
+    expect(run.reason).toBe('unstable');
+    expect(run.simulation).toBeUndefined();
+    expect(run.thrustWeight).toBeGreaterThan(0);
+  });
+
+  it('counts every motor of a cluster and the adapters', function() {
+    const inputs = { rocketMass: dryMass, bodyDiameter: inch, cg: 10 * inch, cp: 13 * inch, motorAft: 15 * inch };
+    const mmt = { diameter: 0.018, length: 0.08, weight: 0.01 };
+    const pair = guiderun.loadedStability(inputs, 2, mmt, motor);
+    const mass = dryMass + 2 * 0.02 + 2 * 0.01;
+    const moment = dryMass * 10 * inch + 2 * 0.02 * (15 * inch - 0.035) + 2 * 0.01 * (15 * inch - 0.04);
+    expect(pair).toBeCloseTo((13 * inch - moment / mass) / inch, 9);
+    expect(pair).toBeLessThan(guiderun.loadedStability(inputs, 1, mmt, motor));
+  });
+
+  it('needs a caliber, or a tenth of the length when that is less', function() {
+    expect(guiderun.minStability({ bodyDiameter: 0.05, length: 1.0 })).toBe(1);
+    expect(guiderun.minStability({ bodyDiameter: 0.05, length: 0.25 })).toBeCloseTo(0.5, 9);
+    expect(guiderun.minStability({ bodyDiameter: 0.05 })).toBe(1);
+  });
+
+  it('passes a stubby rocket with less than a caliber when it has a tenth of its length', function() {
+    // 5 in long on a 1 in body needs half a caliber
+    const stubby = rocket({ cg: 2, cgUnit: 'in', cp: 3, cpUnit: 'in', bodyLength: 5, bodyLengthUnit: 'in' });
+    const run = guiderun.guideOneMotor(stubby, motor, simfiles);
+    expect(run.minStability).toBeCloseTo(0.5, 9);
+    expect(run.stability).toBeLessThan(1);
+    expect(run.stability).toBeGreaterThan(0.5);
+    expect(run.reason).not.toBe('unstable');
+    expect(run.simulation).toBeDefined();
+  });
+
+  it('needs a caliber when the length is unknown', function() {
+    const run = guiderun.guideOneMotor(rocket({
+      cg: 2, cgUnit: 'in', cp: 3, cpUnit: 'in',
+      stages: [{
+        mmts: [{ mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 100, mmtLengthUnit: 'mm',
+                 mmtAft: 5, mmtAftUnit: 'in' }],
+      }],
+    }), motor, simfiles);
+    expect(run.minStability).toBe(1);
+    expect(run.stability).toBeGreaterThan(0.5);
+    expect(run.reason).toBe('unstable');
+  });
+
+  it('skips the check when the motor weight is unknown', function() {
+    const inputs = { rocketMass: dryMass, bodyDiameter: inch, cg: 10 * inch, cp: 11 * inch, motorAft: 15 * inch };
+    expect(guiderun.loadedStability(inputs, 1, null, { length: 0.07 })).toBeUndefined();
+  });
+});

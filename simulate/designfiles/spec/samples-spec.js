@@ -84,7 +84,8 @@ describe('designfiles RockSim samples', function() {
     const rocket = load('Aerobe4in.rkt');
     expect(rocket.name).toBe('Aerobee 4"');
     expect(rocket.bodyDiameter).toBeCloseTo(0.10211, 4);
-    expect(rocket.guideLength).toBeCloseTo(0.9144, 3);
+    // the simulations fly 6 ft (stated in millimeters); the design's own setting is 3 ft
+    expect(rocket.guideLength).toBeCloseTo(1.8288, 4);
     expect(rocket.mass).toBeUndefined();
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
@@ -101,6 +102,8 @@ describe('designfiles RockSim samples', function() {
     expect(rocket.cdInferred).toBe(false);
     expect(rocket.stages.length).toBe(1);
     expect(rocket.stages[0].mmts[0].diameter).toBeCloseTo(0.098, 3);
+    expect(rocket.cg).toBeCloseTo(1.016, 5);
+    expect(rocket.stages[0].cg).toBeCloseTo(1.016, 5);
   });
 
   it('Arreaux_2.RKT keeps the overrides after a current RockSim resave', function() {
@@ -118,6 +121,8 @@ describe('designfiles RockSim samples', function() {
   it('Comanche 3.rkt overrides mass and infers a polished Cd', function() {
     const rocket = load('Comanche 3.rkt');
     expect(rocket.name).toBe('Comanche 3 Upscale');
+    // the simulation's 8 ft, not the design's 3 ft
+    expect(rocket.guideLength).toBeCloseTo(2.4384, 4);
     expect(rocket.mass).toBeCloseTo(5.6245, 3);
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
@@ -128,8 +133,21 @@ describe('designfiles RockSim samples', function() {
     expect(rocket.stages[0].mass).toBeCloseTo(1.13398, 5);
     expect(rocket.stages[1].mass).toBeCloseTo(1.04326, 5);
     expect(rocket.stages[2].mass).toBeCloseTo(3.4473, 5);
-    // only the outside tubes; the couplers and the mount inside them do not add
-    expect(rocket.stages.map(stage => +stage.bodyLength.toFixed(4))).toEqual([0.3048, 0.3048, 2.2987]);
+    // only the outside tubes, and the nose cone's 3.3 in base extension; the couplers
+    // and the mount inside them do not add
+    expect(rocket.stages.map(stage => +stage.bodyLength.toFixed(4))).toEqual([0.3048, 0.3048, 2.3825]);
+    // the known CGs are the sustainer's, then the stack's as each stage below is added
+    expect(rocket.stages[2].cg).toBeCloseTo(1.39446, 5);
+    expect(rocket.stages[1].cg).toBeCloseTo((1.66878 * (3.4473 + 1.04326) - 1.39446 * 3.4473) / 1.04326, 5);
+    expect(rocket.stages[0].cg).toBeCloseTo((1.90754 * 5.62454 - 1.66878 * (3.4473 + 1.04326)) / 1.13398, 5);
+    expect(rocket.cg).toBeCloseTo(1.90754, 5);
+  });
+
+  it('a RockSim design without known masses has no CG', function() {
+    const rocket = load('n1.rkt');
+    expect(rocket.mass).toBeUndefined();
+    expect(rocket.cg).toBeUndefined();
+    rocket.stages.forEach(stage => expect(stage.cg).toBeUndefined());
   });
 
   it('100k-V8.rkt overrides the stacked Cd and calculates mass', function() {
@@ -149,7 +167,8 @@ describe('designfiles RockSim samples', function() {
     const rocket = load('Ariane 6 A64.rkt');
     expect(rocket.name).toBe('Ariane 6 A64');
     expect(rocket.bodyDiameter).toBeCloseTo(0.15646, 4);
-    expect(rocket.guideLength).toBeCloseTo(0.9144, 3);
+    // the simulations' 6 ft, not the design's 3 ft
+    expect(rocket.guideLength).toBeCloseTo(1.8288, 4);
     expect(rocket.mass).toBeUndefined();
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
@@ -290,6 +309,10 @@ describe('designfiles OpenRocket samples', function() {
     expect(rocket.stages[0].mmts[0].count).toBe(1);
     expect(rocket.stages[0].mmts[0].diameter).toBeCloseTo(0.09906, 5);
     expect(rocket.stages[0].mmts[0].length).toBeCloseTo(1.2319, 4);
+    // the stage's CG override, from its front, which is the nose tip; its parts' own overrides do not count
+    expect(rocket.stages[0].mass).toBeCloseTo(5.44310844, 6);
+    expect(rocket.stages[0].cg).toBeCloseTo(1.016, 5);
+    expect(rocket.cg).toBeCloseTo(1.016, 5);
   });
 
   it('Apocalypse with decals.ork overrides the stage mass', function() {

@@ -94,6 +94,22 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
     </div>
   </div>
   <div class="form-group">
+    <label for="bodyLength" class="col-sm-3 control-label">Body Length</label>
+    <div class="col-sm-6">
+      <input type="number" class="form-control" name="bodyLength" id="bodyLength"
+             step="0.001" min="0.001" placeholder="optional, nose tip to aft end"
+             value="{{rocket.bodyLength}}">
+      <span class="help-block with-errors"></span>
+    </div>
+    <div class="col-sm-3">
+      <select class="form-control" name="bodyLengthUnit">
+        {{#each lengthUnits}}
+        <option value="{{label}}" {{#equal label ../bodyLengthUnit}}selected{{/equal}}>{{description}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+  <div class="form-group">
     <label for="weight" class="col-sm-3 control-label">Dry Weight</label>
     <div class="col-sm-6">
       <input type="number" class="form-control" name="weight"
@@ -201,6 +217,45 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
 	<option value="{{label}}" {{#equal label ../rocket.guideLengthUnit}}selected{{/equal}}>{{description}}</option>
 	{{/each}}
       </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="cg" class="col-sm-3 control-label" title="center of gravity">CG</label>
+    <div class="col-sm-6">
+      <input type="number" class="form-control" name="cg" id="cg"
+             step="0.001" min="0.001" placeholder="optional, dry, without a motor"
+             value="{{rocket.cg}}">
+      <span class="help-block with-errors"></span>
+    </div>
+    <div class="col-sm-3">
+      <select class="form-control" name="cgUnit">
+        {{#each lengthUnits}}
+        <option value="{{label}}" {{#equal label ../cgUnit}}selected{{/equal}}>{{description}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="cp" class="col-sm-3 control-label" title="center of pressure">CP</label>
+    <div class="col-sm-6">
+      <input type="number" class="form-control" name="cp" id="cp"
+             step="0.001" min="0.001" placeholder="optional"
+             value="{{rocket.cp}}">
+      <span class="help-block with-errors"></span>
+    </div>
+    <div class="col-sm-3">
+      <select class="form-control" name="cpUnit">
+        {{#each lengthUnits}}
+        <option value="{{label}}" {{#equal label ../cpUnit}}selected{{/equal}}>{{description}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+  <div class="form-group">
+    <div class="col-sm-offset-3 col-sm-9">
+      <p class="help-block">CG and CP are measured aft from the tip of the nose cone.
+      With them, the motor guide skips motors that would leave the rocket unstable.
     </div>
   </div>
 

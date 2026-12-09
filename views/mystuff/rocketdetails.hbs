@@ -28,6 +28,15 @@ This rocket is clustered, and the motor guide will only consider the first stage
 {{/if}}
 {{/if}}
 
+{{#if editLink}}
+{{#if stabilityMissing}}
+<div class="alert alert-info stability-missing" role="alert">
+The motor guide can skip motors that would make this rocket unstable.
+<a href="{{editLink}}">Enter its {{stabilityMissing}}</a> to turn that check on.
+</div>
+{{/if}}
+{{/if}}
+
 {{#if public}}
 <p>
 This rocket was entered by
@@ -45,6 +54,14 @@ This rocket was entered by
           <p class="form-control-static">{{formatLength rocket.bodyDiameter rocket.bodyDiameterUnit}}</p>
         </div>
       </div>
+      {{#if rocket.bodyLength}}
+      <div class="form-group">
+        <label for="bodyLength" class="col-sm-6 control-label">Body Length</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatLength rocket.bodyLength rocket.bodyLengthUnit}}</p>
+        </div>
+      </div>
+      {{/if}}
       <div class="form-group">
         <label for="weight" class="col-sm-6 control-label">Dry Weight</label>
         <div class="col-sm-6">
@@ -63,6 +80,30 @@ This rocket was entered by
           <p class="form-control-static">{{formatLength rocket.guideLength rocket.guideLengthUnit}}</p>
         </div>
       </div>
+      {{#if rocket.cg}}
+      <div class="form-group">
+        <label for="cg" class="col-sm-6 control-label" title="center of gravity">CG (dry)</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatLength rocket.cg rocket.cgUnit}}</p>
+        </div>
+      </div>
+      {{/if}}
+      {{#if rocket.cp}}
+      <div class="form-group">
+        <label for="cp" class="col-sm-6 control-label" title="center of pressure">CP</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatLength rocket.cp rocket.cpUnit}}</p>
+        </div>
+      </div>
+      {{#if rocket.cg}}
+      <div class="form-group">
+        <label for="stability" class="col-sm-6 control-label">Stability (dry)</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatStability rocket}}</p>
+        </div>
+      </div>
+      {{/if}}
+      {{/if}}
       {{#if rocket.website}}
       <div class="form-group">
         <label for="cd" class="col-sm-6 control-label">Web Page</label>
@@ -93,6 +134,14 @@ This rocket was entered by
           <p class="form-control-static">{{#equal mount.mmtCount 1}}single{{else}}{{mount.mmtCount}}{{/equal}}</p>
         </div>
       </div>
+      {{#if mount.mmtAft}}
+      <div class="form-group">
+        <label for="mmtAft" class="col-sm-6 control-label" title="where the motor mount tube ends, aft from the nose tip, from the design file; changing the MMT to another size or count clears it">MMT Aft End</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatLength mount.mmtAft mount.mmtAftUnit}}{{#if mount.mmtOverhang}} (motor overhang {{formatLength mount.mmtOverhang mount.mmtOverhangUnit}}){{/if}}</p>
+        </div>
+      </div>
+      {{/if}}
       {{#if mount.adapters}}
       <div class="form-group">
         <label for="mmtCount" class="col-sm-6 control-label">Adapters</label>

@@ -484,10 +484,39 @@ test.describe('mystuff', () => {
       await form.locator('select[name="mmtDiameter"]').selectOption('24');
       await form.locator('input[name="mmtLength"]').fill('80');
       await form.locator('select[name="mmtLengthUnit"]').selectOption('mm');
+      await form.locator('input[name="bodyLength"]').fill('30');
+      await form.locator('select[name="bodyLengthUnit"]').selectOption('in');
+      await form.locator('input[name="cg"]').fill('20');
+      await form.locator('select[name="cgUnit"]').selectOption('in');
+      await form.locator('input[name="cp"]').fill('20.5');
+      await form.locator('select[name="cpUnit"]').selectOption('in');
       await form.locator('button[type="submit"]').click();
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
+      // CP half an inch behind the CG on a 1 in body, and the guide can check stability
+      await expect(page.locator('.form-group', { hasText: 'Stability (dry)' })).toContainText('0.50');
+      await expect(page.locator('.stability-missing')).toHaveCount(0);
+
+      // any motor leaves it less than a caliber stable, so the guide fails them all as unstable
+      await page.getByRole('link', { name: 'Match Rocket' }).click();
+      await page.locator('button[type="submit"]').click();
+      await expect(page).toHaveTitle(/Motor Guide Results • ThrustCurve/);
+      await page.getByRole('link', { name: 'complete results' }).click();
+      await expect(page).toHaveTitle(/Motor Guide Complete Results • ThrustCurve/);
+      await expect(page.locator('#result-list tbody tr').first()).toContainText('unstable');
+      await expect(page.locator('#result-list tbody td', { hasText: /^good$/ })).toHaveCount(0);
+      await page.goto(rocketUrl);
+
+      // CG and CP are optional; clearing the CP drops the margin and asks for it
+      await page.getByRole('link', { name: 'Edit this rocket' }).click();
+      await expect(form.locator('input[name="cg"]')).toHaveValue('20');
+      await form.locator('input[name="cp"]').fill('');
+      await form.locator('button[type="submit"]').click();
+      await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
+      await expect(page.locator('.form-group', { hasText: 'CG (dry)' })).toBeVisible();
+      await expect(page.locator('.form-group', { hasText: 'Stability (dry)' })).toHaveCount(0);
+      await expect(page.locator('.stability-missing')).toContainText('Enter its CP');
 
       page.once('dialog', (dialog) => dialog.accept());
       await page.getByRole('link', { name: 'delete it entirely' }).click();

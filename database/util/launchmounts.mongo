@@ -4,7 +4,8 @@
  *
  * Backfill the launch mount, stages[0].mmts[0], for rockets saved before rockets
  * had stages. The site reads and queries the launch mount there; the root mount
- * fields (mmtDiameter, mmtLength, mmtCount, adapters, ...) are only a copy.
+ * fields (mmtDiameter, mmtLength, mmtCount, adapters, ...) are only a copy. Run it
+ * before deploying the code that queries only the launch mount.
  *
  * This does what the Rocket pre-save hook does for a rocket without stages: one
  * stage whose only tube holds the root mount fields, MKS values and adapters.

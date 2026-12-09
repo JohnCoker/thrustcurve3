@@ -35,6 +35,14 @@
           <p class="form-control-static">{{#if run.fail}}<b>bad</b>: {{run.reason}}{{else}}good{{/if}}</p>
         </div>
       </div>
+      {{#if run.stability}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Stability at Liftoff</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatCalibers run.stability}}{{#if run.minStability}} (needs {{formatCalibers run.minStability}}){{/if}}</p>
+        </div>
+      </div>
+      {{/if}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Thrust/Weight</label>
         <div class="col-sm-6">

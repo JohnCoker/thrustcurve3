@@ -57,15 +57,24 @@ function parse(data, error) {
   // The file lists the sustainer first, inside <subcomponents>. The launch stage is the last one.
   const elements = stageElements(rocket);
   const diameters = stageDiameters(elements);
+  // a stage's CG override is from its own front, which is where the stages above it end
+  let front = 0;
   const stages = elements
-    .map((el, n) => ({
-      name: xml.text(el, 'name'),
-      mmts: mountsOf(el, error),
-      bodyDiameter: diameters[n],
-      bodyLength: stageLength(el),
-      mass: replacingMass(el),
-      cd: stageCd(el),
-    }))
+    .map((el, n) => {
+      const bodyLength = stageLength(el);
+      const cg = replacingCg(el);
+      const stage = {
+        name: xml.text(el, 'name'),
+        mmts: mountsOf(el, error),
+        bodyDiameter: diameters[n],
+        bodyLength,
+        mass: replacingMass(el),
+        cg: cg > 0 && front != null ? front + cg : undefined,
+        cd: stageCd(el),
+      };
+      front = front != null && bodyLength > 0 ? front + bodyLength : undefined;
+      return stage;
+    })
     .toReversed();
 
   const bodyDiameter = maxDiameter(rocket);
@@ -79,12 +88,16 @@ function parse(data, error) {
     mimeType: MIME,
     name: xml.text(rocket, 'name'),
     bodyDiameter,
-    stages: stages.map(({ name, mmts, bodyDiameter, bodyLength }) => {
+    stages: stages.map(({ name, mmts, bodyDiameter, bodyLength, mass, cg }) => {
       const stage = { name, mmts };
       if (bodyDiameter > 0)
         stage.bodyDiameter = bodyDiameter;
       if (bodyLength > 0)
         stage.bodyLength = bodyLength;
+      if (mass > 0)
+        stage.mass = mass;
+      if (mass > 0 && cg > 0)
+        stage.cg = cg;
       return stage;
     }),
   };
@@ -97,6 +110,8 @@ function parse(data, error) {
   // must state its own.
   const [launch] = stages;
   finish.assignCd(result, launch?.cd, finish.fromOpenRocket(rocket));
+  // The CG is the rocket-level override's, from the nose tip, or else the stage
+  // overrides' combined when every stage states both mass and CG.
   const rocketMass = replacingMass(rocket);
   if (rocketMass > 0) {
     result.mass = rocketMass;
@@ -104,6 +119,13 @@ function parse(data, error) {
     const masses = stages.map(stage => stage.mass);
     if (masses.length > 0 && masses.every(mass => mass > 0))
       result.mass = masses.reduce((sum, mass) => sum + mass, 0);
+  }
+  const rocketCg = replacingCg(rocket);
+  if (rocketCg > 0) {
+    result.cg = rocketCg;
+  } else if (rocketMass == null && stages.length > 0 && stages.every(stage => stage.mass > 0 && stage.cg > 0)) {
+    const mass = stages.reduce((sum, stage) => sum + stage.mass, 0);
+    result.cg = stages.reduce((sum, stage) => sum + stage.mass * stage.cg, 0) / mass;
   }
 
   return result;
@@ -383,6 +405,15 @@ function replacingMass(el) {
   const mass = xml.number(xml.text(el, 'overridemass'));
   if (replaces && mass > 0)
     return mass;
+}
+
+// a CG override that stands for the component and everything in it, from its front
+function replacingCg(el) {
+  const replaces = xml.flag(xml.text(el, 'overridesubcomponentscg')) ||
+                   xml.flag(xml.text(el, 'overridesubcomponents'));
+  const cg = xml.number(xml.text(el, 'overridecg'));
+  if (replaces && cg > 0)
+    return cg;
 }
 
 function stageCd(stage) {

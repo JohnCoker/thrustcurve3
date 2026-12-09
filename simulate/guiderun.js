@@ -14,6 +14,20 @@ const units = require('../lib/units'),
 
 const MinThrustWeight = 4.5;
 
+// A motor that leaves the loaded rocket's CG too little forward of its CP fails
+// as "unstable", without a simulation. Enough is one body diameter (caliber), or
+// for a stubby rocket, where a caliber is a large share of its length, a tenth
+// of its length; whichever is less. A rocket of unknown length needs a caliber.
+const MinStabilityCalibers = 1;
+const MinStabilityLength = 0.1;
+
+// The margin in calibers a rocket needs, from its guide inputs.
+function minStability(inputs) {
+  if (inputs != null && inputs.length > 0 && inputs.bodyDiameter > 0)
+    return Math.min(MinStabilityCalibers, MinStabilityLength * inputs.length / inputs.bodyDiameter);
+  return MinStabilityCalibers;
+}
+
 // Sim-file query order wherever one file is picked for a motor: newest first,
 // with _id breaking ties (bulk imports share an updatedAt), so every page and
 // the API choose the same file.
@@ -46,7 +60,9 @@ function judgeResult(result, motor, conditions, options) {
     : flightsim.DefaultConditions.stableVel;
 
   delete result.reason;
-  if (result.simulation) {
+  if (result.stability < (result.minStability > 0 ? result.minStability : MinStabilityCalibers)) {
+    result.reason = 'unstable';
+  } else if (result.simulation) {
     if (result.simulation.guideVelocity < minVel)
       result.reason = 'slow off guide';
     else if (!(result.simulation.maxAltitude > minAltitude(motor)))
@@ -144,10 +160,13 @@ function simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster) {
  * single-motor run and the API guide. inputs are rocketInputs().inputs (MKS);
  * the mount's weight (an adapter's) is added once per cluster motor and the
  * motor's masses and thrust curve are scaled by cluster. options.requireSimulation
- * is passed to judgeResult.
+ * is passed to judgeResult. stability is the margin in calibers with the motor
+ * loaded, when the rocket's CG and CP are known (loadedStability), and
+ * minStability the margin it needs (minStability()); under that the motor
+ * fails as "unstable" and is not simulated.
  *
  * {
- *   thrustWeight, recoveredMass, simulation, optimalDelay,
+ *   thrustWeight, recoveredMass, stability, minStability, simulation, optimalDelay,
  *   pass, fail, reason, transonic
  * }
  */
@@ -166,8 +185,77 @@ function runMotor(inputs, cluster, mmt, motor, dataOrFiles, conditions, options)
                   (simInputs.rocketMass + simInputs.motorInitialMass),
     recoveredMass: simInputs.rocketMass + simInputs.motorBurnoutMass,
   };
-  Object.assign(result, simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster));
+  const stability = loadedStability(inputs, cluster, mmt, motor);
+  if (stability != null) {
+    result.stability = stability;
+    result.minStability = minStability(inputs);
+  }
+  // an unstable rocket is not worth flying, so there is nothing to simulate
+  if (!(stability < result.minStability))
+    Object.assign(result, simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster));
   return judgeResult(result, motor, conditions, options);
+}
+
+/*
+ * The stability margin in calibers at liftoff with this motor (cluster copies)
+ * loaded: CP less the loaded CG, over the body diameter. Burning propellant
+ * moves the CG forward, so liftoff is the least stable moment.
+ *
+ * The motor's aft end is at inputs.motorAft and its own CG is taken to be at
+ * the middle of its length. An adapter's weight goes at the middle of its
+ * length, from the same aft end. Undefined unless the inputs have cg, cp and
+ * motorAft (see rocketInputs) and the motor's weight is known.
+ */
+function loadedStability(inputs, cluster, mmt, motor) {
+  if (inputs == null || motor == null)
+    return;
+  if (!(inputs.cg > 0) || !(inputs.cp > 0) || !(inputs.motorAft > 0) ||
+      !(inputs.bodyDiameter > 0) || !(inputs.rocketMass > 0))
+    return;
+  const motorMass = (cluster > 1 ? cluster : 1) * flightsim.motorInitialMass(motor);
+  if (!(motorMass > 0) || !(motor.length > 0))
+    return;
+
+  let mass = inputs.rocketMass + motorMass;
+  let moment = inputs.rocketMass * inputs.cg + motorMass * (inputs.motorAft - motor.length / 2);
+  const adapterMass = (cluster > 1 ? cluster : 1) * ((mmt && mmt.weight) || 0);
+  if (adapterMass > 0) {
+    mass += adapterMass;
+    moment += adapterMass * (inputs.motorAft - ((mmt.length > 0 ? mmt.length : motor.length) / 2));
+  }
+  return (inputs.cp - moment / mass) / inputs.bodyDiameter;
+}
+
+// The rocket's dry CG and CP and where a motor in its launch mount ends, all aft
+// from the nose tip in meters, when they are known, and its length when that is.
+// The motor ends at the mount's aft end plus its overhang, or else flush with
+// the rocket's aft end.
+function stabilityInputs(rocket, mount) {
+  const cg = lengthMKS(rocket, 'cg');
+  const cp = lengthMKS(rocket, 'cp');
+  if (cg == null || cp == null)
+    return;
+
+  const length = lengthMKS(rocket, 'bodyLength');
+  let motorAft = length;
+  const aft = lengthMKS(mount, 'mmtAft');
+  if (aft != null) {
+    const overhang = units.convertUnitToMKS(mount.mmtOverhang, 'length', mount.mmtOverhangUnit);
+    motorAft = aft + (Number.isFinite(overhang) ? overhang : 0);
+  }
+  if (!(motorAft > 0))
+    return;
+  const inputs = { cg, cp, motorAft };
+  if (length > 0)
+    inputs.length = length;
+  return inputs;
+}
+
+function lengthMKS(target, name) {
+  if (target == null)
+    return;
+  const value = units.convertUnitToMKS(target[name], 'length', target[name + 'Unit']);
+  return value > 0 ? value : undefined;
 }
 
 /*
@@ -180,7 +268,7 @@ function runMotor(inputs, cluster, mmt, motor, dataOrFiles, conditions, options)
  * simulating the same motor for many rockets) or raw simfile docs.
  *
  * {
- *   pass, fail, reason, transonic, mmt, thrustWeight, recoveredMass,
+ *   pass, fail, reason, transonic, mmt, thrustWeight, recoveredMass, stability,
  *   simulation, optimalDelay
  * }
  */
@@ -207,6 +295,8 @@ function guideOneMotor(rocket, motor, dataOrFiles) {
 /*
  * Collect a rocket's guide inputs in MKS from its stored or entered values.
  * A missing guide length falls back to the default, with a warning.
+ * When the rocket's CG, CP and motor position are known, the inputs also have
+ * cg, cp and motorAft, which runMotor uses to fail unstable motors.
  *
  * { inputs, cluster, errors, warnings }
  */
@@ -240,6 +330,9 @@ function rocketInputs(rocket) {
     cluster = Math.round(mount.mmtCount);
     inputs.cluster = cluster;
   }
+
+  // with these, motors that would make the rocket unstable fail before simulation
+  Object.assign(inputs, stabilityInputs(rocket, mount));
 
   return { inputs, cluster, errors: problems, warnings };
 }
@@ -326,6 +419,9 @@ function simfilesFor(motor, simfiles) {
 
 module.exports = {
   MinThrustWeight,
+  MinStabilityCalibers,
+  MinStabilityLength,
+  minStability,
   TransonicMach,
   NewestFirst,
   minAltitude,
@@ -334,6 +430,7 @@ module.exports = {
   simfilesByMotor,
   simulateMotor,
   rocketInputs,
+  loadedStability,
   runMotor,
   guideOneMotor,
 };

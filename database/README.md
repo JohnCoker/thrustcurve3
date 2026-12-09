@@ -21,12 +21,35 @@ Mongoose schema defined in the __schema__ module.
 
 `util/launchmounts.mongo` is a mongosh script that gives every rocket saved before
 rockets had stages a launch mount (`stages[0].mmts[0]`) copied from its root mount
-fields. The site reads and queries the launch mount there, so run it once on each
-database after deploying that change. It is a dry run unless `apply` is set, and
-running it again changes nothing:
+fields. The site reads and queries the launch mount there. Run it on each database
+before deploying that change, since the code before it already reads and edits
+`stages[0].mmts[0]` whenever a rocket has stages, and again right after, since that
+older code still creates rockets without stages until the deploy finishes. A rocket
+saved by the new code before the second run keeps its mount, but searches miss it
+until then. It is a dry run unless `apply` is set, and running it again changes
+nothing:
 ```
 mongosh "<connection string>" util/launchmounts.mongo
 mongosh "<connection string>" --eval 'var apply = true' util/launchmounts.mongo
+```
+
+## Design File Backfill
+
+`util/designbackfill.js` reads each rocket's stored design file again to fill in what
+the motor guide's stability check reads and the design readers did not keep before:
+the rocket's length, dry CG and CP, and where its launch tube ends. It fills only
+empty fields, and skips the CG when the dry weight no longer matches the file's and
+the launch tube's position when the form made it another tube. It also corrects
+RockSim guide lengths that are still the design's default setting instead of the
+length its simulations fly. With `--mmrsim` (and `MMRSIM_API_KEY` set) each file also
+goes to MMRocket Sim, as an upload does. That adds the CP, the launch tube's
+position, and any CG the file does not state. Run it from the
+repository root once on each database after deploying, once the second
+`launchmounts.mongo` run has given every rocket stages. It is a dry run unless
+`--apply` is given, and running it again changes nothing:
+```
+node database/util/designbackfill.js --mmrsim "<connection string>"
+node database/util/designbackfill.js --mmrsim --apply "<connection string>"
 ```
 
 ## Schema

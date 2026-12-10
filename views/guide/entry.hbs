@@ -44,14 +44,33 @@ Running it on one of your <a href="{{rocketsLink}}">existing rockets</a> is easi
   </div>
 </form>
 {{else}}
-<p>
-If you <a href="{{rocketsLink}}">create a rocket</a>,
-you can run the guide more easily in future as well as have more options.
 </p>
+<div class="alert alert-info guide-rocket-banner" role="alert">
+  <h4><i class="fa fa-rocket"></i> Save your rocket for better results</h4>
+  <p>
+  {{#noLogin}}
+  Log in and create a rocket to re-run the guide any time and get more options
+  than the one-time entry below.
+  {{/noLogin}}
+  {{#hasLogin}}
+  Create a rocket to re-run the guide any time and get more options
+  than the one-time entry below.
+  {{/hasLogin}}
+  </p>
+  <p>
+  {{#noLogin}}
+  <a class="btn btn-primary" href="/mystuff/rocket/new/edit.html">Log In &amp; Create a Rocket</a>
+  <a class="btn btn-default" href="/mystuff/register.html">Register</a>
+  {{/noLogin}}
+  {{#hasLogin}}
+  <a class="btn btn-primary" href="/mystuff/rocket/new/edit.html">Create a Rocket</a>
+  {{/hasLogin}}
+  </p>
+</div>
 {{/if}}
 
 <h2>One-Time Entry</h2>
-</p>
+<p>
 Otherwise, you can try the guide out by entering the info here.
 </p>
 

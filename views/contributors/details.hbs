@@ -103,8 +103,10 @@ setupTable('#simfile-list', {
       <td><a href="/contributors/{{../contributor._id}}/rockets/{{id}}/">{{name}}</a></td>
       <td class="number" data-sort="{{formatSort bodyDiameter 'length' bodyDiameterUnit}}">{{formatLength bodyDiameter bodyDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
+      {{#with (launchMount this)}}
       <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
+      {{/with}}
     </tr>
   {{/each}}
   </tbody>

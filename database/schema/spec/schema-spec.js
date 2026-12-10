@@ -3,7 +3,8 @@
 const async = require('async'),
       mongoose = require('mongoose'),
       { MongoMemoryServer } = require('mongodb-memory-server'),
-      schema = require('..');
+      schema = require('..'),
+      mounts = require('../../../lib/mounts');
 mongoose.Promise = require('bluebird');
 
 describe('schemas', function() {
@@ -450,16 +451,24 @@ describe('schemas', function() {
       }, extra);
     }
 
-    it('keeps root mount fields when the rocket has no stages', function(done) {
-      new RocketModel(baseRocket()).save(function(err, rocket) {
+    it('moves the root mount fields of a rocket without stages into its launch tube', function(done) {
+      new RocketModel(baseRocket({
+        mmtCount: 2,
+        adapters: [{ mmtDiameter: 13, mmtDiameterUnit: 'mm', mmtLength: 2, mmtLengthUnit: 'in' }],
+      })).save(function(err, rocket) {
         expect(err).toBeNull();
+        expect(rocket.stages.length).toBe(1);
+        const mount = rocket.stages[0].mmts[0];
+        expect(mounts.launchMount(rocket)).toBe(mount);
+        expect(mount.mmtDiameter).toBe(18);
+        expect(mount.mmtDiameterMKS).toBeCloseTo(0.018, 6);
+        expect(mount.mmtLength).toBe(3);
+        expect(mount.mmtCount).toBe(2);
+        expect(mount.adapters.length).toBe(1);
+        expect(mount.adapters[0].mmtDiameter).toBe(13);
         expect(rocket.mmtDiameter).toBe(18);
-        expect(rocket.mmtDiameterUnit).toBe('mm');
-        expect(rocket.mmtDiameterMKS).toBeCloseTo(0.018);
-        expect(rocket.mmtLength).toBe(3);
-        expect(rocket.mmtLengthMKS).toBeCloseTo(0.0762);
-        expect(rocket.mmtCount).toBe(1);
-        expect(rocket.stages.length).toBe(0);
+        expect(rocket.mmtCount).toBe(2);
+        expect(rocket.adapters.length).toBe(1);
         done();
       });
     });
@@ -508,6 +517,101 @@ describe('schemas', function() {
       });
     });
 
+    it('keeps no stage measurements, only names and tubes', async function() {
+      const created = await new RocketModel(baseRocket({
+        stages: [{
+          name: 'Booster',
+          bodyDiameter: 2.6, bodyDiameterUnit: 'in', weight: 4, weightUnit: 'oz', cg: 30, cgUnit: 'in',
+          mmts: [{ mmtDiameter: 29, mmtDiameterUnit: 'mm', mmtLength: 6, mmtLengthUnit: 'in', mmtCount: 1 }],
+        }],
+      })).save();
+      const found = (await RocketModel.findById(created._id).lean()).stages[0];
+      expect(Object.keys(found).sort()).toEqual(['_id', 'mmts', 'name']);
+    });
+
+    it('stores CG, CP and the launch tube position with their MKS values, and no other tube\'s', async function() {
+      const created = await new RocketModel(baseRocket({
+        cg: 20,
+        cgUnit: 'in',
+        cp: 60,
+        cpUnit: 'cm',
+        stages: [{
+          name: 'Booster',
+          mmts: [{
+            mmtDiameter: 29, mmtDiameterUnit: 'mm', mmtLength: 6, mmtLengthUnit: 'in', mmtCount: 1,
+            mmtAft: 40, mmtAftUnit: 'in', mmtOverhang: -5, mmtOverhangUnit: 'mm',
+          }, {
+            mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 3, mmtLengthUnit: 'in', mmtCount: 1,
+            mmtAft: 40, mmtAftUnit: 'in', mmtOverhang: 0, mmtOverhangUnit: 'mm',
+          }],
+        }, {
+          name: 'Sustainer',
+          mmts: [{ mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 3, mmtLengthUnit: 'in', mmtCount: 1,
+                   mmtAft: 20, mmtAftUnit: 'in' }],
+        }],
+      })).save();
+
+      const found = await RocketModel.findById(created._id);
+      expect(found.cgMKS).toBeCloseTo(0.508, 5);
+      expect(found.cpMKS).toBeCloseTo(0.6, 5);
+      const [main, other] = found.stages[0].mmts;
+      expect(main.mmtAftMKS).toBeCloseTo(1.016, 5);
+      expect(main.mmtOverhangMKS).toBeCloseTo(-0.005, 5);
+      expect(other.mmtAft).toBeUndefined();
+      expect(other.mmtOverhang).toBeUndefined();
+      expect(found.stages[1].mmts[0].mmtAft).toBeUndefined();
+      // the root copy of the launch mount carries only its own fields
+      expect(found.mmtAft).toBeUndefined();
+    });
+
+    function positioned() {
+      return baseRocket({
+        stages: [{
+          mmts: [{ mmtDiameter: 72.2, mmtDiameterUnit: 'mm', mmtLength: 24, mmtLengthUnit: 'in', mmtCount: 1,
+                   mmtAft: 80, mmtAftUnit: 'in', mmtOverhang: 0.5, mmtOverhangUnit: 'in' }],
+        }],
+      });
+    }
+
+    it('keeps the launch tube position through a correction to a motor size', async function() {
+      const created = await new RocketModel(positioned()).save();
+      const found = await RocketModel.findById(created._id);
+      found.stages[0].mmts[0].mmtDiameter = 75;
+      found.weight = 5;
+      await found.save();
+      const saved = await RocketModel.findById(created._id);
+      expect(saved.stages[0].mmts[0].mmtAftMKS).toBeCloseTo(2.032, 5);
+      expect(saved.stages[0].mmts[0].mmtOverhang).toBe(0.5);
+    });
+
+    it('drops the launch tube position once an edit makes it another tube', async function() {
+      const created = await new RocketModel(positioned()).save();
+      let found = await RocketModel.findById(created._id);
+      found.stages[0].mmts[0].mmtDiameter = 54;
+      await found.save();
+      found = await RocketModel.findById(created._id);
+      expect(found.stages[0].mmts[0].mmtAft).toBeUndefined();
+      expect(found.stages[0].mmts[0].mmtAftMKS).toBeNull();
+      expect(found.stages[0].mmts[0].mmtOverhang).toBeUndefined();
+
+      // and a cluster is another tube too, even on the same document saved again
+      const again = await new RocketModel(positioned()).save();
+      again.stages[0].mmts[0].mmtCount = 3;
+      await again.save();
+      expect(again.stages[0].mmts[0].mmtAft).toBeUndefined();
+    });
+
+    it('drops a new rocket\'s position when it is not the tube its creator measured', async function() {
+      const doc = new RocketModel(positioned());
+      doc.$locals.launchTube = { diameter: 0.038, count: 1 };
+      const created = await RocketModel.create(doc);
+      expect(created.stages[0].mmts[0].mmtAft).toBeUndefined();
+
+      const kept = new RocketModel(positioned());
+      kept.$locals.launchTube = { diameter: 0.075, count: 1 };
+      expect((await RocketModel.create(kept)).stages[0].mmts[0].mmtAft).toBe(80);
+    });
+
     it('clears the root mount when the first stage has no tube', function(done) {
       new RocketModel(baseRocket({
         mmtCount: 3,
@@ -524,6 +628,8 @@ describe('schemas', function() {
         expect(err).toBeNull();
         RocketModel.findById(rocket._id).exec(function(err, found) {
           expect(err).toBeNull();
+          expect(found.stages[0].mmts.length).toBe(0);
+          expect(mounts.launchMount(found)).toEqual({});
           expect(found.mmtDiameter).toBeNull();
           expect(found.mmtDiameterUnit).toBeNull();
           expect(found.mmtDiameterMKS).toBeNull();
@@ -532,6 +638,21 @@ describe('schemas', function() {
           expect(found.mmtLengthMKS).toBeNull();
           expect(found.mmtCount).toBeNull();
           expect(found.adapters.length).toBe(0);
+          done();
+        });
+      });
+    });
+
+    it('does not bring back a removed launch tube from the root copy', function(done) {
+      new RocketModel(stagedRocket()).save(function(err, rocket) {
+        expect(err).toBeNull();
+        expect(rocket.stages[0].mmts.length).toBe(1);
+        rocket.stages[0].mmts.splice(0, 1);
+        rocket.save(function(err, saved) {
+          expect(err).toBeNull();
+          expect(saved.stages[0].mmts.length).toBe(0);
+          expect(saved.mmtDiameter).toBeNull();
+          expect(saved.mmtCount).toBeNull();
           done();
         });
       });

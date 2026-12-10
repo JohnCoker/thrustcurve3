@@ -55,14 +55,27 @@ function parse(data, error) {
   }
 
   // The file lists the sustainer first, inside <subcomponents>. The launch stage is the last one.
-  const stages = stageElements(rocket)
-    .toReversed()
-    .map(el => ({
-      name: xml.text(el, 'name'),
-      mmts: mountsOf(el, error),
-      mass: replacingMass(el),
-      cd: stageCd(el),
-    }));
+  const elements = stageElements(rocket);
+  const diameters = stageDiameters(elements);
+  // a stage's CG override is from its own front, which is where the stages above it end
+  let front = 0;
+  const stages = elements
+    .map((el, n) => {
+      const bodyLength = stageLength(el);
+      const cg = replacingCg(el);
+      const stage = {
+        name: xml.text(el, 'name'),
+        mmts: mountsOf(el, error),
+        bodyDiameter: diameters[n],
+        bodyLength,
+        mass: replacingMass(el),
+        cg: cg > 0 && front != null ? front + cg : undefined,
+        cd: stageCd(el),
+      };
+      front = front != null && bodyLength > 0 ? front + bodyLength : undefined;
+      return stage;
+    })
+    .toReversed();
 
   const bodyDiameter = maxDiameter(rocket);
   if (!(bodyDiameter > 0)) {
@@ -75,7 +88,18 @@ function parse(data, error) {
     mimeType: MIME,
     name: xml.text(rocket, 'name'),
     bodyDiameter,
-    stages: stages.map(({ name, mmts }) => ({ name, mmts })),
+    stages: stages.map(({ name, mmts, bodyDiameter, bodyLength, mass, cg }) => {
+      const stage = { name, mmts };
+      if (bodyDiameter > 0)
+        stage.bodyDiameter = bodyDiameter;
+      if (bodyLength > 0)
+        stage.bodyLength = bodyLength;
+      if (mass > 0)
+        stage.mass = mass;
+      if (mass > 0 && cg > 0)
+        stage.cg = cg;
+      return stage;
+    }),
   };
   const guideLength = rodLength(doc.root);
   if (guideLength > 0)
@@ -86,6 +110,8 @@ function parse(data, error) {
   // must state its own.
   const [launch] = stages;
   finish.assignCd(result, launch?.cd, finish.fromOpenRocket(rocket));
+  // The CG is the rocket-level override's, from the nose tip, or else the stage
+  // overrides' combined when every stage states both mass and CG.
   const rocketMass = replacingMass(rocket);
   if (rocketMass > 0) {
     result.mass = rocketMass;
@@ -93,6 +119,13 @@ function parse(data, error) {
     const masses = stages.map(stage => stage.mass);
     if (masses.length > 0 && masses.every(mass => mass > 0))
       result.mass = masses.reduce((sum, mass) => sum + mass, 0);
+  }
+  const rocketCg = replacingCg(rocket);
+  if (rocketCg > 0) {
+    result.cg = rocketCg;
+  } else if (rocketMass == null && stages.length > 0 && stages.every(stage => stage.mass > 0 && stage.cg > 0)) {
+    const mass = stages.reduce((sum, stage) => sum + stage.mass, 0);
+    result.cg = stages.reduce((sum, stage) => sum + stage.mass * stage.cg, 0) / mass;
   }
 
   return result;
@@ -374,12 +407,64 @@ function replacingMass(el) {
     return mass;
 }
 
+// a CG override that stands for the component and everything in it, from its front
+function replacingCg(el) {
+  const replaces = xml.flag(xml.text(el, 'overridesubcomponentscg')) ||
+                   xml.flag(xml.text(el, 'overridesubcomponents'));
+  const cg = xml.number(xml.text(el, 'overridecg'));
+  if (replaces && cg > 0)
+    return cg;
+}
+
 function stageCd(stage) {
   const replaces = xml.flag(xml.text(stage, 'overridesubcomponentscd')) ||
                    xml.flag(xml.text(stage, 'overridesubcomponents'));
   const cd = xml.number(xml.text(stage, 'overridecd'));
   if (replaces && cd > 0)
     return cd;
+}
+
+// Each stage's widest point, top stage first. A part whose radius is "auto"
+// continues the part above it, which may be the bottom of the stage above, so
+// the airframe is followed down through the stages in order.
+function stageDiameters(stages) {
+  let above;
+  return stages.map(stage => {
+    let max = maxDiameter(stage);
+    for (const part of xml.child(stage, 'subcomponents')?.children ?? []) {
+      if (!BodyTags.has(part.name))
+        continue;
+      const fore = statedRadius(part, part.name === 'bodytube' ? ['radius', 'outerradius'] : ['foreradius']) ?? above;
+      const aft = statedRadius(part, part.name === 'bodytube' ? ['radius', 'outerradius'] : ['aftradius']) ?? fore;
+      for (const radius of [fore, aft]) {
+        if (radius > 0)
+          max = Math.max(max, radius * 2);
+      }
+      if (aft > 0)
+        above = aft;
+    }
+    return max > 0 ? max : undefined;
+  });
+}
+
+// The stage's airframe, end to end. Its outside parts follow one another from
+// the nose down, and the next stage starts where it ends. Pods, inner tubes, and
+// couplers that slide into the next stage are inside these parts.
+function stageLength(stage) {
+  let sum = 0;
+  for (const part of xml.child(stage, 'subcomponents')?.children ?? []) {
+    if (BodyTags.has(part.name))
+      sum += Math.max(0, xml.number(xml.text(part, 'length')) ?? 0);
+  }
+  return sum > 0 ? sum : undefined;
+}
+
+function statedRadius(el, tags) {
+  for (const tag of tags) {
+    const radius = xml.number(xml.text(el, tag));
+    if (radius > 0)
+      return radius;
+  }
 }
 
 function maxDiameter(el, max = 0) {

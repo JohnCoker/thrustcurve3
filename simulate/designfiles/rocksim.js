@@ -45,19 +45,34 @@ function parse(data, error) {
     return;
   }
 
+  // UseKnownMass is the design's mass override, stated as each stage's known mass.
+  // A file can hold known masses with the override off; those are not used.
+  const useKnownMass = xml.flag(xml.text(design, 'UseKnownMass'));
   let bodyDiameter = 0;
+  let allKnown = useKnownMass;
   const stages = [];
-  const stageMasses = [];
   for (const spec of StageParts) {
     const parts = xml.child(design, spec.element);
     if (!parts?.children?.length)
       continue;
-    bodyDiameter = Math.max(bodyDiameter, maxDiameter(parts));
-    stages.push({
+    const stageDiameter = maxDiameter(parts);
+    bodyDiameter = Math.max(bodyDiameter, stageDiameter);
+    const knownMass = xml.number(xml.text(design, spec.mass));
+    const stage = {
       name: spec.name,
       mmts: mergeMounts(mountsOf(parts, error)),
-    });
-    stageMasses.push(xml.number(xml.text(design, spec.mass)));
+    };
+    if (stageDiameter > 0)
+      stage.bodyDiameter = stageDiameter;
+    const bodyLength = airframeLength(parts);
+    if (bodyLength > 0)
+      stage.bodyLength = bodyLength * MM;
+    if (!(knownMass > 0))
+      allKnown = false;
+    const stageMass = useKnownMass && knownMass > 0 ? knownMass : partsMass(parts);
+    if (stageMass > 0)
+      stage.mass = stageMass * G;
+    stages.push(stage);
   }
 
   // Later files store the body diameter. Version 1 leaves it to be read from the parts.
@@ -76,7 +91,7 @@ function parse(data, error) {
     bodyDiameter,
     stages,
   };
-  const guide = xml.number(xml.text(design, 'LaunchGuideLength'));
+  const guide = launchGuideLength(doc.root, design);
   if (guide > 0)
     result.guideLength = guide * MM;
   // Version 1 has one FixedCd. Later files add FixedCd2 and FixedCd3 for the stack.
@@ -84,11 +99,62 @@ function parse(data, error) {
   const calculateCd = xml.text(design, 'CalculateCD') ?? xml.text(design, 'ProCalculateCD');
   const stated = calculateCd != null && !xml.flag(calculateCd) ? statedCd(design, stages.length) : undefined;
   finish.assignCd(result, stated, finish.fromRockSim(design));
-  // UseKnownMass is the design's mass override. The known stage masses sum to the dry weight.
-  if (xml.flag(xml.text(design, 'UseKnownMass')) &&
-      stageMasses.length > 0 && stageMasses.every(mass => mass > 0))
-    result.mass = stageMasses.reduce((sum, mass) => sum + mass, 0) * G;
+  // Only the override gives the dry weight: the known stage masses, summed. A
+  // calculated mass is only as good as the parts and ballast in the model.
+  if (allKnown && stages.length > 0) {
+    result.mass = stages.reduce((sum, stage) => sum + stage.mass, 0);
+    knownCGs(design, stages, result);
+  }
   return result;
+}
+
+// With known masses, the design also states known CGs, aft from the nose tip:
+// the top stage's alone (Stage3CG), then the stack with each stage below added
+// (Stage32CG, Stage321CG). Each stage's own CG follows from those and the known
+// masses, without needing where the stage starts. The full stack's is the rocket's.
+// A missing CG leaves out that stage's and every one below it.
+const StackCGs = ['Stage3CG', 'Stage32CG', 'Stage321CG'];
+
+function knownCGs(design, stages, result) {
+  // stages are launch first; RockSim fills them from the top (Stage3) down
+  const topDown = stages.toReversed();
+  let mass = 0, moment = 0;
+  for (let i = 0; i < topDown.length; i++) {
+    const stage = topDown[i];
+    const stackCg = xml.number(xml.text(design, StackCGs[i])) * MM;
+    if (!(stackCg > 0) || !(stage.mass > 0))
+      return;
+    const stackMoment = stackCg * (mass + stage.mass);
+    const cg = (stackMoment - moment) / stage.mass;
+    if (!(cg > 0))
+      return;
+    stage.cg = cg;
+    mass += stage.mass;
+    moment = stackMoment;
+  }
+  if (mass > 0)
+    result.cg = moment / mass;
+}
+
+// The launch guide the simulations fly, as the OpenRocket reader takes its rod
+// length from a simulation: the first simulation's, or else the design's own
+// setting, which is only the default for new simulations. Millimeters.
+//
+// The design's setting is in millimeters, but a simulation's is in meters or
+// millimeters depending on the RockSim that saved it, whatever the file version
+// (Arreaux_2.RKT has 1.8288, Aerobe4in.rkt 1828.8, both version 4). No guide is
+// under 50 mm or over 50 m, so a smaller value is meters.
+const GuideMetersBelow = 50;
+
+function launchGuideLength(root, design) {
+  for (const sim of xml.child(root, 'SimulationResultsList')?.children ?? []) {
+    if (sim.name !== 'SimulationResults')
+      continue;
+    const length = xml.number(xml.text(sim, 'LaunchGuideLen'));
+    if (length > 0)
+      return length < GuideMetersBelow ? length * 1000 : length;
+  }
+  return xml.number(xml.text(design, 'LaunchGuideLength'));
 }
 
 function statedCd(design, stageCount) {
@@ -141,6 +207,40 @@ function mergeMounts(mounts) {
       merged.push({ ...mmt });
   }
   return merged;
+}
+
+// Each part states the mass RockSim calculated from its material (CalcMass),
+// and a KnownMass that replaces it when set. A mass object has only the
+// KnownMass. Neither includes the parts attached to it, which are listed
+// separately, nor any motor.
+function partsMass(el) {
+  let sum = 0;
+  for (const part of xml.descendants(el)) {
+    const known = xml.number(xml.text(part, 'KnownMass'));
+    const calc = xml.number(xml.text(part, 'CalcMass'));
+    if (known > 0)
+      sum += known;
+    else if (calc > 0)
+      sum += calc;
+  }
+  return sum;
+}
+
+// The stage's airframe, end to end: its outside parts, which follow one another
+// from the nose down. Parts attached to them, such as couplers, inner tubes, and
+// pods, do not add to it. RockSim's own CalculatedStageLen can be longer, by
+// something outside the airframe.
+// A nose cone's base extension is a cylinder of its base diameter behind the
+// cone, outside its Len.
+function airframeLength(parts) {
+  let sum = 0;
+  for (const part of parts.children ?? []) {
+    if (BodyTags.has(part.name)) {
+      sum += Math.max(0, xml.number(xml.text(part, 'Len')) ?? 0);
+      sum += Math.max(0, xml.number(xml.text(part, 'BaseExtensionLen')) ?? 0);
+    }
+  }
+  return sum;
 }
 
 function maxDiameter(el) {

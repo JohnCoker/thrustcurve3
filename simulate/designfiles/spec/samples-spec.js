@@ -13,9 +13,10 @@ const fs = require('fs'),
 // Arreaux.ork are from ~/Documents/Rocketry/OpenRocket. Arreaux.ork is the
 // RockSim file opened and saved by OpenRocket 24.12.
 // A stage mass override is the uncommon case in both sets.
-// RASAero II files are the OpenRocket importer fixtures. Launch weight includes
+// RASAero II files are examples RASAero II installs: a two-stage, a fin can with
+// a boat tail, and a plain boat tail. Launch weight includes
 // the motor, and the file stores neither a rocket Cd nor a motor mount. The
-// local extract omits stages. read() fills a mount when MMRocket Sim returns one.
+// local extract has stages without mounts. read() fills a mount when MMRocket Sim returns one.
 const samples = path.join(__dirname, 'samples');
 
 describe('designfiles RockSim samples', function() {
@@ -41,6 +42,12 @@ describe('designfiles RockSim samples', function() {
     expect(rocket.stages[0].mmts[1].diameter).toBeCloseTo(0.054, 4);
     expect(rocket.stages[1].mmts.map(mmt => mmt.count)).toEqual([8, 1]);
     expect(rocket.stages[2].mmts.map(mmt => mmt.count)).toEqual([4, 1]);
+    // the known stage masses (123, 43, and 44 lb) are not used with UseKnownMass off,
+    // and calculated stage masses do not give the dry weight
+    expect(rocket.stages.map(stage => +stage.bodyDiameter.toFixed(4))).toEqual([1.0719, 0.696, 0.4648]);
+    expect(rocket.stages.map(stage => +stage.mass.toFixed(3))).toEqual([55.888, 19.684, 33.909]);
+    // 21.6 ft in all; the rocket as flown was 22 ft
+    expect(rocket.stages.map(stage => +stage.bodyLength.toFixed(4))).toEqual([1.7983, 1.3005, 3.4925]);
   });
 
   it('n1_2.rkt keeps the same guide data after a current RockSim resave', function() {
@@ -67,13 +74,18 @@ describe('designfiles RockSim samples', function() {
     expect(rocket.stages.map(stage => stage.name)).toEqual(['Booster', 'Sustainer']);
     expect(rocket.stages[0].mmts[0].diameter).toBeCloseTo(0.024, 3);
     expect(rocket.stages[1].mmts[0].diameter).toBeCloseTo(0.018, 3);
+    rocket.stages.forEach(stage => expect(stage.bodyDiameter).toBeCloseTo(0.04158, 4));
+    // calculated part masses, with the booster transition's known 8.505 g in place of its calculated 9.150 g
+    expect(rocket.stages[0].mass).toBeCloseTo(0.02809, 5);
+    expect(rocket.stages[1].mass).toBeCloseTo(0.05434, 5);
   });
 
   it('Aerobe4in.rkt calculates mass and infers Cd from a polished finish', function() {
     const rocket = load('Aerobe4in.rkt');
     expect(rocket.name).toBe('Aerobee 4"');
     expect(rocket.bodyDiameter).toBeCloseTo(0.10211, 4);
-    expect(rocket.guideLength).toBeCloseTo(0.9144, 3);
+    // the simulations fly 6 ft (stated in millimeters); the design's own setting is 3 ft
+    expect(rocket.guideLength).toBeCloseTo(1.8288, 4);
     expect(rocket.mass).toBeUndefined();
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
@@ -90,6 +102,8 @@ describe('designfiles RockSim samples', function() {
     expect(rocket.cdInferred).toBe(false);
     expect(rocket.stages.length).toBe(1);
     expect(rocket.stages[0].mmts[0].diameter).toBeCloseTo(0.098, 3);
+    expect(rocket.cg).toBeCloseTo(1.016, 5);
+    expect(rocket.stages[0].cg).toBeCloseTo(1.016, 5);
   });
 
   it('Arreaux_2.RKT keeps the overrides after a current RockSim resave', function() {
@@ -107,12 +121,33 @@ describe('designfiles RockSim samples', function() {
   it('Comanche 3.rkt overrides mass and infers a polished Cd', function() {
     const rocket = load('Comanche 3.rkt');
     expect(rocket.name).toBe('Comanche 3 Upscale');
+    // the simulation's 8 ft, not the design's 3 ft
+    expect(rocket.guideLength).toBeCloseTo(2.4384, 4);
     expect(rocket.mass).toBeCloseTo(5.6245, 3);
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
     expect(rocket.stages.map(stage => stage.name)).toEqual(['Second booster', 'Booster', 'Sustainer']);
     expect(rocket.stages.map(stage => stage.mmts.length)).toEqual([1, 1, 1]);
     rocket.stages.forEach(stage => expect(stage.mmts[0].diameter).toBeCloseTo(0.054, 3));
+    // UseKnownMass: each stage's known mass, not its parts
+    expect(rocket.stages[0].mass).toBeCloseTo(1.13398, 5);
+    expect(rocket.stages[1].mass).toBeCloseTo(1.04326, 5);
+    expect(rocket.stages[2].mass).toBeCloseTo(3.4473, 5);
+    // only the outside tubes, and the nose cone's 3.3 in base extension; the couplers
+    // and the mount inside them do not add
+    expect(rocket.stages.map(stage => +stage.bodyLength.toFixed(4))).toEqual([0.3048, 0.3048, 2.3825]);
+    // the known CGs are the sustainer's, then the stack's as each stage below is added
+    expect(rocket.stages[2].cg).toBeCloseTo(1.39446, 5);
+    expect(rocket.stages[1].cg).toBeCloseTo((1.66878 * (3.4473 + 1.04326) - 1.39446 * 3.4473) / 1.04326, 5);
+    expect(rocket.stages[0].cg).toBeCloseTo((1.90754 * 5.62454 - 1.66878 * (3.4473 + 1.04326)) / 1.13398, 5);
+    expect(rocket.cg).toBeCloseTo(1.90754, 5);
+  });
+
+  it('a RockSim design without known masses has no CG', function() {
+    const rocket = load('n1.rkt');
+    expect(rocket.mass).toBeUndefined();
+    expect(rocket.cg).toBeUndefined();
+    rocket.stages.forEach(stage => expect(stage.cg).toBeUndefined());
   });
 
   it('100k-V8.rkt overrides the stacked Cd and calculates mass', function() {
@@ -132,7 +167,8 @@ describe('designfiles RockSim samples', function() {
     const rocket = load('Ariane 6 A64.rkt');
     expect(rocket.name).toBe('Ariane 6 A64');
     expect(rocket.bodyDiameter).toBeCloseTo(0.15646, 4);
-    expect(rocket.guideLength).toBeCloseTo(0.9144, 3);
+    // the simulations' 6 ft, not the design's 3 ft
+    expect(rocket.guideLength).toBeCloseTo(1.8288, 4);
     expect(rocket.mass).toBeUndefined();
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
@@ -184,6 +220,10 @@ describe('designfiles OpenRocket samples', function() {
     expect(rocket.stages.map(stage => stage.name)).toEqual(['Booster stage', 'Booster stage', 'Sustainer']);
     expect(rocket.stages[0].mmts[0].diameter).toBeCloseTo(0.018, 3);
     expect(rocket.stages[2].mmts[0].length).toBeCloseTo(0.078, 3);
+    // the boosters' tubes are radius "auto", continuing the sustainer's 25 mm
+    rocket.stages.forEach(stage => expect(stage.bodyDiameter).toBeCloseTo(0.025, 4));
+    rocket.stages.forEach(stage => expect(stage.mass).toBeUndefined());
+    expect(rocket.stages.map(stage => stage.bodyLength)).toEqual([0.08, 0.08, 0.4]);
   });
 
   it('Pods Example.ork multiplies the pod motors', function() {
@@ -192,6 +232,11 @@ describe('designfiles OpenRocket samples', function() {
     expect(rocket.stages[0].mmts.map(mmt => mmt.count)).toEqual([1, 4]);
     expect(rocket.stages[0].mmts[1].diameter).toBeCloseTo(0.02, 3);
     expect(rocket.stages[1].mmts).toEqual([]);
+    expect(rocket.stages[0].bodyDiameter).toBeCloseTo(0.048, 4);
+    expect(rocket.stages[1].bodyDiameter).toBeCloseTo(0.06, 4);
+    // the pods are inside the core stage and do not add to its length
+    expect(rocket.stages[0].bodyLength).toBeCloseTo(0.522, 4);
+    expect(rocket.stages[1].bodyLength).toBeCloseTo(0.2578, 4);
   });
 
   it('Parallel Staging Example.ork keeps the strap-on motors on the core', function() {
@@ -264,6 +309,10 @@ describe('designfiles OpenRocket samples', function() {
     expect(rocket.stages[0].mmts[0].count).toBe(1);
     expect(rocket.stages[0].mmts[0].diameter).toBeCloseTo(0.09906, 5);
     expect(rocket.stages[0].mmts[0].length).toBeCloseTo(1.2319, 4);
+    // the stage's CG override, from its front, which is the nose tip; its parts' own overrides do not count
+    expect(rocket.stages[0].mass).toBeCloseTo(5.44310844, 6);
+    expect(rocket.stages[0].cg).toBeCloseTo(1.016, 5);
+    expect(rocket.cg).toBeCloseTo(1.016, 5);
   });
 
   it('Apocalypse with decals.ork overrides the stage mass', function() {
@@ -284,34 +333,48 @@ describe('designfiles RASAero II samples', function() {
     return rocket;
   }
 
-  it('Show-off.CDX1 takes the fin-can diameter and ignores the launch weight', function() {
-    const rocket = load('Show-off.CDX1');
+  it('AeroPac104KStageOne&Two-2.CDX1 stacks the booster on the sustainer body tube', function() {
+    const rocket = load('AeroPac104KStageOne&Two-2.CDX1');
     expect(rocket.name).toBeUndefined();
-    expect(rocket.bodyDiameter).toBeCloseTo(2.73 * 0.0254, 5);
-    expect(rocket.guideLength).toBeCloseTo(4 * 0.0254, 5);
+    // RodLength is feet
+    expect(rocket.guideLength).toBeCloseTo(12 * 0.3048, 5);
+    expect(rocket.bodyDiameter).toBeCloseTo(4.05 * 0.0254, 5);
+    // the simulation's launch weights include the motors
     expect(rocket.mass).toBeUndefined();
-    expect(rocket.cd).toBeCloseTo(0.3);
+    // rough camouflage paint maps to the regular-paint Cd (RA II's own estimate is 0.62)
+    expect(rocket.cd).toBeCloseTo(0.6);
     expect(rocket.cdInferred).toBe(true);
-    expect(rocket.stages).toBeUndefined();
+    expect(rocket.stages.map(stage => [stage.name, stage.mmts.length])).toEqual([['Booster 1', 0], ['Sustainer', 0]]);
+    expect(rocket.stages[0].bodyDiameter).toBeCloseTo(4.05 * 0.0254, 5);
+    expect(rocket.stages[1].bodyDiameter).toBeCloseTo(3.08 * 0.0254, 5);
+    // RASAero lists a 63.75 in booster: 1.75 in shoulder and 62 in tube
+    expect(rocket.stages[0].bodyLength).toBeCloseTo(63.75 * 0.0254, 5);
+    // 15 in nose and 48 in tube; the 5.5 in boat tail is inside the booster, which starts at 63 in
+    expect(rocket.stages[1].bodyLength).toBeCloseTo(63 * 0.0254, 5);
   });
 
-  it('Complex.Two-Stage.CDX1 uses the booster flare as the body diameter', function() {
-    const rocket = load('Complex.Two-Stage.CDX1');
-    expect(rocket.bodyDiameter).toBeCloseTo(6.5 * 0.0254, 5);
-    expect(rocket.guideLength).toBeCloseTo(12 * 0.0254, 5);
+  it('Qu8k.CDX1 slides the fin can over the tube and ends in a boat tail', function() {
+    const rocket = load('Qu8k.CDX1');
+    // the fin can is the widest point
+    expect(rocket.bodyDiameter).toBeCloseTo(8.375 * 0.0254, 5);
+    expect(rocket.guideLength).toBeCloseTo(16 * 0.3048, 5);
     expect(rocket.mass).toBeUndefined();
     expect(rocket.cd).toBeCloseTo(0.45);
-    expect(rocket.cdInferred).toBe(true);
-    expect(rocket.stages).toBeUndefined();
+    expect(rocket.stages.map(stage => [stage.name, stage.mmts.length])).toEqual([['Sustainer', 0]]);
+    // 42 in nose, 124 in tube, and 1.1 in boat tail at 166 in; the 24 in fin can adds nothing
+    expect(rocket.stages[0].bodyLength).toBeCloseTo(167.1 * 0.0254, 5);
   });
 
-  it('Three-stage rocket.CDX1 reads the airframe and leaves the mount unset', function() {
-    const rocket = load('Three-stage rocket.CDX1');
-    expect(rocket.bodyDiameter).toBeCloseTo(0.984 * 0.0254, 5);
-    expect(rocket.guideLength).toBeCloseTo(12 * 0.0254, 5);
+  it('IonDrive.CDX1 is a single stage ending in a boat tail', function() {
+    const rocket = load('IonDrive.CDX1');
+    expect(rocket.bodyDiameter).toBeCloseTo(4 * 0.0254, 5);
+    expect(rocket.guideLength).toBeCloseTo(10 * 0.3048, 5);
     expect(rocket.mass).toBeUndefined();
     expect(rocket.cd).toBeCloseTo(0.3);
     expect(rocket.cdInferred).toBe(true);
-    expect(rocket.stages).toBeUndefined();
+    expect(rocket.stages.length).toBe(1);
+    expect(rocket.stages[0].bodyDiameter).toBeCloseTo(4 * 0.0254, 5);
+    // 19 in nose, 49.5 in tube, and the 1.5 in boat tail at 68.5 in
+    expect(rocket.stages[0].bodyLength).toBeCloseTo(70 * 0.0254, 5);
   });
 });

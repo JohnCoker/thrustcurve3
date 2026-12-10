@@ -16,6 +16,7 @@ const express = require('express'),
       units = require('../lib/units'),
       metadata = require('../lib/metadata'),
       schema = require('../database/schema'),
+      mounts = require('../lib/mounts'),
       parsers = require('../simulate/parsers'),
       guiderun = require('../simulate/guiderun'),
       data = require('../render/data'),
@@ -613,13 +614,14 @@ function doGetRockets(req, res, format) {
           }
 
           info['body-diameter-m'] = m(rocket.bodyDiameter, rocket.bodyDiameterUnit);
-          info['mmt-diameter-mm'] = mm(rocket.mmtDiameter, rocket.mmtDiameterUnit);
-          info['mmt-length-mm'] = mm(rocket.mmtLength, rocket.mmtLengthUnit);
+          const mount = mounts.launchMount(rocket);
+          info['mmt-diameter-mm'] = mm(mount.mmtDiameter, mount.mmtDiameterUnit);
+          info['mmt-length-mm'] = mm(mount.mmtLength, mount.mmtLengthUnit);
           if (!req.isLegacy)
-            info['mmt-count'] = rocket.mmtCount;
+            info['mmt-count'] = mount.mmtCount;
           info['weight-kg'] = kg(rocket.weight, rocket.weightUnit);
-          if (!req.isLegacy && rocket.adapters != null && rocket.adapters.length > 0) {
-            info.adapters = rocket.adapters.map(adapter => {
+          if (!req.isLegacy && mount.adapters != null && mount.adapters.length > 0) {
+            info.adapters = mount.adapters.map(adapter => {
               return {
                 'mmt-diameter-mm': mm(adapter.mmtDiameter, adapter.mmtDiameterUnit),
                 'mmt-length-mm': mm(adapter.mmtLength, adapter.mmtLengthUnit),

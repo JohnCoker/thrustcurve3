@@ -297,8 +297,10 @@ Here are the {{publicCount}} most recently created public rockets entered by oth
       <td><a href="/motors/guide.html?rocket={{_id}}">{{name}}</a></td>
       <td class="number" data-sort="{{formatSort bodyDiameter 'length' bodyDiameterUnit}}">{{formatLength bodyDiameter bodyDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
+      {{#with (launchMount this)}}
       <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
+      {{/with}}
       <td>{{_contributor.name}}</td>
     </tr>
   {{/each}}

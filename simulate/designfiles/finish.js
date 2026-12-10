@@ -33,15 +33,19 @@ const RockSimFinish = {
   3: ROUGH,
 };
 
+// RASAero's surfaces are Hoerner's roughness table; each goes where its roughness
+// falls on OpenRocket's scale (smooth paint 20 µm, regular 60, unfinished 150).
+// RA II computes about 0.62 for its rough-camouflage AeroPac example and 0.32 for
+// its zero-roughness IonDrive.
 const RASAeroFinish = {
   'smooth (zero roughness)': POLISHED,
   polished: POLISHED,
-  'sheet metal': SMOOTH,
-  'smooth paint': SMOOTH,
-  'camouflage paint': REGULAR,
-  'rough camouflage paint': ROUGH,
-  'galvanized metal': ROUGH,
-  'cast iron (very rough)': ROUGH,
+  'sheet metal': SMOOTH,       // 4 µm
+  'smooth paint': SMOOTH,      // 6 µm
+  'camouflage paint': SMOOTH,  // 10 µm
+  'rough camouflage paint': REGULAR, // 30 µm
+  'galvanized metal': ROUGH,   // 150 µm
+  'cast iron (very rough)': ROUGH, // 250 µm
 };
 
 const Airframe = new Set(['nosecone', 'bodytube', 'transition']);

@@ -268,41 +268,134 @@ describe('designfiles withMotor', function() {
       const text = rewrite('RASAero II', sample(name), motor).toString('utf8');
       expect(designfiles.parseRASAero(text, () => {})).toEqual(designfiles.parseRASAero(original, () => {}));
       expect(count(text, /<Simulation>/g)).toBe(1);
-      expect(count(text, /Engine>/g)).toBe(2);
+      // ours, plus the file's own for each upper stage
+      const boosters = count(original, /<Booster>/g);
+      expect(count(text, /Engine>/g)).toBe(2 * (Math.min(boosters, 2) + 1));
       return text;
     }
 
-    it('Complex.Two-Stage.CDX1 flies the booster', function() {
-      const text = check('Complex.Two-Stage.CDX1', H128W);
-      expect(text).toContain('<Booster1Engine>H128W  (AT)</Booster1Engine>');
-      expect(text).toContain('<IncludeBooster1>True</IncludeBooster1>');
-      expect(text).not.toContain('J90W');
+    const AeroPac = 'AeroPac104KStageOne&Two-2.CDX1';
+
+    function field(text, name) {
+      const found = new RegExp('<' + name + '>([^<]*)</' + name + '>').exec(text);
+      return found && found[1];
+    }
+
+    it('IonDrive.CDX1 weighs the rocket with this motor loaded', function() {
+      const motor = Object.assign({}, C6, { totalWeight: 1.474, dryMass: 4 });
+      const text = check('IonDrive.CDX1', motor);
+      // (4 + 1.474) kg in pounds
+      expect(field(text, 'SustainerLaunchWt')).toBe('12.07');
+      // the CG moves for the motor's weight; the nozzle stays; the K550W results are cleared
+      expect(field(text, 'SustainerCG')).not.toBe('39.5');
+      expect(field(text, 'SustainerNozzleDiameter')).toBe('0');
+      expect(field(text, 'MaxAltitude')).toBe('0');
+      expect(field(text, 'TimetoApogee')).toBe('0');
+      expect(field(text, 'Booster1LaunchWt')).toBe('0');
+      expect(text).not.toContain('<Booster1Engine>');
     });
 
-    it('Three-stage rocket.CDX1 had an empty list', function() {
-      const text = check('Three-stage rocket.CDX1', C6);
+    describe('launch CG', function() {
+      // IonDrive's own K550W: 11.37 lb at 39.5 in with a 3.67 kg airframe
+      const K550W = { designation: 'K550W', commonName: 'K550', type: 'reload', diameter: 0.054,
+                      length: 0.41, delays: '6', totalWeight: 1.48736, dryMass: 3.67 };
+      const cg = motor => Number(field(check('IonDrive.CDX1', motor), 'SustainerCG'));
+
+      it('stays put for the file motor\'s weight', function() {
+        expect(cg(K550W)).toBe(39.5);
+      });
+
+      it('moves aft for a heavier motor', function() {
+        expect(cg(Object.assign({}, K550W, { totalWeight: 3, length: 0.6 }))).toBe(42.41);
+      });
+
+      it('moves forward for a lighter motor', function() {
+        expect(cg(Object.assign({}, K550W, { totalWeight: 0.75 }))).toBe(38.43);
+      });
+
+      it('stays put without the airframe weight', function() {
+        expect(cg(Object.assign({}, K550W, { totalWeight: 3, dryMass: undefined }))).toBe(39.5);
+      });
+
+      it('stays put when the airframe would weigh more than the file\'s rocket', function() {
+        expect(cg(Object.assign({}, K550W, { dryMass: 6 }))).toBe(39.5);
+      });
+
+      it('moves the stack CG with a booster motor', function() {
+        const motor = Object.assign({}, K550W, { length: 1.05, totalWeight: 12.2828, dryMass: 18 });
+        const text = check(AeroPac, motor);
+        expect(field(text, 'Booster1CG')).toBe('78.56');
+        expect(field(text, 'SustainerCG')).toBe('37.9');
+      });
+    });
+
+    it('keeps the file launch weight without the rocket and motor weights', function() {
+      const text = check('IonDrive.CDX1', C6);
+      expect(field(text, 'SustainerLaunchWt')).toBe('11.37');
+    });
+
+    it('AeroPac104KStageOne&Two-2.CDX1 weighs the stack and keeps the sustainer', function() {
+      const motor = Object.assign({}, H128W, { totalWeight: 9, dryMass: 4 });
+      const text = check(AeroPac, motor);
+      // the booster's figures are the whole stack on the pad
+      expect(field(text, 'Booster1LaunchWt')).toBe('28.66');
+      expect(field(text, 'Booster1NozzleDiameter')).toBe('1.75');
+      // the sustainer keeps the file's motor, weight, CG, and timing; RA II won't fly
+      // a stage without a motor
+      expect(field(text, 'SustainerEngine')).toBe('M685W-Proto  (AT)');
+      expect(field(text, 'SustainerLaunchWt')).toBe('22.79');
+      expect(field(text, 'SustainerCG')).toBe('37.9');
+      expect(field(text, 'SustainerIgnitionDelay')).toBe('6');
+    });
+
+    it('lists the fields in the order RASAero II writes them', function() {
+      const original = sample('IonDrive.CDX1').toString('utf8');
+      const text = rewrite('RASAero II', original, Object.assign({}, C6, { totalWeight: 1, dryMass: 4 })).toString('utf8');
+      const names = list => /<Simulation>([\s\S]*?)<\/Simulation>/.exec(list)[1].match(/<(\w+)>/g);
+      expect(names(text)).toEqual(names(original));
+    });
+
+    it('AeroPac104KStageOne&Two-2.CDX1 flies the booster', function() {
+      const text = check(AeroPac, H128W);
+      expect(text).toContain('<Booster1Engine>H128W  (AT)</Booster1Engine>');
+      expect(text).toContain('<IncludeBooster1>True</IncludeBooster1>');
+      // the file's N1048 is replaced; its M685W stays in the sustainer
+      expect(text).not.toContain('N1048');
+      expect(text).toContain('<SustainerEngine>M685W-Proto  (AT)</SustainerEngine>');
+    });
+
+    it('a second booster flies, replacing an empty list', function() {
+      const original = sample(AeroPac).toString('utf8')
+        .replace(/(<Booster>[\s\S]*?<\/Booster>)/, '$1$1')
+        .replace(/<SimulationList>[\s\S]*?<\/SimulationList>/, '<SimulationList />');
+      const text = rewrite('RASAero II', original, C6).toString('utf8');
+      expect(designfiles.parseRASAero(text, () => {})).toEqual(designfiles.parseRASAero(original, () => {}));
       expect(text).toContain('<Booster2Engine>C6  (ES)</Booster2Engine>');
       expect(text).toContain('<IncludeBooster2>True</IncludeBooster2>');
       expect(text).not.toContain('<SimulationList />');
     });
 
-    it('a sustainer alone', function() {
-      const original = sample('Show-off.CDX1').toString('utf8').replace(/<Booster>[\s\S]*?<\/Booster>/, '');
-      const text = rewrite('RASAero II', original, C6).toString('utf8');
+    it('IonDrive.CDX1 flies a sustainer alone', function() {
+      const text = check('IonDrive.CDX1', C6);
       expect(text).toContain('<SustainerEngine>C6  (ES)</SustainerEngine>');
       expect(text).toContain('<IncludeBooster1>False</IncludeBooster1>');
+      expect(text).not.toContain('K550W');
     });
 
     it('the motor as its RASP data names it', function() {
       const motor = Object.assign({}, C6, { raspName: 'C6', raspMfg: 'Estes' });
-      const text = check('Show-off.CDX1', motor);
+      const text = check(AeroPac, motor);
       expect(text).toContain('<Booster1Engine>C6  (Estes)</Booster1Engine>');
     });
 
     it('an unknown maker goes by its abbreviation', function() {
       const motor = Object.assign({}, C6, { manufacturer: 'Loki Research', manufacturerAbbrev: 'Loki' });
-      const text = check('Show-off.CDX1', motor);
+      const text = check(AeroPac, motor);
       expect(text).toContain('C6  (Loki)');
+    });
+
+    it('every sample', function() {
+      fs.readdirSync(samples).filter(name => /\.cdx1$/i.test(name)).forEach(name => check(name, C6));
     });
   });
 });

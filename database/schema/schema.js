@@ -7,7 +7,8 @@
 const async = require('async'),
       bcrypt = require('bcrypt-nodejs'),
       SALT_WORK_FACTOR = 11,
-      units = require('../../lib/units');
+      units = require('../../lib/units'),
+      mounts = require('../../lib/mounts');
 
 // date-only data type
 var DateOnly;
@@ -457,6 +458,18 @@ function makeRocketModel(mongoose) {
     }]
   };
 
+  // where the launch tube ends, aft from the nose tip of the whole rocket, and how
+  // far a motor's aft end sits behind that (negative when forward of it); the motor
+  // ends at their sum. Saving keeps these only on the launch tube (mounts.keepPositions).
+  const MountPosition = {
+    mmtAft: Number,
+    mmtAftUnit: { type: String, enum: units.length.labels },
+    mmtAftMKS: Number,
+    mmtOverhang: Number,
+    mmtOverhangUnit: { type: String, enum: units.length.labels },
+    mmtOverhangMKS: Number,
+  };
+
   var schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
@@ -470,10 +483,23 @@ function makeRocketModel(mongoose) {
     weight: Number,
     weightUnit: { type: String, enum: units.mass.labels },
     weightMKS: Number,
+    // overall length, nose tip to aft end, and the dry CG and CP of the whole
+    // rocket, aft from its nose tip; optional, for the motor guide's stability check
+    bodyLength: Number,
+    bodyLengthUnit: { type: String, enum: units.length.labels },
+    bodyLengthMKS: Number,
+    cg: Number,
+    cgUnit: { type: String, enum: units.length.labels },
+    cgMKS: Number,
+    cp: Number,
+    cpUnit: { type: String, enum: units.length.labels },
+    cpMKS: Number,
     ...MMT,
+    // Only what the site reads is kept from a design file; the file itself is
+    // stored, so later features read it again rather than trust old copies.
     stages: [{
       name: String,
-      mmts: [ MMT ],
+      mmts: [{ ...MMT, ...MountPosition }],
     }],
     cd: { type: Number, min: 0.1 },
     guideLength: Number,
@@ -506,43 +532,58 @@ function makeRocketModel(mongoose) {
     });
   }
 
-  function adapterFields(adapter) {
-    return {
-      mmtDiameter: adapter.mmtDiameter,
-      mmtDiameterUnit: adapter.mmtDiameterUnit,
-      mmtLength: adapter.mmtLength,
-      mmtLengthUnit: adapter.mmtLengthUnit,
-      weight: adapter.weight,
-      weightUnit: adapter.weightUnit,
-    };
+  // for a length that can be zero or negative
+  function applySignedMKS(target, names) {
+    names.forEach(which => {
+      const unit = which + 'Unit', mks = which + 'MKS';
+      if (Number.isFinite(target[which]) && target[unit] != null)
+        target[mks] = units.convertUnitToMKS(target[which], 'length', target[unit]);
+      else
+        target[mks] = null;
+    });
   }
 
-  const LaunchMountFields = ['mmtDiameter', 'mmtDiameterUnit', 'mmtLength', 'mmtLengthUnit', 'mmtCount'];
-
-  // Root mount fields mirror stages[0].mmts[0]. A rocket with no stages keeps
-  // the mount fields entered at the root, which is every rocket saved today.
+  // Root mount fields are a copy of stages[0].mmts[0], the launch mount, kept for
+  // older clients. A rocket saved without stages, such as one saved before
+  // launchmounts.mongo ran, gets a first stage whose tube holds its root mount
+  // fields and adapters. When the first stage has no tube the root fields are cleared.
   function copyLaunchMount(doc) {
-    if (!Array.isArray(doc.stages) || doc.stages.length < 1)
-      return;
+    if (!mounts.hasStages(doc))
+      mounts.ensureLaunchMount(doc);
+    mounts.keepPositions(doc, doc.$locals.launchTube);
 
     doc.stages.forEach(stage => {
-      if (!Array.isArray(stage.mmts))
+      if (stage == null || !Array.isArray(stage.mmts))
         return;
       stage.mmts.forEach(mmt => {
-        applyMKS(mmt, ['mmtDiameter', 'mmtLength'], 'length');
+        applyMKS(mmt, ['mmtDiameter', 'mmtLength', 'mmtAft'], 'length');
+        applySignedMKS(mmt, ['mmtOverhang']);
       });
     });
 
     const mmt = Array.isArray(doc.stages[0].mmts) ? doc.stages[0].mmts[0] : null;
-    LaunchMountFields.forEach(name => {
+    mounts.LaunchMountFields.forEach(name => {
       doc[name] = mmt == null || mmt[name] == null ? null : mmt[name];
     });
-    doc.adapters = mmt == null || mmt.adapters == null ? [] : mmt.adapters.map(adapterFields);
+    doc.adapters = mmt == null || mmt.adapters == null ? [] : mmt.adapters.map(mounts.adapterFields);
   }
+
+  // The launch tube as loaded or last saved, so saving can tell when an edit made it
+  // another tube, whose position is then unknown. A new rocket starts with none;
+  // its creator may set $locals.launchTube to the tube a design file measured.
+  function rememberLaunchTube(doc) {
+    doc.$locals.launchTube = mounts.tubeOf(mounts.launchMount(doc));
+  }
+  schema.post('init', function() {
+    rememberLaunchTube(this);
+  });
+  schema.post('save', function() {
+    rememberLaunchTube(this);
+  });
 
   schema.pre('save', function(next) {
     copyLaunchMount(this);
-    applyMKS(this, ['bodyDiameter', 'mmtDiameter', 'mmtLength', 'guideLength'], 'length');
+    applyMKS(this, ['bodyDiameter', 'bodyLength', 'mmtDiameter', 'mmtLength', 'guideLength', 'cg', 'cp'], 'length');
     applyMKS(this, ['weight'], 'mass');
     next();
   });
@@ -637,7 +678,12 @@ function makeGuideResultModel(mongoose) {
       bodyDiameter: { type: Number, required: true },
       cd: { type: Number, required: true },
       guideLength: { type: Number, required: true },
-      cluster: { type: Number, min: 2 }
+      cluster: { type: Number, min: 2 },
+      // dry CG, CP and the motor's aft end, aft from the nose tip, for the stability check
+      cg: { type: Number },
+      cp: { type: Number },
+      motorAft: { type: Number },
+      length: { type: Number },
     },
     mmts: [ {
       name: { type: String, required: true },
@@ -667,6 +713,10 @@ function makeGuideResultModel(mongoose) {
       mmt: { type: String, required: true },
       thrustWeight: { type: Number, required: true },
       recoveredMass: { type: Number, required: true },
+      // margin in calibers at liftoff with the motor loaded
+      stability: { type: Number },
+      // the margin it needed: one caliber, or a tenth of the length when that is less
+      minStability: { type: Number },
       simulation: { type: mongoose.Schema.Types.Mixed },
       optimalDelay: { type: Number },
       pass: { type: Boolean, required: true },

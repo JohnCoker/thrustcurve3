@@ -11,6 +11,7 @@ const _ = require('underscore'),
       units = require('../lib/units'),
       metadata = require('../lib/metadata'),
       schema = require('../database/schema'),
+      mounts = require('../lib/mounts'),
       flightsim = require('../simulate/flightsim'),
       guiderun = require('../simulate/guiderun'),
       spreadsheet = require('../render/spreadsheet'),
@@ -158,8 +159,8 @@ function doEntryPage(req, res, rockets) {
 }
 
 function doRocketPage(req, res, rockets, rocket) {
-  let mmtDiameter = units.convertUnitToMKS(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit);
-  let mmtLength = units.convertUnitToMKS(rocket.mmtLength, 'length', rocket.mmtLengthUnit);
+  const mount = mounts.launchMount(rocket);
+  const { mmtDiameter, mmtLength } = mounts.mountMKS(mount);
   let tempUnit = units.getUnitPref('temperature').label;
   let altUnit = units.getUnitPref('altitude').label;
   let velUnit = units.getUnitPref('velocity').label;
@@ -180,6 +181,7 @@ function doRocketPage(req, res, rockets, rocket) {
       title: rocket.name || "motor Guide",
       rockets: rockets,
       rocket: rocket,
+      mount: mount,
       mmtDiameter: mmtDiameter,
       mmtLength: mmtLength,
       fit: fit,
@@ -289,7 +291,7 @@ router.get('/motors/guiderockets.html', function(req, res) {
   }
   if (req.query.mmtDiameter > 0 && req.query.mmtDiameterUnit != null) {
     let v = units.convertUnitToMKS(req.query.mmtDiameter, 'length', req.query.mmtDiameterUnit);
-    q.mmtDiameterMKS = { $gt: v - metadata.MotorDiameterTolerance, $lt: v + metadata.MotorDiameterTolerance };
+    Object.assign(q, metadata.launchMountDiameterQuery(v));
     criteria++;
   }
 
@@ -321,6 +323,7 @@ router.get('/motors/guiderockets.html', function(req, res) {
  */
 function getMMTs(rocket, adapters, errors) {
   var mmts = [], main = true,
+      mount = mounts.launchMount(rocket),
       d, l, w, n, a, i;
 
   // add chosen adapters
@@ -331,7 +334,7 @@ function getMMTs(rocket, adapters, errors) {
       if (n === '' || n == '-') {
         main = true;
       } else {
-        a = rocket.adapters[parseInt(n)];
+        a = mount.adapters == null ? null : mount.adapters[parseInt(n)];
         if (a == null)
           errors.push('Invalid motor adapter selected.');
         else {
@@ -361,14 +364,14 @@ function getMMTs(rocket, adapters, errors) {
 
   // add main MMT
   if (main) {
-    d = units.convertUnitToMKS(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit);
+    d = units.convertUnitToMKS(mount.mmtDiameter, 'length', mount.mmtDiameterUnit);
     if (isNaN(d) || d <= 0)
       errors.push('Rocket has no MMT diameter.');
-    l = units.convertUnitToMKS(rocket.mmtLength, 'length', rocket.mmtLengthUnit);
+    l = units.convertUnitToMKS(mount.mmtLength, 'length', mount.mmtLengthUnit);
     if (isNaN(l) || l <= 0)
       errors.push('Rocket has no MMT length.');
     mmts.push({
-      name: units.formatUnit(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit) + ' MMT',
+      name: units.formatUnit(mount.mmtDiameter, 'length', mount.mmtDiameterUnit) + ' MMT',
       adapter: false,
       diameter: d,
       length: l,

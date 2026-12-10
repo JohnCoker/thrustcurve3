@@ -6,10 +6,10 @@
 
 const express = require('express'),
       router = express.Router(),
-      units = require('../lib/units'),
       metadata = require('../lib/metadata'),
       number = require('../lib/number'),
       schema = require('../database/schema'),
+      mounts = require('../lib/mounts'),
       locals = require('./locals.js'),
       contributors = require('../lib/contributors');
 
@@ -142,12 +142,13 @@ router.get('/contributors/:cid/rockets/:rid', function(req, res, next) {
         res.redirect(302, listLink);
         return;
       }
+      const mount = mounts.launchMount(rocket);
       metadata.getRocketMotors(req, rocket, function(fit) {
         res.render('mystuff/rocketdetails', locals(req, defaults, {
           title: rocket.name,
           rocket: rocket,
-          mmtDiameter: units.convertUnitToMKS(rocket.mmtDiameter, 'length', rocket.mmtDiameterUnit),
-          mmtLength: units.convertUnitToMKS(rocket.mmtLength, 'length', rocket.mmtLengthUnit),
+          mount: mount,
+          ...mounts.mountMKS(mount),
           public: true,
 
           fit: fit,

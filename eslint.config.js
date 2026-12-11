@@ -13,6 +13,7 @@ module.exports = [
       '**/out/',
       'playwright-report/',
       'test-results/',
+      'coverage/',
       'public/**',
       '!public/javascripts/main.js',
     ],

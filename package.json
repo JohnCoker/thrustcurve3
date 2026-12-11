@@ -19,6 +19,7 @@
     "test:api": "node_modules/jasmine/bin/jasmine.js spec/api/api-spec.js",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "coverage:lib": "c8 --config config/c8/lib.json npm run test:lib",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -58,6 +59,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
+    "c8": "^12.0.0",
     "eslint": "^10.13.0",
     "globals": "^17.13.0",
     "jasmine": "^2.5.2",

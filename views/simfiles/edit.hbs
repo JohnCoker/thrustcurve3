@@ -20,8 +20,8 @@ No changes to save;
 {{/if}}
 {{#if hasErrors}}
 <div class="alert alert-danger" role="alert">
-Invalid simulator data;
-<a href="{{simfileLink simfile}}">view entry</a>.
+Invalid simulator data{{#if isNew}}; the file was not saved.{{else}};
+<a href="{{simfileLink simfile}}">view entry</a>.{{/if}}
 </div>
 {{/if}}
 
@@ -87,10 +87,10 @@ Invalid simulator data;
     <div class="col-sm-9">
       <textarea class="form-control" name="data" rows="8" required>{{simfile.data}}</textarea>
       <span class="help-block with-errors"></span>
-      {{#if hasErrors}}
-      <ol class="alert alert-danger">
+      {{#if errors}}
+      <ol class="alert {{#if hasErrors}}alert-danger{{else}}alert-warning{{/if}}">
       {{#each errors}}
-      <li>{{message}}</li>
+      <li>{{#if warning}}Warning: {{/if}}{{message}}</li>
       {{/each}}
       </ol>
       {{/if}}

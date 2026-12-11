@@ -141,61 +141,78 @@ async function readStored(rocket, withRemote) {
   return { extracted, content, error };
 }
 
-async function main(argv) {
+// The command-line options, or an error for one it does not know.
+function options(argv, env) {
+  env = env || process.env;
   const apply = argv.includes('--apply');
   const withRemote = argv.includes('--mmrsim');
   const unknown = argv.filter(arg => arg.startsWith('--') && arg !== '--apply' && arg !== '--mmrsim');
   if (unknown.length > 0)
     throw new Error('unknown option ' + unknown.join(' '));
-  if (withRemote && !process.env.MMRSIM_API_KEY)
+  if (withRemote && !env.MMRSIM_API_KEY)
     throw new Error('--mmrsim needs MMRSIM_API_KEY');
   const uri = argv.find(arg => !arg.startsWith('--')) ||
-              process.env.MONGODB_URI || 'mongodb://127.0.0.1/thrustcurve';
+              env.MONGODB_URI || 'mongodb://127.0.0.1/thrustcurve';
+  return { apply, withRemote, uri };
+}
 
+// Plan, report and (with apply) save the changes for every rocket in the collection
+// that has a design file. Returns the totals.
+async function backfill(rockets, { apply, withRemote, log }) {
+  log = log || console.log;
+  const totals = { files: 0, changed: 0, unreadable: 0, raced: 0 };
+  const cursor = rockets.find({ 'designFile.content': { $ne: null } });
+  for await (const rocket of cursor) {
+    totals.files++;
+    const name = rocket._id + ' ' + JSON.stringify(rocket.name) + ' (' + rocket.designFile.format + ')';
+    const { extracted, content, error } = await readStored(rocket, withRemote);
+    if (extracted == null) {
+      totals.unreadable++;
+      log(name + ': unreadable: ' + error.errors.map(e => e.message).join('; '));
+      continue;
+    }
+    const { set, changes, skipped } = plan(rocket, extracted, content);
+    if (changes.length < 1 && skipped.length < 1)
+      continue;
+    log(name + ':');
+    changes.forEach(change => log('  ' + change));
+    skipped.forEach(skip => log('  skipped ' + skip));
+    if (changes.length < 1)
+      continue;
+    totals.changed++;
+    if (apply) {
+      const result = await rockets.updateOne({ _id: rocket._id, updatedAt: rocket.updatedAt }, { $set: set });
+      if (result.matchedCount < 1) {
+        totals.raced++;
+        log('  not applied: the rocket changed meanwhile');
+      }
+    }
+  }
+  return totals;
+}
+
+function summary(totals, apply) {
+  return totals.files + ' rockets with design files, ' + totals.changed +
+         (apply ? ' updated' : ' to update (dry run; add --apply to save)') +
+         (totals.raced > 0 ? ', ' + totals.raced + ' skipped as changed meanwhile' : '') +
+         (totals.unreadable > 0 ? ', ' + totals.unreadable + ' unreadable' : '') + '.';
+}
+
+async function main(argv) {
+  const { apply, withRemote, uri } = options(argv);
   const { MongoClient } = require(require.resolve('mongodb', { paths: [root] }));
   const client = new MongoClient(uri);
   await client.connect();
-  const totals = { files: 0, changed: 0, unreadable: 0, raced: 0 };
+  let totals;
   try {
-    const rockets = client.db().collection('rockets');
-    const cursor = rockets.find({ 'designFile.content': { $ne: null } });
-    for await (const rocket of cursor) {
-      totals.files++;
-      const name = rocket._id + ' ' + JSON.stringify(rocket.name) + ' (' + rocket.designFile.format + ')';
-      const { extracted, content, error } = await readStored(rocket, withRemote);
-      if (extracted == null) {
-        totals.unreadable++;
-        console.log(name + ': unreadable: ' + error.errors.map(e => e.message).join('; '));
-        continue;
-      }
-      const { set, changes, skipped } = plan(rocket, extracted, content);
-      if (changes.length < 1 && skipped.length < 1)
-        continue;
-      console.log(name + ':');
-      changes.forEach(change => console.log('  ' + change));
-      skipped.forEach(skip => console.log('  skipped ' + skip));
-      if (changes.length < 1)
-        continue;
-      totals.changed++;
-      if (apply) {
-        const result = await rockets.updateOne({ _id: rocket._id, updatedAt: rocket.updatedAt }, { $set: set });
-        if (result.matchedCount < 1) {
-          totals.raced++;
-          console.log('  not applied: the rocket changed meanwhile');
-        }
-      }
-    }
+    totals = await backfill(client.db().collection('rockets'), { apply, withRemote });
   } finally {
     await client.close();
   }
-
-  console.log(totals.files + ' rockets with design files, ' + totals.changed +
-              (apply ? ' updated' : ' to update (dry run; add --apply to save)') +
-              (totals.raced > 0 ? ', ' + totals.raced + ' skipped as changed meanwhile' : '') +
-              (totals.unreadable > 0 ? ', ' + totals.unreadable + ' unreadable' : '') + '.');
+  console.log(summary(totals, apply));
 }
 
-module.exports = { plan };
+module.exports = { plan, options, backfill, summary };
 
 if (require.main === module) {
   main(process.argv.slice(2)).catch(err => {

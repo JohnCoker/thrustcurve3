@@ -382,7 +382,8 @@ function updateFile(req, res, simfile) {
     let parsed = parsers.parseData(simfile.format, data, errs);
     if (parsed == null || errs.hasErrors()) {
       res.render('simfiles/edit', locals(req, defaults, {
-        title: 'Edit Data File',
+        title: isNew ? 'Contribute Data File' : 'Edit Data File',
+        isNew,
         motor: simfile._motor,
         simfile: simfile,
         hasErrors: errs.hasErrors(),
@@ -483,10 +484,11 @@ router.get('/simfiles/:id/dataerrors.html', function(req, res, next) {
         simfile.failed = true;
         failCount++;
       }
-      if (parsed == null || errs.errorCount() > 0) {
+      if (parsed == null || errs.errors.length > 0) {
         let mfr = manufacturers.byId(simfile._motor._manufacturer);
         simfile.mfr_abbrev = mfr == null ? '?' : mfr.abbrev;
         simfile.errorCount = errs.errorCount();
+        simfile.warningCount = errs.warningCount();
         simfile.errors = errs;
         errfiles.push(simfile);
       }

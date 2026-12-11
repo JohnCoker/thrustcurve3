@@ -615,9 +615,7 @@ test.describe('mystuff', () => {
   });
 
   test('a design file missing dry weight asks for it, then saves', async ({ page }) => {
-    // with a key the server asks MMRocket Sim, which may fill in the dry weight;
-    // this assumes the server was started from the same environment as the tests
-    test.skip(!!process.env.MMRSIM_API_KEY, 'MMRSIM_API_KEY is set, so MMRocket Sim may supply the dry weight');
+    // bin/www-test clears MMRSIM_API_KEY, so MMRocket Sim does not fill in the dry weight
     const { name, fileName } = perProject({
       chromium: { name: 'ZZ e2e partial chromium', fileName: 'zz-e2e-partial-chromium.ork' },
       webkit: { name: 'ZZ e2e partial webkit', fileName: 'zz-e2e-partial-webkit.ork' },
@@ -661,6 +659,129 @@ test.describe('mystuff', () => {
       if (rocketUrl)
         await page.goto(rocketUrl.replace(/\/?(?:\?.*)?$/, '/delete.html'));
     }
+  });
+});
+
+test.describe('simfiles', () => {
+  // Tests run in parallel, so each test in each browser has its own motor, or one
+  // would count the other's file. None is 24mm, so the guide test's search does
+  // not pick up these files.
+  const motorFor = (which: 'warnings' | 'errors') => perProject({
+    chromium: { warnings: '/motors/AeroTech/H123W/', errors: '/motors/AeroTech/H128W/' },
+    webkit: { warnings: '/motors/AeroTech/G61W/', errors: '/motors/AeroTech/H180W/' },
+  })[which];
+  const header = 'H123W 38 152 6-10 0.1 0.2 AT\n';
+  const clean = header + '0.1 150\n1.0 120\n1.2 0';
+  // out of order is a warning: the file is usable and can be fixed later
+  const outOfOrder = header + '0.5 150\n0.4 140\n1.2 0';
+  const outOfOrderWarning = 'Warning: time "0.4" at line 3 not after previous point';
+  // a negative thrust is an error: the file cannot be used
+  const badThrust = header + '0.1 -5\n1.2 0';
+  const badThrustError = 'invalid thrust "-5" at line 2; expected Newtons';
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1233, height: 872 });
+    await login(page, 'flier.fred@gmail.com');
+  });
+
+  async function fileCount(page: Page, motorUrl: string) {
+    await page.goto(motorUrl);
+    return page.locator('#simfile-list tbody tr').count();
+  }
+
+  async function contribute(page: Page, motorUrl: string, data: string) {
+    await page.goto(motorUrl);
+    await page.getByRole('link', { name: 'contribute it' }).click();
+    await expect(page).toHaveTitle(/Contribute Data File • ThrustCurve/);
+    const form = page.locator('form[name="edit-simfile"]');
+    await form.locator('select[name="format"]').selectOption('RASP');
+    await form.locator('select[name="dataSource"]').selectOption('user');
+    await form.locator('textarea[name="data"]').fill(data);
+    await form.locator('button[type="submit"]').click();
+  }
+
+  async function saveData(page: Page, id: string, data: string) {
+    await page.goto(`/simfiles/${id}/edit.html`);
+    await page.locator('form[name="edit-simfile"] textarea[name="data"]').fill(data);
+    await page.locator('form[name="edit-simfile"] button[type="submit"]').click();
+  }
+
+  function idFrom(url: string) {
+    const m = /\/simfiles\/([0-9a-f]{24})\//.exec(url);
+    expect(m).not.toBeNull();
+    return m![1];
+  }
+
+  test('a data file with only warnings saves and shows them', async ({ page }) => {
+    const motorUrl = motorFor('warnings');
+    const before = await fileCount(page, motorUrl);
+    let id: string | undefined;
+    try {
+      await contribute(page, motorUrl, outOfOrder);
+      await page.waitForURL(/\/simfiles\/[0-9a-f]+\/edit\.html\?result=created/);
+      id = idFrom(page.url());
+      await expect(page.locator('.alert-success')).toContainText('New data file created');
+      await expect(page.locator('ol.alert-warning li')).toHaveText([outOfOrderWarning]);
+      await expect(page.locator('.alert-danger')).toHaveCount(0);
+
+      await page.goto(`/simfiles/${id}/`);
+      await expect(page.getByText('File is usable, but has some problems')).toBeVisible();
+      await expect(page.getByText(outOfOrderWarning)).toBeVisible();
+      expect(await fileCount(page, motorUrl)).toBe(before + 1);
+
+      // fixing the order clears the warning
+      await saveData(page, id, clean);
+      await page.waitForURL(/result=saved/);
+      await expect(page.locator('ol.alert-warning')).toHaveCount(0);
+    } finally {
+      if (id)
+        await page.goto(`/simfiles/${id}/delete.html`);
+    }
+    expect(await fileCount(page, motorUrl)).toBe(before);
+  });
+
+  test('a data file with errors is not saved, new or edited', async ({ page }) => {
+    const motorUrl = motorFor('errors');
+    const before = await fileCount(page, motorUrl);
+
+    // a new file is refused and the form keeps what was entered
+    await contribute(page, motorUrl, badThrust);
+    await expect(page).toHaveTitle(/Contribute Data File • ThrustCurve/);
+    await expect(page.locator('.alert-danger').first()).toContainText('Invalid simulator data; the file was not saved.');
+    await expect(page.locator('ol.alert-danger li')).toHaveText([badThrustError]);
+    await expect(page.locator('p.id')).toHaveCount(0);
+    const form = page.locator('form[name="edit-simfile"]');
+    await expect(form.locator('select[name="format"]')).toHaveValue('RASP');
+    await expect(form.locator('textarea[name="data"]')).toHaveValue(badThrust);
+    expect(await fileCount(page, motorUrl)).toBe(before);
+
+    // an existing file keeps its data when an edit has errors
+    let id: string | undefined;
+    try {
+      await contribute(page, motorUrl, clean);
+      await page.waitForURL(/result=created/);
+      id = idFrom(page.url());
+      await expect(page.locator('ol.alert-warning, ol.alert-danger')).toHaveCount(0);
+
+      await saveData(page, id, badThrust);
+      await expect(page).toHaveTitle(/Edit Data File • ThrustCurve/);
+      await expect(page.locator('.alert-danger').first()).toContainText('Invalid simulator data');
+      await expect(page.locator('.alert-danger').first().getByRole('link', { name: 'view entry' }))
+        .toHaveAttribute('href', `/simfiles/${id}/`);
+      await expect(page.locator('ol.alert-danger li')).toHaveText([badThrustError]);
+
+      await page.goto(`/simfiles/${id}/edit.html`);
+      await expect(page.locator('form[name="edit-simfile"] textarea[name="data"]')).toHaveValue(clean);
+
+      // while an edit with only warnings is saved
+      await saveData(page, id, outOfOrder);
+      await page.waitForURL(/result=saved/);
+      await expect(page.locator('ol.alert-warning li')).toHaveText([outOfOrderWarning]);
+    } finally {
+      if (id)
+        await page.goto(`/simfiles/${id}/delete.html`);
+    }
+    expect(await fileCount(page, motorUrl)).toBe(before);
   });
 });
 

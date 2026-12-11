@@ -44,7 +44,7 @@ class File {
     if (text !== '') {
       if (/[,"\s]/.test(text)) {
 	this._data += '"';
-	this._data += text.replace(/"/, '""');
+	this._data += text.replace(/"/g, '""');
 	this._data += '"';
       } else {
 	this._data += text;

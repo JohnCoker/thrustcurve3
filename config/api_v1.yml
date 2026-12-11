@@ -732,9 +732,13 @@ definitions:
         example: 0.035
       adapters:
         type: array
-        description: motor adapters available for rocket
+        description: motor adapters available for rocket; each adapter needs all three values
         items:
           type: object
+          required:
+            - mmtDiameterMm
+            - mmtLengthMm
+            - weightKg
           properties:
             mmtDiameterMm:
               description: adapter MMT diameter in millimeters

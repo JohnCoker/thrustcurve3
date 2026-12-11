@@ -152,7 +152,7 @@ File couldn't be parsed and may be unusable:
 </p>
 <ul>
 {{#each errors}}
-<li>{{message}}</li>
+<li>{{#if warning}}Warning: {{/if}}{{message}}</li>
 {{/each}}
 </ul>
 {{/if}}

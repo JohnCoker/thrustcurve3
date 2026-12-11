@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="none">
+ <rect x="12.9" y="15" width="387.1" height="272.1" fill="white" stroke="none" />
+ <text x="12.9" y="9.6" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">Results</text>
+ <text x="400" y="9.6" text-anchor="end" fill="black" font-size="10px" font-family="Helvetica">© ThrustCurve.org 2026</text>
+ <text x="216.05" y="297.6" text-anchor="middle" fill="black" font-size="10px" font-family="Helvetica">Altitude</text>
+ <text x="9.6" y="144" transform="rotate(-90 9.6,144)" text-anchor="middle" fill="black" font-size="10px" font-family="Helvetica">Velocity</text>
+ <polyline points="12.9,15 12.9,287.1 400,287.1" stroke-width="1" stroke="#ccc" fill="none" />
+ <a href="/motors/a/">
+  <circle cx="18.9" cy="281.1" r="4" fill="white" stroke="none" />
+  <circle cx="18.9" cy="281.1" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+  <text x="24.9" y="285.1" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">A</text>
+ </a>
+ <circle cx="206.45" cy="21" r="4" fill="white" stroke="none" />
+ <circle cx="206.45" cy="21" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+ <text x="212.45" y="25" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">B</text>
+ <circle cx="394" cy="107.7" r="4" fill="white" stroke="none" />
+ <circle cx="394" cy="107.7" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+ <text x="388" y="111.7" text-anchor="end" fill="black" font-size="10px" font-family="Helvetica">C</text>
+</svg>

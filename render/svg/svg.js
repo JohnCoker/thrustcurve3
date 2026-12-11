@@ -79,7 +79,7 @@ class Image {
   }
 
   get strokeStyle() {
-    return this._fill;
+    return this._stroke;
   }
 
   set strokeStyle(v) {
@@ -394,7 +394,7 @@ class Image {
   }
 
   beginA(url) {
-    this._text += this._indent + '<a href="' + url + '">\n';
+    this._text += this._indent + '<a href=' + attributeXML(url) + '>\n';
     this._indent += ' ';
   }
 

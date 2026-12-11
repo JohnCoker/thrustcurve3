@@ -251,4 +251,83 @@ describe("flightsim", function() {
       expect(result.apogeeTime).toBeLessThan(result.burnoutTime - 1);
     });
   });
+
+  describe("input validation", function() {
+    const data = { points: [
+      { time: 0.1, thrust: 10 },
+      { time: 1, thrust: 10 },
+      { time: 1.1, thrust: 0 },
+    ] };
+    const good = {
+      rocketMass: 0.1, bodyDiameter: 0.025, cd: 0.5, guideLength: 1,
+      motorInitialMass: 0.02, motorBurnoutMass: 0.01,
+    };
+
+    function run(changes, motorData) {
+      const calls = [];
+      const result = flightsim.simulate(Object.assign({}, good, changes), motorData || data,
+                                        (code, msg) => calls.push({ code, msg }));
+      return { result, calls };
+    }
+
+    it("accepts good inputs", function() {
+      const { result, calls } = run({});
+      expect(calls).toEqual([]);
+      expect(result.maxAltitude).toBeGreaterThan(0);
+    });
+
+    [
+      ['rocketMass', 'missing dry weight for rocket'],
+      ['bodyDiameter', 'missing body diameter for rocket'],
+      ['cd', 'missing coefficient of drag for rocket'],
+      ['guideLength', 'missing launch guide length'],
+    ].forEach(([field, msg]) => {
+      [undefined, NaN, 0, -1, '1'].forEach(value => {
+        it("stops on " + field + " of " + String(value), function() {
+          const { result, calls } = run({ [field]: value });
+          expect(result).toBeUndefined();
+          expect(calls).toEqual([{ code: errors.BAD_ROCKET_INFO, msg }]);
+        });
+      });
+    });
+
+    it("reports missing motor weights but still simulates", function() {
+      const { result, calls } = run({ motorInitialMass: undefined, motorBurnoutMass: 0 });
+      expect(calls).toEqual([
+        { code: errors.BAD_MOTOR_INFO, msg: 'missing motor initial weight' },
+        { code: errors.BAD_MOTOR_INFO, msg: 'missing motor burnout weight' },
+      ]);
+      expect(result).toBeDefined();
+      expect(result.inputs.motorInitialMass).toBe(0);
+      expect(result.inputs.motorBurnoutMass).toBe(0);
+      expect(result.inputs.loadedInitialMass).toBe(good.rocketMass);
+    });
+
+    it("stops on an invalid thrust curve", function() {
+      const { result, calls } = run({}, { points: [] });
+      expect(result).toBeUndefined();
+      expect(calls.map(c => c.code)).toContain(errors.BAD_MOTOR_DATA);
+    });
+
+    it("does not need an error callback", function() {
+      expect(flightsim.simulate(Object.assign({}, good, { cd: 0 }), data)).toBeUndefined();
+    });
+
+    it("uses default conditions for bad altitude and temperature", function() {
+      const base = run({}).result;
+      const calls = [];
+      const result = flightsim.simulate(Object.assign({}, good), data, { baseAlt: NaN, temp: 'warm', stableVel: 15 },
+                                        (code, msg) => calls.push({ code, msg }));
+      expect(calls).toEqual([]);
+      expect(result.maxAltitude).toBeCloseTo(base.maxAltitude, 6);
+    });
+
+    it("never leaves the ground with thrust below weight", function() {
+      const { result, calls } = run({ rocketMass: 10 });
+      expect(calls).toEqual([]);
+      expect(result.maxAltitude).toBe(0);
+      expect(result.maxVelocity).toBe(0);
+      expect(result.apogeeTime).toBeCloseTo(result.burnoutTime, 1);
+    });
+  });
 });

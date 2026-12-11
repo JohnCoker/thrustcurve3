@@ -334,7 +334,7 @@ function thrustCurve(spec) {
     image.stroke();
 
     image.textAlign = 'right';
-    label = 'avg. ' + (stats.avgThrust * yConvert).toFixed(unit.digits) + unit.label;
+    label = 'avg. ' + (stats.avgThrust * yConvert).toFixed(unit.digits) + units.SEP + unit.label;
     image.fillText(label, layout.chart.right - layout.em / 4, y - layout.descender);
   }
   if (stats.burnStart > 0.005) {
@@ -347,7 +347,7 @@ function thrustCurve(spec) {
       image.stroke();
 
       image.textAlign = 'right';
-      label = 'start ' + stats.burnStart.toFixed(2) + 's';
+      label = 'start ' + stats.burnStart.toFixed(2) + units.SEP + 's';
       image.fillTextVert(label, x - layout.descender, layout.chart.top + layout.em / 4);
     }
   }
@@ -359,7 +359,7 @@ function thrustCurve(spec) {
    image.stroke();
 
    image.textAlign = 'right';
-   label = 'end ' + stats.burnEnd.toFixed(2) + 's';
+   label = 'end ' + stats.burnEnd.toFixed(2) + units.SEP + 's';
    image.fillTextVert(label, x - layout.descender, layout.chart.top + layout.em / 4);
   }
 
@@ -381,8 +381,8 @@ function thrustCurve(spec) {
   for (i = 0; i < spec.data.points.length; i++) {
     x = layout.plotX(spec.data.points[i].time);
     y = layout.plotY(spec.data.points[i].thrust * yConvert);
-    label = spec.data.points[i].time.toFixed(3) + 's' + ' ' +
-            spec.data.points[i].thrust.toFixed(3) + unit.label;
+    label = spec.data.points[i].time.toFixed(3) + units.SEP + 's' + ' ' +
+            (spec.data.points[i].thrust * yConvert).toFixed(3) + units.SEP + unit.label;
     image.fillCircle(x, y, PointRadius, label);
     image.strokeCircle(x, y, PointRadius, label);
   }
@@ -732,7 +732,7 @@ function thrustCurveComparison(spec) {
     image.beginG('thrustcurve-' + '-' + motor._id, label, 'motor-curve motor-curve-' + motor._id);
 
     // draw a shadow line underneath later paths
-    if (i > 0) {
+    if (j > 0) {
       image.strokeStyle = ShadowStroke;
       image.lineWidth = ShadowWidth;
       image.beginPath();
@@ -761,13 +761,55 @@ function thrustCurveComparison(spec) {
       x = layout.plotX(points[i].time);
       y = layout.plotY(points[i].thrust * yConvert);
       image.fillStyle = LabelFill;
-      image.fillText(label, x + CurveWidth, layout.chart.bottom - layout.em / 3);
+      // a label that would run off the chart goes before the end of the curve instead
+      if (x + CurveWidth + numberWidth(label, layout.em) > width) {
+        image.textAlign = 'right';
+        image.fillText(label, x - CurveWidth, layout.chart.bottom - layout.em / 3);
+        image.textAlign = 'left';
+      } else {
+        image.fillText(label, x + CurveWidth, layout.chart.bottom - layout.em / 3);
+      }
     }
 
     image.endG();
   }
 
   return image;
+}
+
+// Counts values into n equal buckets from the smallest to the largest, for histogram().
+// Only positive numbers are counted; with none, there is nothing to draw and the result
+// is undefined. When every value is the same, they all go in the first bucket.
+function histogramOf(values, n) {
+  const counted = (values || []).filter(v => typeof v == 'number' && Number.isFinite(v) && v > 0);
+  if (counted.length < 1 || !(n >= 1))
+    return;
+
+  let minX = counted[0], maxX = counted[0];
+  counted.forEach(v => {
+    if (v < minX)
+      minX = v;
+    if (v > maxX)
+      maxX = v;
+  });
+  // a little wider, so the largest value falls in the last bucket
+  let rangeX = maxX - minX;
+  rangeX += rangeX / 1000;
+  if (!(rangeX > 0))
+    rangeX = 1;
+
+  const buckets = [];
+  for (let i = 0; i < n; i++)
+    buckets.push(0);
+  let maxY = 0;
+  counted.forEach(v => {
+    const j = Math.floor(((v - minX) / rangeX) * n);
+    buckets[j]++;
+    if (buckets[j] > maxY)
+      maxY = buckets[j];
+  });
+
+  return { n, buckets, minX, maxX, rangeX, count: counted.length, maxY };
 }
 
 function histogram(spec) {
@@ -809,7 +851,7 @@ function histogram(spec) {
   image.textAlign = 'left';
   image.fillText(format(spec.histogram.minX), 0, height - descender);
 
-  // maximum value on left
+  // maximum value on right
   image.textAlign = 'right';
   image.fillText(format(spec.histogram.maxX), width, height - descender);
 
@@ -830,8 +872,10 @@ function histogram(spec) {
   if (spec.primary > 0) {
     image.strokeStyle = '#9e1a20';
     image.beginPath();
-    x = 0.5 + ((width - 1) * (spec.primary - spec.histogram.minX) / spec.histogram.rangeX);
-            image.moveTo(x, 1);
+    // histogramOf() never gives a zero range; were one given, the line goes in the middle
+    const where = spec.histogram.rangeX > 0 ? (spec.primary - spec.histogram.minX) / spec.histogram.rangeX : 0.5;
+    x = 0.5 + ((width - 1) * where);
+    image.moveTo(x, 1);
     image.lineTo(x, height - 1 - em);
     image.stroke();
   }
@@ -1110,6 +1154,16 @@ module.exports = {
    * @return {object} constructed image object
    */
   histogram,
+
+  /**
+   * Count values into a histogram for histogram(): n equal buckets from the smallest
+   * value to the largest. Only positive numbers are counted; with none, returns undefined.
+   * @function
+   * @param {number[]} values the values
+   * @param {number} n number of buckets
+   * @return {object} { n, buckets, minX, maxX, rangeX, count, maxY }
+   */
+  histogramOf,
 
   /**
    * Build a histogram chart for multiple motors and send it to the response.

@@ -100,9 +100,9 @@ function parse(data, error) {
       continue;
     }
     if (points.length === 0 && point.time < tEpsilon)
-      error(errors.INVALID_POINTS, 'first time "{1}" at line {2} not positive', fields[0], i + 1);
+      errors.warn(error, errors.INVALID_POINTS, 'first time "{1}" at line {2} not positive', fields[0], i + 1);
     if (points.length > 0 && point.time < lastTime + tEpsilon)
-      error(errors.INVALID_POINTS, 'time "{1}" at line {2} not after previous point', fields[0], i + 1);
+      errors.warn(error, errors.INVALID_POINTS, 'time "{1}" at line {2} not after previous point', fields[0], i + 1);
 
     // thrust must be non-negative
     if (isNaN(point.thrust) || point.thrust < 0) {
@@ -131,13 +131,15 @@ function parse(data, error) {
     }
   }
 
-  // additional data warnings
+  // additional data warnings; the curve is still usable
   for (i = 0; i < points.length - 1; i++) {
-    if (points[i] < 0.0001)
-      error(errors.INVALID_POINTS, 'zero thrust data point before final point');
+    if (points[i].thrust < 0.0001) {
+      errors.warn(error, errors.INVALID_POINTS, 'zero thrust data point at {1}s before final point', points[i].time);
+      break;
+    }
   }
-  if (points[points.length - 1] > 0.0001)
-    error(errors.MISSING_POINTS, 'missing final data point with zero thrust');
+  if (points.length > 1 && points[points.length - 1].thrust > 0.0001)
+    errors.warn(error, errors.MISSING_POINTS, 'missing final data point with zero thrust');
 
   // fatal if points can't be read
   if (pointErrors > 0 || points.length < 2) {

@@ -64,6 +64,7 @@ function parse(data, error) {
     engine = xml.root;
   } else {
     error(errors.ROCKSIM_WRONG_DOC, 'wrong root element "{1}" in RockSim data file', xml.root.name);
+    return;
   }
 
   // read info from the attributes
@@ -212,11 +213,12 @@ function parse(data, error) {
         return;
       }
 
-      // time should be increasing
+      // time should be increasing; the curve is still usable
       if (points.length > 0 && point.time < lastTime + tEpsilon)
-	error(errors.INVALID_POINTS, 'eng-data/t value "{1}" not after previous point', point.time);
+        errors.warn(error, errors.INVALID_POINTS, 'eng-data/t value "{1}" not after previous point', point.time);
 
       points.push(point);
+      lastTime = point.time;
     }
   }
   if (points.length < 2) {

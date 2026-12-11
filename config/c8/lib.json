@@ -1,0 +1,25 @@
+{
+  "all": true,
+  "src": [
+    "lib",
+    "render",
+    "simulate",
+    "database"
+  ],
+  "include": [
+    "lib/**/*.js",
+    "render/**/*.js",
+    "simulate/**/*.js",
+    "database/**/*.js"
+  ],
+  "exclude": [
+    "**/spec/**",
+    "**/out/**",
+    "**/node_modules/**"
+  ],
+  "reporter": [
+    "text",
+    "html"
+  ],
+  "reports-dir": "coverage/lib"
+}

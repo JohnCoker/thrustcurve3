@@ -33,7 +33,8 @@ class Format {
   }
 
   error(errs) {
-    if (errs == null || errs.errorCount() < 1)
+    // warnings too; the input was accepted, but they are still worth reporting
+    if (errs == null || errs.errors.length < 1)
       return false;
 
     let s = '';
@@ -127,7 +128,8 @@ class XMLFormat extends Format {
 
     this._w.startElement(name);
 
-    if (typeof value == 'object') {
+    // an object is the element's text and attributes; a Date is just a value
+    if (typeof value == 'object' && !(value instanceof Date)) {
       let keys = Object.keys(value);
       for (let i = 1; i < keys.length; i++) {
 	let k = keys[i];

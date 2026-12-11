@@ -3,7 +3,7 @@
 <p>
 {{formatCount totalCount}} data files parsed:
 {{#if errorCount}}
-{{formatInt errorCount}} had errors and {{formatInt failCount}} failed entirely.
+{{formatInt errorCount}} had errors or warnings and {{formatInt failCount}} failed entirely.
 {{else}}
 all without error.
 {{/if}}
@@ -25,7 +25,7 @@ all without error.
       <td><a href="{{simfileLink this}}">{{format}}</a></td>
       <td>{{mfr_abbrev}} {{_motor.designation}}</td>
       <td>{{formatDate updatedAt}}</td>
-      <td class="number alert alert-{{#if failed}}danger{{else}}warning{{/if}}">{{errorCount}}</td>
+      <td class="number alert alert-{{#if failed}}danger{{else}}warning{{/if}}">{{errorCount}}{{#if warningCount}} (+{{warningCount}} warnings){{/if}}</td>
     </tr>
   {{/each}}
   </tbody>

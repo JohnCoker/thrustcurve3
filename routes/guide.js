@@ -962,45 +962,18 @@ router.get('/motors/guide/:id/compare/:motorId/:file', function(req, res, next) 
         return r.simulation.inputs[stat];
     }
   }
+  // a stat is a simulation or input property name; anything else is not found
+  if (!/^\w+$/.test(stat)) {
+    res.status(404).send();
+    return;
+  }
   loadGuideRun(req, res, function(run) {
-    // find bounds
-    let min, max;
-    run.fullResult.results.forEach((r, i) => {
-      let v = get(r);
-      if (v > 0) {
-        if (i === 0)
-          min = max = v;
-        else {
-          min = Math.min(min, v);
-          max = Math.max(max, v);
-        }
-      }
-    });
-    let range = max - min;
-    range += range / 1000;
-
-    // generate histogram
-    const N = 5;
-    let histogram = {
-      stat,
-      n: N,
-      buckets: _.times(N, () => 0),
-      minX: min,
-      maxX: max,
-      rangeX: range,
-      count: 0,
-      maxY: 0,
-    };
-    run.fullResult.results.forEach((r, i) => {
-      let v = get(r);
-      if (v > 0) {
-        let j = Math.floor(((v - min) / range) * histogram.n);
-        histogram.buckets[j]++;
-        if (histogram.buckets[j] > histogram.maxY)
-          histogram.maxY = histogram.buckets[j];
-        histogram.count++;
-      }
-    });
+    const histogram = graphs.histogramOf(run.fullResult.results.map(get), 5);
+    if (histogram == null) {
+      res.status(404).send('no results with ' + stat);
+      return;
+    }
+    histogram.stat = stat;
 
     graphs.sendHistogram(res, {
       histogram: histogram,

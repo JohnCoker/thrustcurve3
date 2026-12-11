@@ -2,4 +2,7 @@
 
 export MONGODB_URI='mongodb://127.0.0.1/test'
 export NODE_ENV="test"
+# the tests expect design files to be read locally, without MMRocket Sim;
+# run bin/www to try uploads with MMRSIM_API_KEY set
+unset MMRSIM_API_KEY
 exec $(dirname $0)/www

@@ -416,49 +416,15 @@ function getHistogram(req, cls, stat, cb) {
   var q = { impulseClass: cls };
   q[stat] = { $gt: 0 };
   req.db.Motor.find(q, '_id ' + stat, req.success(function(all) {
-    var min = all[0][stat], max = all[0][stat],
-        range, histogram, v, i, j;
-
-    if (all.length < 3) {
-      classHistograms[key] = null;
-      cb(null);
-      return;
+    // too few motors to compare against
+    let histogram = null;
+    if (all.length >= 3) {
+      histogram = graphs.histogramOf(all.map(m => m[stat]), all.length >= 50 ? 10 : 5) || null;
+      if (histogram != null) {
+        histogram.cls = cls;
+        histogram.stat = stat;
+      }
     }
-
-    // find bounds
-    for (i = 1; i < all.length; i++) {
-      v = all[i][stat];
-      if (v < min)
-        min = v;
-      if (v > max)
-        max = v;
-    }
-    range = max - min;
-    range += range / 1000;
-
-    // generate histogram
-    histogram = {
-      cls: cls,
-      stat: stat,
-      n: all.length >= 50 ? 10 : 5,
-      buckets: [],
-      minX: min,
-      maxX: max,
-      rangeX: range,
-      count: 0,
-      maxY: 0
-    };
-    for (i = 0; i < histogram.n; i++)
-      histogram.buckets[i] = 0;
-    for (i = 0; i < all.length; i++) {
-      v = all[i][stat];
-      j = Math.floor(((v - min) / range) * histogram.n);
-      histogram.buckets[j]++;
-      if (histogram.buckets[j] > histogram.maxY)
-        histogram.maxY = histogram.buckets[j];
-      histogram.count++;
-    }
-
     classHistograms[key] = histogram;
     cb(histogram);
   }));

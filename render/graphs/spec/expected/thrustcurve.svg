@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="500" height="300" viewBox="0 0 500 300" preserveAspectRatio="none">
+ <rect x="43.8" y="15.6" width="440.6" height="300" fill="white" stroke="none" />
+ <polyline points="43.8,272.4 51.98,54.37 106.74,19.83 169.69,37.87 295.57,73.95 421.46,164.15 466.27,272.4" fill="#e7e7e7" stroke="none" />
+ <text x="43.8" y="9.6" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">AeroTech K550W</text>
+ <text x="484.4" y="9.6" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">© ThrustCurve.org 2026</text>
+ <text x="264.1" y="297.6" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">Time (seconds)</text>
+ <text x="9.6" y="144" transform="rotate(-90 9.6,144)" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">Thrust (pounds-force)</text>
+ <polyline points="43.8,15.6 43.8,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="43.8" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">0.00</text>
+ <polyline points="75.27,15.6 75.27,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="75.27" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">0.25</text>
+ <polyline points="106.74,15.6 106.74,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="106.74" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">0.50</text>
+ <polyline points="138.21,15.6 138.21,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="138.21" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">0.75</text>
+ <polyline points="169.69,15.6 169.69,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="169.69" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">1.00</text>
+ <polyline points="201.16,15.6 201.16,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="201.16" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">1.25</text>
+ <polyline points="232.63,15.6 232.63,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="232.63" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">1.50</text>
+ <polyline points="264.1,15.6 264.1,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="264.1" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">1.75</text>
+ <polyline points="295.57,15.6 295.57,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="295.57" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">2.00</text>
+ <polyline points="327.04,15.6 327.04,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="327.04" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">2.25</text>
+ <polyline points="358.51,15.6 358.51,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="358.51" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">2.50</text>
+ <polyline points="389.99,15.6 389.99,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="389.99" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">2.75</text>
+ <polyline points="421.46,15.6 421.46,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="421.46" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">3.00</text>
+ <polyline points="452.93,15.6 452.93,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="452.93" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">3.25</text>
+ <polyline points="484.4,15.6 484.4,276.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="484.4" y="286" text-anchor="middle" fill="black" font-size="12px" font-family="Helvetica">3.50</text>
+ <polyline points="39.8,272.4 484.4,272.4" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="276.4" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">0</text>
+ <polyline points="39.8,240.3 484.4,240.3" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="244.3" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">20</text>
+ <polyline points="39.8,208.2 484.4,208.2" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="212.2" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">40</text>
+ <polyline points="39.8,176.1 484.4,176.1" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="180.1" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">60</text>
+ <polyline points="39.8,144 484.4,144" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="148" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">80</text>
+ <polyline points="39.8,111.9 484.4,111.9" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="115.9" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">100</text>
+ <polyline points="39.8,79.8 484.4,79.8" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="83.8" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">120</text>
+ <polyline points="39.8,47.7 484.4,47.7" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="51.7" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">140</text>
+ <polyline points="39.8,15.6 484.4,15.6" stroke-width="1" stroke="#aaa" fill="none" />
+ <text x="38.6" y="19.6" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">160</text>
+ <polyline points="43.8,85.03 484.4,85.03" stroke-width="0.5" stroke="#2e448c" fill="none" />
+ <text x="481.4" y="82.63" text-anchor="end" fill="#2e448c" font-size="12px" font-family="Helvetica">avg. 116.74 lbf</text>
+ <polyline points="461.04,15.6 461.04,272.4" stroke-width="0.5" stroke="#2e448c" fill="none" />
+ <text x="458.64" y="18.6" transform="rotate(-90 458.64,18.6)" text-anchor="end" fill="#2e448c" font-size="12px" font-family="Helvetica">end 3.31 s</text>
+ <polyline points="43.8,272.4 51.98,54.37 106.74,19.83 169.69,37.87 295.57,73.95 421.46,164.15 466.27,272.4" stroke-width="3" stroke="#9e1a20" fill="none" />
+ <circle cx="51.98" cy="54.37" r="4" fill="white" stroke="none"><title>0.065 s 135.844 lbf</title></circle>
+ <circle cx="51.98" cy="54.37" r="4" stroke-width="2" stroke="#9e1a20" fill="none"><title>0.065 s 135.844 lbf</title></circle>
+ <circle cx="106.74" cy="19.83" r="4" fill="white" stroke="none"><title>0.500 s 157.366 lbf</title></circle>
+ <circle cx="106.74" cy="19.83" r="4" stroke-width="2" stroke="#9e1a20" fill="none"><title>0.500 s 157.366 lbf</title></circle>
+ <circle cx="169.69" cy="37.87" r="4" fill="white" stroke="none"><title>1.000 s 146.126 lbf</title></circle>
+ <circle cx="169.69" cy="37.87" r="4" stroke-width="2" stroke="#9e1a20" fill="none"><title>1.000 s 146.126 lbf</title></circle>
+ <circle cx="295.57" cy="73.95" r="4" fill="white" stroke="none"><title>2.000 s 123.645 lbf</title></circle>
+ <circle cx="295.57" cy="73.95" r="4" stroke-width="2" stroke="#9e1a20" fill="none"><title>2.000 s 123.645 lbf</title></circle>
+ <circle cx="421.46" cy="164.15" r="4" fill="white" stroke="none"><title>3.000 s 67.443 lbf</title></circle>
+ <circle cx="421.46" cy="164.15" r="4" stroke-width="2" stroke="#9e1a20" fill="none"><title>3.000 s 67.443 lbf</title></circle>
+ <circle cx="466.27" cy="272.4" r="4" fill="white" stroke="none"><title>3.356 s 0.000 lbf</title></circle>
+ <circle cx="466.27" cy="272.4" r="4" stroke-width="2" stroke="#9e1a20" fill="none"><title>3.356 s 0.000 lbf</title></circle>
+</svg>

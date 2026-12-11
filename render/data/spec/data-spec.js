@@ -1,6 +1,7 @@
 "use strict";
 
-const data = require('..'),
+const errors = require('../../../lib/errors'),
+      data = require('..'),
       XMLFormat = data.XMLFormat,
       JSONFormat = data.JSONFormat;
 
@@ -361,6 +362,198 @@ describe("data", function() {
 	var s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
 	expect(s).toBe('{"lengths":[6,10.5,18,24]}');
       });
+    });
+  });
+
+  describe("shared", function() {
+    function twoErrors() {
+      const errs = errors.Collector();
+      errs(errors.INVALID_QUERY, 'one');
+      errs(errors.INVALID_QUERY, 'two');
+      return errs;
+    }
+
+    function fakeResponse() {
+      const calls = [];
+      return {
+        calls,
+        status(c) { calls.push(['status', c]); return this; },
+        type(t) { calls.push(['type', t]); return this; },
+        set(k, v) { calls.push(['set', k, v]); return this; },
+        send(b) { calls.push(['send', b]); return this; },
+      };
+    }
+
+    it("error with nothing to report", function() {
+      [new XMLFormat({ root: 'r' }), new JSONFormat()].forEach(fmt => {
+        expect(fmt.error(null)).toBe(false);
+        expect(fmt.error(errors.Collector())).toBe(false);
+      });
+    });
+
+    it("error joins messages in XML", function() {
+      const fmt = new XMLFormat({ root: 'r' });
+      expect(fmt.error(twoErrors())).toBe(true);
+      expect(fmt.toString()).toContain('<error>one\ntwo</error>');
+    });
+
+    it("error joins messages in JSON", function() {
+      const fmt = new JSONFormat();
+      expect(fmt.error(twoErrors())).toBe(true);
+      expect(JSON.parse(fmt.toString())).toEqual({ error: 'one\ntwo' });
+    });
+
+    it("error reports warnings, alone or with errors", function() {
+      const warned = errors.Collector();
+      errors.warn(warned, 1, 'careful');
+      const fmt = new JSONFormat();
+      expect(fmt.error(warned)).toBe(true);
+      expect(JSON.parse(fmt.toString())).toEqual({ error: 'careful' });
+
+      const both = errors.Collector();
+      both(1, 'one');
+      errors.warn(both, 1, 'careful');
+      const xml = new XMLFormat({ root: 'r' });
+      expect(xml.error(both)).toBe(true);
+      expect(xml.toString()).toContain('<error>one\ncareful</error>');
+    });
+
+    it("isJSON and isXML", function() {
+      const xml = new XMLFormat(), json = new JSONFormat();
+      expect([xml.isXML(), xml.isJSON()]).toEqual([true, false]);
+      expect([json.isXML(), json.isJSON()]).toEqual([false, true]);
+    });
+
+    it("send", function() {
+      const json = new JSONFormat();
+      json.element('a', 1);
+      const res = fakeResponse();
+      json.send(res);
+      expect(res.calls).toEqual([
+        ['type', 'application/json'],
+        ['set', 'X-Robots-Tag', 'noindex'],
+        ['send', json.toString()],
+      ]);
+    });
+
+    it("send failed", function() {
+      const xml = new XMLFormat({ root: 'r' });
+      const res = fakeResponse();
+      xml.send(res, true);
+      expect(res.calls[0]).toEqual(['status', 400]);
+      expect(res.calls[1]).toEqual(['type', 'text/xml']);
+      expect(res.calls[3][1]).toContain('<r');
+    });
+
+    it("singular of criteria", function() {
+      expect(XMLFormat.singular('criteria')).toBe('criterion');
+    });
+  });
+
+  describe("XMLFormat more", function() {
+    it("root with schema", function() {
+      const fmt = new XMLFormat();
+      fmt.root('search-response', '2015/searchResponse');
+      const s = fmt.toString();
+      expect(s).toContain('xmlns="http://www.thrustcurve.org/2015/searchResponse"');
+      expect(s).toContain('xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"');
+      expect(s).toContain('xsi:schemaLocation="http://www.thrustcurve.org/2015/searchResponse ' +
+                          'http://www.thrustcurve.org/2015/search-response.xsd"');
+    });
+
+    it("root with a schema not named like a response", function() {
+      const s = new XMLFormat();
+      s.root('r', 'other');
+      expect(s.toString()).not.toContain('schemaLocation');
+    });
+
+    it("only one root", function() {
+      const fmt = new XMLFormat({ root: 'r' });
+      expect(() => fmt.root('again')).toThrowError('XML document already has a root (r).');
+    });
+
+    it("element with attributes, skipping blanks", function() {
+      const fmt = new XMLFormat({ root: 'r' });
+      expect(fmt.element('w', { value: 5, unit: 'g', skip: null, empty: '' })).toBe(true);
+      expect(fmt.element('none', null)).toBe(false);
+      fmt.element('inf', Infinity);
+      const s = fmt.toString();
+      expect(s).toContain('<w unit="g">5</w>');
+      expect(s).toContain('<inf/>');
+      expect(s).not.toContain('<none');
+    });
+
+    it("element with a date", function() {
+      const fmt = new XMLFormat({ root: 'r' });
+      expect(fmt.element('updated-on', new Date('2026-01-02T05:00:00Z'))).toBe(true);
+      expect(fmt.toString()).toContain('<updated-on>2026-01-02</updated-on>');
+      const json = new JSONFormat();
+      json.element('updated-on', new Date('2026-01-02T05:00:00Z'));
+      expect(JSON.parse(json.toString())).toEqual({ updatedOn: '2026-01-02' });
+    });
+
+    it("elementList empty unless forced", function() {
+      const fmt = new XMLFormat({ root: 'r' });
+      expect(fmt.elementList('things', [])).toBe(false);
+      expect(fmt.elementList('things', null)).toBe(false);
+      expect(fmt.elementList('forced', null, true)).toBe(true);
+      expect(fmt.toString()).toContain('<forced/>');
+    });
+
+    it("elementListFull nests arrays and formats dates", function() {
+      const fmt = new XMLFormat({ root: 'r' });
+      fmt.elementListFull('criteria', [{
+        a: 1, rows: [{ c: 2 }], empty: [], on: new Date('2026-01-02T05:00:00Z'),
+      }], { total: 3, skip: null }, true);
+      fmt.elementListFull('things', null, { total: 0 });
+      const s = fmt.toString().replace(/\n\s*/g, '');
+      expect(s).toContain('<criteria total="3"><criterion><a>1</a><rows><row><c>2</c></row></rows>' +
+                          '<empty/><on>2026-01-02</on></criterion></criteria>');
+      expect(s).toContain('<things><total>0</total></things>');
+    });
+
+    it("value", function() {
+      expect(XMLFormat.value(null)).toBeNull();
+      expect(XMLFormat.value(NaN)).toBeNull();
+      expect(XMLFormat.value(new Date('2026-01-02T23:00:00Z'))).toBe('2026-01-02');
+      expect(XMLFormat.value([1, NaN, { a: Infinity, b: 's' }])).toEqual(['1', null, { a: null, b: 's' }]);
+      expect(XMLFormat.value(true)).toBe('true');
+    });
+  });
+
+  describe("JSONFormat more", function() {
+    it("source URL", function() {
+      const fmt = new JSONFormat();
+      fmt.element('a', 1);
+      fmt.sourceURL('https://www.thrustcurve.org/api/v1/search.json');
+      expect(JSON.parse(fmt.toString())).toEqual({
+        a: 1,
+        source_url: 'https://www.thrustcurve.org/api/v1/search.json',
+      });
+    });
+
+    it("nested values are camelCased and blanks dropped", function() {
+      const fmt = new JSONFormat();
+      fmt.element('w', {
+        value: 5, 'the-unit': 'g', skip: null, empty: '',
+        nested: { 'a-b': [1, NaN, new Date('2026-01-02T00:00:00Z')] },
+      });
+      expect(JSON.parse(fmt.toString())).toEqual({
+        w: { value: 5, theUnit: 'g', nested: { aB: [1, null, '2026-01-02'] } },
+      });
+    });
+
+    it("elementList empty unless forced", function() {
+      const fmt = new JSONFormat();
+      expect(fmt.elementList('things', [])).toBe(false);
+      expect(fmt.elementList('forced-list', null, true)).toBe(true);
+      expect(JSON.parse(fmt.toString())).toEqual({ forcedList: [] });
+    });
+
+    it("elementListFull with a child name and extra values", function() {
+      const fmt = new JSONFormat();
+      expect(fmt.elementListFull('rows', 'row', null, { total: 0, 'more-x': 1, none: null })).toBe(true);
+      expect(JSON.parse(fmt.toString())).toEqual({ rows: [], total: 0, moreX: 1 });
     });
   });
 });

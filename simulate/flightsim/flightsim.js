@@ -113,7 +113,9 @@ function simulate(inputs, data, conditions, error) {
   inputs.loadedInitialMass = mass;
 
   // calculate drag at launch; per step only the air changes (½·A·Cd is fixed)
-  let params = airParams(conditions.baseAlt, conditions.temp);
+  // bounded once, so a bad altitude means the default ground and not altitude 0 at every step
+  const baseAlt = boundAltitude(conditions.baseAlt);
+  let params = airParams(baseAlt, conditions.temp);
   const dragArea = standardDrag(inputs.bodyDiameter, inputs.cd, { rho: 1 });
   inputs.standardDrag = standardDrag(inputs.bodyDiameter, inputs.cd, params);
 
@@ -140,7 +142,7 @@ function simulate(inputs, data, conditions, error) {
     // drag force is proportional to velocity squared and opposes motion
     // (the rocket can descend before burnout if a weak tail can't hold it up)
     if (alt > 0)
-      params = airParams(conditions.baseAlt + alt, conditions.temp, conditions.baseAlt);
+      params = airParams(baseAlt + alt, conditions.temp, baseAlt);
     fDrag = (vel * Math.abs(vel)) * params.rho * dragArea;
     addDragWork(fDrag, vel, dt, params.a);
 
@@ -202,7 +204,7 @@ function simulate(inputs, data, conditions, error) {
     t += dt;
 
     // drag force is proportional to velocity squared
-    params = airParams(conditions.baseAlt + alt, conditions.temp, conditions.baseAlt);
+    params = airParams(baseAlt + alt, conditions.temp, baseAlt);
     fDrag = (vel * vel) * params.rho * dragArea;
     addDragWork(fDrag, vel, dt, params.a);
 

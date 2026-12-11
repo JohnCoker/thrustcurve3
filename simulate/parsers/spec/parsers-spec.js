@@ -611,4 +611,304 @@ describe("parsers", function() {
       expect(merged.points.length).toBeLessThan(60);
     });
   });
+
+  describe("bad files", function() {
+    function parse(fn, data) {
+      const errs = errors.Collector();
+      const result = parsers[fn](data, errs);
+      // a warning is marked so the tests show what still lets a file be saved
+      return { result, errs: errs.errors.map(e => e.warning ? [e.code, e.message, 'warning'] : [e.code, e.message]) };
+    }
+
+    describe("RASP", function() {
+      const header = 'F15 29 124 4-6 0.06 0.1 Estes\n';
+      const points = '0.1 10\n1.0 10\n1.1 0\n';
+
+      function rasp(data) {
+        return parse('parseRASP', data);
+      }
+
+      it("missing data", function() {
+        [undefined, null, '', 7].forEach(data => {
+          expect(rasp(data)).toEqual({ result: undefined, errs: [[errors.DATA_FILE_EMPTY, 'missing data']] });
+        });
+      });
+
+      it("only comments", function() {
+        expect(rasp('; one\n;\n\n')).toEqual({
+          result: undefined,
+          errs: [[errors.RASP_INFO_LINE, 'missing motor info line']],
+        });
+      });
+
+      it("short info line", function() {
+        expect(rasp('F15 29 124\n' + points)).toEqual({
+          result: undefined,
+          errs: [[errors.RASP_INFO_LINE, 'invalid motor info line; expected seven fields']],
+        });
+      });
+
+      it("extra info fields still parse", function() {
+        const { result, errs } = rasp('F15 29 124 4-6 0.06 0.1 Estes extra\n' + points);
+        expect(result.info.manufacturer).toBe('Estes');
+        expect(errs).toEqual([[errors.RASP_INFO_LINE, 'extra stuff after motor info line; expected seven fields']]);
+      });
+
+      it("bad info values still parse", function() {
+        const { result, errs } = rasp('F15 0 x 4 0 0 Estes\n' + points);
+        expect(result.points.length).toBe(3);
+        expect(errs).toEqual([
+          [errors.INVALID_INFO, 'invalid motor diameter "0"; expected millimeters'],
+          [errors.INVALID_INFO, 'invalid motor length "x"; expected millimeters'],
+          [errors.INVALID_INFO, 'invalid motor propellantWeight "0"; expected kilograms'],
+          [errors.INVALID_INFO, 'invalid motor totalWeight "0"; expected kilograms'],
+        ]);
+      });
+
+      it("bad points are fatal", function() {
+        expect(rasp(header + '0.1\n' + points)).toEqual({
+          result: undefined,
+          errs: [[errors.INVALID_POINTS, 'invalid thrust data at line 2; expected two fields']],
+        });
+        expect(rasp(header + '-1 10\n' + points)).toEqual({
+          result: undefined,
+          errs: [[errors.INVALID_POINTS, 'invalid time "-1" at line 2; expected seconds']],
+        });
+        expect(rasp(header + '0.1 -5\n1 0\n')).toEqual({
+          result: undefined,
+          errs: [[errors.INVALID_POINTS, 'invalid thrust "-5" at line 2; expected Newtons']],
+        });
+      });
+
+      it("a first time of zero and times out of order are warnings", function() {
+        let { result, errs } = rasp(header + '0 10\n1 5\n1.1 0\n');
+        expect(result.points.length).toBe(3);
+        expect(errs).toEqual([[errors.INVALID_POINTS, 'first time "0" at line 2 not positive', 'warning']]);
+
+        ({ result, errs } = rasp(header + '0.5 10\n0.4 10\n1 0\n'));
+        expect(result.points.length).toBe(3);
+        expect(errs).toEqual([[errors.INVALID_POINTS, 'time "0.4" at line 3 not after previous point', 'warning']]);
+      });
+
+      it("zero thrust before the end is a warning, reported once", function() {
+        const { result, errs } = rasp(header + '0.1 10\n0.5 0\n0.7 0\n1.0 10\n1.1 0\n');
+        expect(result.points.length).toBe(5);
+        expect(errs).toEqual([[errors.INVALID_POINTS, 'zero thrust data point at 0.5s before final point', 'warning']]);
+      });
+
+      it("a missing final zero is a warning", function() {
+        const { result, errs } = rasp(header + '0.1 10\n1.0 10\n');
+        expect(result.points.length).toBe(2);
+        expect(errs).toEqual([[errors.MISSING_POINTS, 'missing final data point with zero thrust', 'warning']]);
+      });
+
+      it("a curve that ends at zero has no warnings", function() {
+        expect(rasp(header + points).errs).toEqual([]);
+      });
+
+      it("too few points", function() {
+        expect(rasp(header + '0.1 10\n')).toEqual({
+          result: undefined,
+          errs: [[errors.MISSING_POINTS, 'too few data points (1); expected at least two']],
+        });
+        expect(rasp(header)).toEqual({
+          result: undefined,
+          errs: [[errors.MISSING_POINTS, 'no data points; expected at least two']],
+        });
+      });
+
+      it("a second motor is reported", function() {
+        const { result, errs } = rasp(header + points + '\nG40 29 124 4 0.06 0.1 AT\n0.1 1\n');
+        expect(result.info.name).toBe('F15');
+        expect(errs).toEqual([[errors.MULTIPLE_MOTORS, 'extra content at line 6; expected end of file']]);
+      });
+
+      it("print needs info and points", function() {
+        const good = rasp(header + points).result;
+        [
+          null,
+          {},
+          Object.assign({}, good, { info: Object.assign({}, good.info, { diameter: 0 }) }),
+          Object.assign({}, good, { info: Object.assign({}, good.info, { manufacturer: undefined }) }),
+        ].forEach(parsed => {
+          const errs = errors.Collector();
+          expect(parsers.printRASP(parsed, errs)).toBeUndefined();
+          expect(errs.errors.map(e => e.code)).toEqual([errors.INVALID_INFO]);
+        });
+        const errs = errors.Collector();
+        expect(parsers.printRASP(Object.assign({}, good, { points: [good.points[0]] }), errs)).toBeUndefined();
+        expect(errs.errors.map(e => e.code)).toEqual([errors.MISSING_POINTS]);
+      });
+
+      it("print cleans delays and adds a final zero", function() {
+        const parsed = rasp('F15 29 124 4,6 0.06 0.1 Estes\n0.1 10\n1.0 10\n').result;
+        let s = parsers.printRASP(parsed, errors.print);
+        expect(s.split('\n')[0]).toBe('F15 29 124 4-6 0.06 0.1 Estes');
+        expect(s.trim().split('\n').pop().trim().split(/\s+/)).toEqual(['1.001', '0']);
+
+        parsed.info.delays = 'none';
+        s = parsers.printRASP(parsed, errors.print);
+        expect(s.split('\n')[0]).toBe('F15 29 124 P 0.06 0.1 Estes');
+      });
+
+      it("combine needs data", function() {
+        [null, []].forEach(data => {
+          const errs = errors.Collector();
+          expect(parsers.combineRASP(data, errs)).toBeUndefined();
+          expect(errs.errors.map(e => e.message)).toEqual(['missing data']);
+        });
+        const errs = errors.Collector();
+        expect(parsers.combineRASP([header + points, '  '], errs)).toBe(header + points);
+        expect(errs.errors.map(e => e.message)).toEqual(['missing data[1]']);
+      });
+    });
+
+    describe("RockSim", function() {
+      const twoPoints = '<data><eng-data t="0.1" f="10"/><eng-data t="1" f="0"/></data>';
+
+      function engine(attrs, body) {
+        return '<engine-database><engine-list><engine code="F15" mfg="Estes" ' + (attrs || '') + '>' +
+               (body == null ? twoPoints : body) + '</engine></engine-list></engine-database>';
+      }
+
+      function rocksim(data) {
+        return parse('parseRockSim', data);
+      }
+
+      it("missing data", function() {
+        expect(rocksim('')).toEqual({ result: undefined, errs: [[errors.DATA_FILE_EMPTY, 'missing data']] });
+      });
+
+      it("not XML", function() {
+        expect(rocksim('hello')).toEqual({
+          result: undefined,
+          errs: [[errors.ROCKSIM_BAD_XML, 'invalid XML for RockSim data file']],
+        });
+      });
+
+      it("wrong root element", function() {
+        expect(rocksim('<motors><engine/></motors>')).toEqual({
+          result: undefined,
+          errs: [[errors.ROCKSIM_WRONG_DOC, 'wrong root element "motors" in RockSim data file']],
+        });
+      });
+
+      it("wrong document structure", function() {
+        expect(rocksim('<engine-database><engine-list/><engine-list/></engine-database>')).toEqual({
+          result: undefined,
+          errs: [[errors.ROCKSIM_WRONG_DOC, 'expected single engine-list element in engine-database']],
+        });
+        expect(rocksim('<engine-database><engine-list><foo/></engine-list></engine-database>')).toEqual({
+          result: undefined,
+          errs: [
+            [errors.ROCKSIM_WRONG_DOC, 'unexpected element foo in engine-list'],
+            [errors.ROCKSIM_WRONG_DOC, 'missing engine element in engine-list'],
+          ],
+        });
+      });
+
+      it("takes the first of several engines", function() {
+        const { result, errs } = rocksim('<engine-database><engine-list><engine code="A">' + twoPoints +
+                                         '</engine><engine code="B"/></engine-list></engine-database>');
+        expect(result.info.name).toBe('A');
+        expect(errs).toEqual([[errors.MULTIPLE_MOTORS, '2 engine elements in engine-list']]);
+      });
+
+      it("a bare engine element", function() {
+        const { result, errs } = rocksim('<engine code="F15" mfg="Estes">' + twoPoints + '</engine>');
+        expect(errs).toEqual([]);
+        expect(result.info).toEqual({ name: 'F15', manufacturer: 'Estes' });
+      });
+
+      it("reads every attribute", function() {
+        const { result, errs } = rocksim(engine(
+          'dia="29" len="124" Type="reloadable" initWt="100" propWt="60" Itot="40" avgThrust="15" ' +
+          'peakThrust="25" burn-time="2.6" massFrac="60" Isp="68" delays="4,6"'));
+        expect(errs).toEqual([]);
+        expect(result.info).toEqual({
+          name: 'F15', manufacturer: 'Estes', diameter: 0.029, length: 0.124, type: 'reload',
+          totalWeight: 0.1, propellantWeight: 0.06, totalImpulse: 40, avgThrust: 15, maxThrust: 25,
+          burnTime: 2.6, massFraction: 60, isp: 68, delays: '4,6',
+        });
+        expect(rocksim(engine('Type="hybrid"')).result.info.type).toBe('hybrid');
+        expect(rocksim(engine('Type="single-use"')).result.info.type).toBe('SU');
+      });
+
+      it("reports bad attributes but still parses", function() {
+        const { result, errs } = rocksim(engine(
+          'dia="0" len="x" Type="solid" initWt="0" propWt="0" Itot="0" avgThrust="0" ' +
+          'peakThrust="0" burn-time="0" massFrac="0" Isp="0"'));
+        expect(result.info).toEqual({ name: 'F15', manufacturer: 'Estes' });
+        expect(errs.map(e => e[1])).toEqual([
+          'invalid dia value "0"; expected millimeters',
+          'invalid len value "x"; expected millimeters',
+          'invalid Type value "solid"; expected single-use, reloadable or hybrid',
+          'invalid initWt value "0"; expected grams',
+          'invalid propWt value "0"; expected grams',
+          'invalid Itot value "0"; expected Newton-seconds',
+          'invalid avgThrust value "0"; expected Newtons',
+          'invalid peakThrust value "0"; expected Newtons',
+          'invalid time value "0"; expected seconds',
+          'invalid massFrac value "0"; expected ratio',
+          'invalid Isp value "0"; expected seconds',
+        ]);
+        errs.forEach(e => expect(e[0]).toBe(errors.INVALID_INFO));
+      });
+
+      it("data element problems", function() {
+        expect(rocksim(engine('', '<comments> hi </comments>'))).toEqual({
+          result: undefined,
+          errs: [[errors.MISSING_POINTS, 'missing data element in engine']],
+        });
+        const { result, errs } = rocksim(engine('', '<foo/>' + twoPoints + '<data/>'));
+        expect(result.points.length).toBe(2);
+        expect(errs).toEqual([
+          [errors.ROCKSIM_WRONG_DOC, 'unexpected element foo in engine'],
+          [errors.ROCKSIM_WRONG_DOC, '2 data elements in engine'],
+        ]);
+      });
+
+      it("bad points are fatal", function() {
+        [
+          ['<eng-data t="-1" f="10"/>', 'invalid eng-data/t value "-1"; expected seconds'],
+          ['<eng-data t="1" f="x"/>', 'invalid eng-data/f value "x"; expected Newtons'],
+          ['<eng-data f="10"/>', 'missing eng-data/t value; expected seconds'],
+          ['<eng-data t="1" m="5"/>', 'missing eng-data/f value; expected Newtons'],
+        ].forEach(([point, message]) => {
+          expect(rocksim(engine('', '<data>' + point + '</data>'))).toEqual({
+            result: undefined,
+            errs: [[errors.INVALID_POINTS, message]],
+          });
+        });
+      });
+
+      it("too few points", function() {
+        expect(rocksim(engine('', '<data><eng-data t="1" f="0"/></data>'))).toEqual({
+          result: undefined,
+          errs: [[errors.MISSING_POINTS, 'too few data points (1); expected at least two']],
+        });
+        expect(rocksim(engine('', '<data/>'))).toEqual({
+          result: undefined,
+          errs: [[errors.MISSING_POINTS, 'no data points; expected at least two']],
+        });
+      });
+
+      it("times out of order are a warning", function() {
+        const { result, errs } = rocksim(engine('', '<data><eng-data t="0.5" f="10"/><eng-data t="0.3" f="10"/>' +
+                                                    '<eng-data t="1" f="0"/></data>'));
+        expect(result.points.length).toBe(3);
+        expect(errs).toEqual([[errors.INVALID_POINTS, 'eng-data/t value "0.3" not after previous point', 'warning']]);
+        expect(rocksim(engine('', '<data><eng-data t="0.1" f="10"/><eng-data t="0.5" f="10"/>' +
+                                  '<eng-data t="1" f="0"/></data>')).errs).toEqual([]);
+      });
+
+      it("comments in CDATA and propellant mass per point", function() {
+        const { result, errs } = rocksim(engine('', '<comments><![CDATA[note]]></comments>' +
+          '<data><eng-data t="0.1" f="10" m="5"/><eng-data t="1" f="0" m="0"/></data>'));
+        expect(errs).toEqual([]);
+        expect(result.info.comment).toBe('note\n');
+        expect(result.points[0].propellantWeight).toBe(0.005);
+      });
+    });
+  });
 });

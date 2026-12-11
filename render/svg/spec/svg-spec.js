@@ -438,4 +438,119 @@ describe("svg", function() {
       expect(child.children[1].name).toBe('rect');
     });
   });
+
+  describe("more", function() {
+    it("size falls back to 1 for bad values, and parses strings", function() {
+      const bad = new svg.Image('x', -3);
+      expect([bad.width, bad.height]).toEqual([1, 1]);
+      const strings = new svg.Image('300', '200.5');
+      expect([strings.width, strings.height]).toEqual([300, 200.5]);
+    });
+
+    it("format", function() {
+      expect(svg.Image.format).toBe('image/svg+xml');
+      expect(new svg.Image(1, 1).format).toBe('image/svg+xml');
+    });
+
+    it("styles read back what was set", function() {
+      const image = new svg.Image(10, 10);
+      image.fillStyle = 'red';
+      image.strokeStyle = 'blue';
+      expect(image.fillStyle).toBe('red');
+      expect(image.strokeStyle).toBe('blue');
+    });
+
+    it("line width parses and has a minimum", function() {
+      const image = new svg.Image(10, 10);
+      image.lineWidth = '2.5';
+      expect(image.lineWidth).toBe(2.5);
+      image.lineWidth = 0;
+      expect(image.lineWidth).toBe(0.01);
+      image.lineWidth = 'wide';
+      expect(image.lineWidth).toBe(0.01);
+    });
+
+    it("text alignment uses SVG names", function() {
+      const image = new svg.Image(10, 10);
+      [['right', 'end'], ['end', 'end'], ['center', 'middle'], ['middle', 'middle'], ['left', 'start'], ['x', 'start']]
+        .forEach(([set, got]) => {
+          image.textAlign = set;
+          expect(image.textAlign).toBe(got);
+        });
+    });
+
+    it("font parts", function() {
+      const image = new svg.Image(10, 10);
+      image.font = 'italic bold 10pt Helvetica Neue';
+      expect(image.font).toBe('italic bold 10pt Helvetica Neue');
+      image.font = '12px';
+      expect(image.font).toBe('12px');
+      image.font = '';
+      expect(image.font).toBe('');
+      image.font = null;
+      expect(image.font).toBe('');
+    });
+
+    it("text escapes and carries the font", function() {
+      const image = new svg.Image(10, 10);
+      image.fillStyle = 'a&"b';
+      image.font = 'italic bold 10pt Helvetica Neue';
+      image.fillText('x<y & z', 1, 2);
+      const text = oneLine(image);
+      expect(text.attributes.fill).toBe('a&amp;&quot;b');
+      expect(text.attributes['font-style']).toBe('italic');
+      expect(text.attributes['font-weight']).toBe('bold');
+      expect(text.attributes['font-family']).toBe('Helvetica Neue');
+      expect(text.content).toBe('x&lt;y &amp; z');
+    });
+
+    it("fill draws a shape for each moveTo, and closePath returns to its start", function() {
+      const image = new svg.Image(10, 10);
+      image.beginPath();
+      image.moveTo(0, 0);
+      image.lineTo(1, 1);
+      image.lineTo(2, 0);
+      image.closePath();
+      image.moveTo(5, 5);
+      image.lineTo(6, 6);
+      image.fill();
+      const lines = image.render().split('\n').filter(l => /<polyline/.test(l));
+      expect(lines.map(l => /points="([^"]*)"/.exec(l)[1])).toEqual(['0,0 1,1 2,0 0,0', '5,5 6,6']);
+    });
+
+    it("a line without a moveTo starts there", function() {
+      const image = new svg.Image(10, 10);
+      image.beginPath();
+      image.lineTo(3, 4);
+      image.lineTo(5, 6);
+      image.stroke();
+      expect(image.render()).toContain('points="3,4 5,6"');
+    });
+
+    it("stroked rectangle", function() {
+      const image = new svg.Image(10, 10);
+      image.strokeStyle = 'green';
+      image.strokeRect(1, 2, 3, 4);
+      const rect = oneLine(image);
+      expect(rect.attributes).toEqual(jasmine.objectContaining({
+        x: '1', y: '2', width: '3', height: '4', stroke: 'green', fill: 'none',
+      }));
+    });
+
+    it("groups and links nest and escape", function() {
+      const image = new svg.Image(10, 10);
+      image.beginG({ id: 'g', title: 'a "b"', class: 'c', style: 'opacity:1' });
+      image.beginA('/x?a=1&b=2');
+      image.endA();
+      image.endG();
+      image.beginG();
+      image.endG();
+      const root = xmlparser(image.render()).root;
+      const g = root.children[0];
+      expect(g.attributes).toEqual({ id: 'g', title: 'a &quot;b&quot;', class: 'c', style: 'opacity:1' });
+      expect(g.children[0].name).toBe('a');
+      expect(g.children[0].attributes.href).toBe('/x?a=1&amp;b=2');
+      expect(root.children[1].attributes).toEqual({});
+    });
+  });
 });

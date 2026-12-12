@@ -25,9 +25,24 @@ env:
   MONGO_TOOLS_VERSION: "8.0"
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: &runner ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+
   unit:
     name: Unit tests
-    runs-on: &runner ubuntu-24.04
+    runs-on: *runner
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7

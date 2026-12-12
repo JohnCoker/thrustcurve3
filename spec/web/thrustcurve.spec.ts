@@ -392,6 +392,9 @@ function openRocketPartial(name: string) {
   ].join('');
 }
 
+// a rocket's own page, where saving a rocket lands (not its edit page)
+const RocketPage = /\/mystuff\/rocket\/[0-9a-f]{24}\/(\?.*)?$/;
+
 function labeledValue(page: Page, label: string) {
   return page.locator('.form-group', { has: page.locator('label', { hasText: new RegExp(`^${label}$`) }) })
              .locator('.form-control-static');
@@ -576,6 +579,9 @@ test.describe('mystuff', () => {
           buffer: Buffer.from(openRocketComplete(name)),
         }),
       ]);
+      // the upload replaces the page; let it finish loading (the form validator attaches
+      // on load) before submitting, or WebKit can drop the submit
+      await page.waitForLoadState('load');
 
       await expect(page).toHaveTitle(/Add Rocket • ThrustCurve/);
       await expect(page.locator('.alert-info')).toContainText(`Values were loaded from ${fileName}`);
@@ -583,7 +589,10 @@ test.describe('mystuff', () => {
       await expect(page.locator('#design-file')).toBeHidden();
       const form = page.locator('form[name="edit-rocket"]');
       await expect(form.locator('input[name="name"]')).toHaveValue(name);
-      await form.locator('button[type="submit"]').click();
+      await Promise.all([
+        page.waitForURL(RocketPage),
+        form.locator('button[type="submit"]').click(),
+      ]);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
@@ -632,6 +641,9 @@ test.describe('mystuff', () => {
           buffer: Buffer.from(openRocketPartial(name)),
         }),
       ]);
+      // the upload replaces the page; let it finish loading (the form validator attaches
+      // on load) before submitting, or WebKit can drop the submit
+      await page.waitForLoadState('load');
 
       await expect(page).toHaveTitle(/Add Rocket • ThrustCurve/);
       await expect(page.locator('.alert-info'))
@@ -641,7 +653,10 @@ test.describe('mystuff', () => {
       await expect(form.locator('input[name="name"]')).toHaveValue(name);
       await expect(form.locator('input[name="weight"]')).toHaveValue('');
       await form.locator('input[name="weight"]').fill('4');
-      await form.locator('button[type="submit"]').click();
+      await Promise.all([
+        page.waitForURL(RocketPage),
+        form.locator('button[type="submit"]').click(),
+      ]);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();

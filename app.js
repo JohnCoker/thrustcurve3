@@ -229,7 +229,7 @@ app.use(function(req, res, next) {
     if (req.user)
       return false;
 
-    if (!req.session.hasOwnProperty("bot")) {
+    if (!Object.hasOwn(req.session, "bot")) {
       req.session.bot = crawlers.match(req.header('User-Agent'));
       req.session.touch();
     }
@@ -238,13 +238,13 @@ app.use(function(req, res, next) {
 
   // check if a property is specified in the body/query
   req.hasBodyProperty = function(p) {
-    return this.body != null && Object.prototype.hasOwnProperty.call(this.body, p);
+    return this.body != null && Object.hasOwn(this.body, p);
   };
   req.hasQueryProperty = function(p) {
-    return this.query != null && Object.prototype.hasOwnProperty.call(this.query, p);
+    return this.query != null && Object.hasOwn(this.query, p);
   };
   req.hasParamsProperty = function(p) {
-    return this.params != null && Object.prototype.hasOwnProperty.call(this.params, p);
+    return this.params != null && Object.hasOwn(this.params, p);
   };
 
   // request-scoped context for Handlebars helpers and unit prefs

@@ -97,7 +97,7 @@ describe("ranking", function() {
       for (var index = 0; index < sampleSize; index++) {
         let viewTime = new Date(loopStartTime + Math.random() * 500);
 
-        let currentMotor = null;
+        let currentMotor;
         if (index < sequentialViews){
           currentMotor = motorIds[Math.floor(impulseClassCount / 2)];
         }else{

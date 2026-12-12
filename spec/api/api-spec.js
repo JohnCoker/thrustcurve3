@@ -796,7 +796,7 @@ describe("API v1", function() {
           expect(response).toMatch(/<name>Secret Project<\/name>/);
           expect(response).toMatch(/<name>Versatile<\/name>/);
           expect(response).not.toMatch(/<adapter>/);
-          expect(response).toBeExpected(/<id>100000\d<\/id>/g, '<id>100000x<\/id>');
+          expect(response).toBeExpected(/<id>100000\d<\/id>/g, '<id>100000x</id>');
           done();
         }).catch(e => {
           fail(e);
@@ -850,7 +850,7 @@ describe("API v1", function() {
           expect(response).toMatch(/<name>Versatile<\/name>/);
           expect(response).not.toMatch(/<name>Secret Project<\/name>/);
           expect(response).not.toMatch(/<adapter>/);
-          expect(response).toBeExpected(/<id>100000\d<\/id>/g, '<id>100000x<\/id>');
+          expect(response).toBeExpected(/<id>100000\d<\/id>/g, '<id>100000x</id>');
           done();
         }).catch(e => {
           fail(e);

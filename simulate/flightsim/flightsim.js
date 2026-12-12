@@ -120,6 +120,7 @@ function simulate(inputs, data, conditions, error) {
   inputs.standardDrag = standardDrag(inputs.bodyDiameter, inputs.cd, params);
 
   // simulate through motor burn
+  // eslint-disable-next-line no-useless-assignment -- reset all state together
   acc = vel = alt = 0;
   liftoff = false;
   accMax = velGuide = velMax = altMax = 0;

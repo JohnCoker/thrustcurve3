@@ -18,6 +18,7 @@ const _ = require('underscore'),
       csv = require('../render/csv'),
       graphs = require('../render/graphs'),
       helpers = require('../lib/helpers'),
+      { sameId } = require('../lib/ids'),
       locals = require('./locals.js');
 
 const defaults = {
@@ -175,7 +176,7 @@ function doRocketPage(req, res, rockets, rocket) {
 
   metadata.getRocketMotors(req, rocket, function(fit) {
     let editLink;
-    if (req.user && req.user._id.toString() == rocket._contributor.toString())
+    if (req.user && sameId(req.user._id, rocket._contributor))
       editLink = '/mystuff/rocket/' + rocket._id + '/edit.html';
     res.render('guide/rocket', locals(req, defaults, {
       title: rocket.name || "motor Guide",
@@ -237,7 +238,7 @@ router.get(guidePage, function(req, res, next) {
         // logged in and have starting rocket
         req.db.Rocket.findOne({ _id: req.query.rocket }, req.success(function(rocket) {
           if (rocket != null &&
-              rocket._contributor.toString() != req.user._id.toString() &&
+              !sameId(rocket._contributor, req.user._id) &&
               !rocket.public)
             rocket = undefined;
           if (rocket)
@@ -281,7 +282,7 @@ router.get('/motors/guiderockets.html', function(req, res) {
 
   let criteria = 0;
   if (req.query.name != null && req.query.name.trim() !== '') {
-    q.name = new RegExp(req.query.name.trim().replace(/[?.*+{}\[\]()|\\^$]/g, "\\$&"), "i");
+    q.name = new RegExp(req.query.name.trim().replace(/[?.*+{}[\]()|\\^$]/g, "\\$&"), "i");
     criteria++;
   }
   if (req.query.bodyDiameter > 0 && req.query.bodyDiameterUnit != null) {
@@ -643,7 +644,7 @@ function loadGuideResult(req, res, cb) {
       res.status(404).send();
       return;
     }
-    if (!result.public && (req.user == null || req.user._id.toString() != result._contributor.toString())) {
+    if (!result.public && (req.user == null || !sameId(req.user._id, result._contributor))) {
       res.status(403).send();
       return;
     }
@@ -655,7 +656,7 @@ function loadGuideResult(req, res, cb) {
         // complete result elements
         result.results.forEach(r => {
           // set motor and manufacturer
-          let m = _.find(motors, function(v) { return v._id.toString() == r._motor.toString(); });
+          let m = _.find(motors, function(v) { return sameId(v._id, r._motor); });
           if (m) {
             r.motor = m;
             r.manufacturer = manufacturers.byId(m._manufacturer);
@@ -919,7 +920,7 @@ function loadGuideRun(req, res, cb) {
   loadGuideResult(req, res, result => {
     let run;
     if (req.db.isId(req.params.motorId))
-      run = result.results.find(r => r._motor.toString() == req.params.motorId);
+      run = result.results.find(r => sameId(r._motor, req.params.motorId));
     if (run == null) {
       res.status(404).send();
       return;
@@ -956,9 +957,9 @@ router.get('/motors/guide/:id/compare/:motorId/:file', function(req, res, next) 
   let units = stat.replace(/^.*([A-Z][a-z]+)$/, '$1').toLowerCase();
   function get(r) {
     if (r.simulation) {
-      if (r.simulation.hasOwnProperty(stat))
+      if (Object.hasOwn(r.simulation, stat))
         return r.simulation[stat];
-      if (r.simulation.inputs && r.simulation.inputs.hasOwnProperty(stat))
+      if (r.simulation.inputs && Object.hasOwn(r.simulation.inputs, stat))
         return r.simulation.inputs[stat];
     }
   }
@@ -1085,7 +1086,7 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
       rocketSheet.setNumber(row, 4, result.sim, 0);
       rocketSheet.setNumber(row, 5, result.pass, 0);
       rocketSheet.setNumber(row, 6, result.fail, 0);
-      row++;
+      row++; // eslint-disable-line no-useless-assignment -- keeps each block self-contained
     }
 
     rocketSheet.setColWidths(15, 15, 15, 8, 8, 8, 8);

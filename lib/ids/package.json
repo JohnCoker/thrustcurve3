@@ -1,0 +1,13 @@
+{
+  "name": "ids",
+  "version": "1.0.0",
+  "description": "database ID comparison",
+  "main": "ids.js",
+  "scripts": {
+    "test": "jasmine"
+  },
+  "author": "John Coker <john@jcsw.com> (http://johncoker.com/)",
+  "license": "ISC",
+  "dependencies": {
+  }
+}

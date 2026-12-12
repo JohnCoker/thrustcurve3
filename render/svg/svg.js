@@ -46,6 +46,7 @@ class Image {
     this._align = 'start';
     this._fontSize = '10pt';
     this._fontFamily = 'Helvetica';
+    this._textOutlineWidth = 3;
     this._path = [];
     this._indent = ' ';
     this._text = '<svg xmlns="http://www.w3.org/2000/svg" version="1.1"' +
@@ -68,6 +69,23 @@ class Image {
 
   get height() {
     return this._height;
+  }
+
+  // outline color drawn behind text, so it stays legible over lines; none by default
+  get textOutline() {
+    return this._textOutline;
+  }
+
+  set textOutline(v) {
+    this._textOutline = v || undefined;
+  }
+
+  get textOutlineWidth() {
+    return this._textOutlineWidth;
+  }
+
+  set textOutlineWidth(v) {
+    this._textOutlineWidth = v;
   }
 
   get fillStyle() {
@@ -321,9 +339,8 @@ class Image {
     }
   }
 
-  fillText(str, x, y) {
-    this._text += this._indent + '<text x=' + attributeXML(x) + ' y=' + attributeXML(y);
-
+  // attributes shared by fillText and fillTextVert; an outline is drawn under the fill
+  _textAttributes() {
     if (this._align)
       this._text += ' text-anchor=' + attributeXML(this._align);
     if (this._fill)
@@ -336,7 +353,17 @@ class Image {
       this._text += ' font-size=' + attributeXML(this._fontSize);
     if (this._fontFamily)
       this._text += ' font-family=' + attributeXML(this._fontFamily);
+    if (this._textOutline) {
+      this._text += ' stroke=' + attributeXML(this._textOutline) +
+                    ' stroke-width=' + attributeXML(this._textOutlineWidth) +
+                    ' stroke-linejoin="round" paint-order="stroke"';
+    }
+  }
 
+  fillText(str, x, y) {
+    this._text += this._indent + '<text x=' + attributeXML(x) + ' y=' + attributeXML(y);
+
+    this._textAttributes();
     this._text += '>';
     this._text += contentXML(str);
     this._text += '</text>\n';
@@ -348,19 +375,7 @@ class Image {
 		   ' y=' + attributeXML(y) +
 		   ' transform="rotate(-90 ' + x + ',' + y + ')"');
 
-    if (this._align)
-      this._text += ' text-anchor=' + attributeXML(this._align);
-    if (this._fill)
-      this._text +=' fill=' + attributeXML(this._fill);
-    if (this._fontStyle)
-      this._text += ' font-style=' + attributeXML(this._fontStyle);
-    if (this._fontWeight)
-      this._text += ' font-weight=' + attributeXML(this._fontWeight);
-    if (this._fontSize)
-      this._text += ' font-size=' + attributeXML(this._fontSize);
-    if (this._fontFamily)
-      this._text += ' font-family=' + attributeXML(this._fontFamily);
-
+    this._textAttributes();
     this._text += '>';
     this._text += contentXML(str);
     this._text += '</text>\n';

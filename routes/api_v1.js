@@ -21,7 +21,8 @@ const express = require('express'),
       guiderun = require('../simulate/guiderun'),
       data = require('../render/data'),
       api1 = require('../lib/api'),
-      httpCache = require('../lib/cache');
+      httpCache = require('../lib/cache'),
+      { sameId } = require('../lib/ids');
 
 require('body-parser-xml')(bodyParser);
 
@@ -316,7 +317,7 @@ function doSearch(req, res, format) {
               motors.forEach(m => {
                 m.simFileCount = 0;
                 simfiles.forEach(sf => {
-                  if (sf._motor.toString() == m._id.toString())
+                  if (sameId(sf._motor, m._id))
                     m.simFileCount++;
                 });
               });
@@ -908,7 +909,7 @@ function doMotorGuide(req, res, format) {
               // map motor IDs
               req.db.IntIdMap.map(motors, success(req, res, function(ints) {
                 results.forEach(result => {
-                  let index = motors.indexOf(motors.find(m => m._id.toString() === result['motor-id']));
+                  let index = motors.indexOf(motors.find(m => sameId(m._id, result['motor-id'])));
                   result['motor-id'] = ints[index];
                 });
                 send();

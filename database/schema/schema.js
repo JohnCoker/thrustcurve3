@@ -105,7 +105,7 @@ function dateOnly(mongoose) {
 
 function stdOptions(base) {
   let opts = base || {};
-  if (!opts.hasOwnProperty('usePushEach'))
+  if (!Object.hasOwn(opts, 'usePushEach'))
     opts.usePushEach = true;
   return opts;
 }

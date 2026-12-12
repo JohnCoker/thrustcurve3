@@ -22,7 +22,8 @@ const express = require('express'),
       fileUpload = require('express-fileupload'),
       locals = require('./locals.js'),
       authenticated = require('./authenticated.js'),
-      contributors = require('../lib/contributors');
+      contributors = require('../lib/contributors'),
+      { sameId } = require('../lib/ids');
 
 const loginLink = '/mystuff/login.html',
       registerLink = '/mystuff/register.html',
@@ -665,7 +666,7 @@ router.get(searchLink, authenticated, function(req, res, next) {
 
   let criteria = 0;
   if (req.query.name != null && req.query.name.trim() !== '') {
-    q.name = new RegExp(req.query.name.trim().replace(/[?.*+{}\[\]()|\\^$]/g, "\\$&"), "i");
+    q.name = new RegExp(req.query.name.trim().replace(/[?.*+{}[\]()|\\^$]/g, "\\$&"), "i");
     criteria++;
   }
   if (req.query.bodyDiameter > 0 && req.query.bodyDiameterUnit != null) {
@@ -865,7 +866,7 @@ router.get('/mystuff/rocket/:id/design/:file', function(req, res, next) {
   req.db.Rocket.findOne({ _id: id }, req.success(function(rocket) {
     const file = rocket && rocket.designFile;
     const isOwner = req.user != null && rocket != null &&
-                    req.user._id.toString() == rocket._contributor.toString();
+                    sameId(req.user._id, rocket._contributor);
     if (file == null || file.content == null) {
       res.status(404).end();
       return;
@@ -1784,7 +1785,7 @@ router.post(profileLink, authenticated, function(req, res, next) {
     info.verified = false;
     // make sure the email isn't already in use
     req.db.Contributor.findOne({ email: info.email }, req.success(function(existing) {
-      if (existing && existing._id.toString() != info._id.toString())
+      if (existing && !sameId(existing._id, info._id))
         errors.push('That new email address is already registered.');
       submit();
     }));

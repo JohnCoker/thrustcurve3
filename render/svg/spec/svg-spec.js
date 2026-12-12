@@ -191,6 +191,26 @@ describe("svg", function() {
 	expect(xml.content).toBe('hello world');
       });
     });
+    describe("outlined", function() {
+      var image = new svg.Image(100, 100);
+      it("draw", function() {
+	expect(image.textOutline).toBeUndefined();
+	image.textOutline = 'white';
+	image.fillText('hello world', 10, 20);
+	image.textOutline = null;
+	image.fillText('plain', 10, 40);
+      });
+      it("validate", function() {
+	var root = xmlparser(image.render()).root;
+	var t = root.children;
+	expect(t[0].attributes.stroke).toBe('white');
+	expect(t[0].attributes['stroke-width']).toBe('3');
+	expect(t[0].attributes['stroke-linejoin']).toBe('round');
+	expect(t[0].attributes['paint-order']).toBe('stroke');
+	expect(t[1].attributes.stroke).toBeUndefined();
+	expect(t[1].attributes['paint-order']).toBeUndefined();
+      });
+    });
     describe("gray italic right", function() {
       var image = new svg.Image(100, 100);
       it("draw", function() {

@@ -61,14 +61,12 @@ function doList(req, res) {
       if (simfiles.length < 1) {
         empty();
       } else {
-        let raspCount = 0, rocksimCount = 0, otherCount = 0;
+        let raspCount = 0, rocksimCount = 0;
         simfiles.forEach(simfile => {
           if (simfile.format === 'RASP')
             raspCount++;
           else if (simfile.format === 'RockSim')
             rocksimCount++;
-          else
-            otherCount++;
         });
 
         let raspLink, rocksimLink;
@@ -190,7 +188,7 @@ function zipCombiner() {
       simfiles.forEach(simfile => {
         let mfr = manufacturers.byId(simfile._motor._manufacturer);
         let file = mfr.abbrev + '_' + simfile._motor.designation;
-        file = file.replace(/[\/:&<>()_]+/g, '_')
+        file = file.replace(/[/:&<>()_]+/g, '_')
                    .replace(/_+$/, '');
         let info = parsers.formatInfo(simfile.format);
         if (info != null)

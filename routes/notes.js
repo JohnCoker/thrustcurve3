@@ -9,7 +9,8 @@ const express = require('express'),
       metadata = require('../lib/metadata'),
       locals = require('./locals.js'),
       authenticated = require('./authenticated.js'),
-      verified = require('./verified.js');
+      verified = require('./verified.js'),
+      { sameId } = require('../lib/ids');
 
 const defaults = {
   layout: 'admin',
@@ -20,8 +21,8 @@ function isInvalid(note) {
 }
 
 function isMyNote(req, note) {
-  let contribId = note._contributor._id || note._contributor;
-  return contribId.toString() == req.user._id.toString();
+  // the contributor may or may not be populated
+  return sameId(note._contributor, req.user._id);
 }
 
 function canEdit(req, note) {

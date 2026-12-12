@@ -7,7 +7,6 @@
 const express = require('express'),
       router = express.Router(),
       metadata = require('../lib/metadata'),
-      ranking = require('../database/ranking'),
       cache = require('../lib/cache');
 
 /*

@@ -24,37 +24,37 @@ function buildLink(url, anchor) {
 }
 
 function expandTags(s) {
-  s = s.replace(/\[b\]([^\[]*)\[\/b\]/gi, function(whole, body) {
+  s = s.replace(/\[b\]([^[]*)\[\/b\]/gi, function(whole, body) {
         return '<b>' + expandTags(body) + '</b>';
       })
-      .replace(/\[i\]([^\[]*)\[\/i\]/gi, function(whole, body) {
+      .replace(/\[i\]([^[]*)\[\/i\]/gi, function(whole, body) {
         return '<i>' + expandTags(body) + '</i>';
       })
-      .replace(/\[tt\]([^\[]*)\[\/tt\]/gi, function(whole, body) {
+      .replace(/\[tt\]([^[]*)\[\/tt\]/gi, function(whole, body) {
         return '<code>' + expandTags(body) + '</code>';
       })
-      .replace(/\[big\]([^\[]*)\[\/big\]/gi, function(whole, body) {
+      .replace(/\[big\]([^[]*)\[\/big\]/gi, function(whole, body) {
         return '<big>' + expandTags(body) + '</big>';
       })
-      .replace(/\[small\]([^\[]*)\[\/small\]/gi, function(whole, body) {
+      .replace(/\[small\]([^[]*)\[\/small\]/gi, function(whole, body) {
         return '<small>' + expandTags(body) + '</small>';
       })
-      .replace(/\[url\]([^\[]*)\[\/url\]/gi, function(whole, url) {
+      .replace(/\[url\]([^[]*)\[\/url\]/gi, function(whole, url) {
         return buildLink(url);
       })
-      .replace(/\[link\]([^\[]*)\[\/link\]/gi, function(whole, url) {
+      .replace(/\[link\]([^[]*)\[\/link\]/gi, function(whole, url) {
         return buildLink(url);
       })
-      .replace(/\[email\]([^\[]*)\[\/email\]/gi, function(whole, email) {
+      .replace(/\[email\]([^[]*)\[\/email\]/gi, function(whole, email) {
         return buildLink('mailto:' + email);
       })
-      .replace(/\[url=([^\]]*)\]([^\[]*)\[\/url\]/gi, function(whole, url, anchor) {
+      .replace(/\[url=([^\]]*)\]([^[]*)\[\/url\]/gi, function(whole, url, anchor) {
         return buildLink(url, anchor);
       })
-      .replace(/\[link=([^\]]*)\]([^\[]*)\[\/link\]/gi, function(whole, url, anchor) {
+      .replace(/\[link=([^\]]*)\]([^[]*)\[\/link\]/gi, function(whole, url, anchor) {
         return buildLink(url, anchor);
       })
-      .replace(/\[email=([^\]]*)\]([^\[]*)\[\/email\]/gi, function(whole, email, anchor) {
+      .replace(/\[email=([^\]]*)\]([^[]*)\[\/email\]/gi, function(whole, email, anchor) {
         return buildLink('mailto:' + email, anchor);
       });
 

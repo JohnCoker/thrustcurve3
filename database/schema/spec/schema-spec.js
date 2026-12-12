@@ -230,7 +230,7 @@ describe('schemas', function() {
 
         expect(found).toBeDefined();
         expect(found.email).toBe('joe@xample.com');
-      	expect(found.password).toMatch(/^\$2a\$11\$[a-zA-Z0-9+\/.]+=*$/);
+      	expect(found.password).toMatch(/^\$2a\$11\$[a-zA-Z0-9+/.]+=*$/);
       	expect(found.name).toBe('Joe Anyone');
       	expect(found.organization).toBe('XYZ Rocket Club');
         expect(found.showEmail).toBe(true);

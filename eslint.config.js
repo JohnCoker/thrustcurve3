@@ -29,6 +29,7 @@ module.exports = [
     rules: {
       'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
       'no-prototype-builtins': 'warn',
+      'prefer-object-has-own': 'warn',
       'no-useless-escape': 'warn',
       'no-useless-assignment': 'warn',
       'no-empty': ['error', { allowEmptyCatch: true }],

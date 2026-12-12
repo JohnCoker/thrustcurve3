@@ -90,14 +90,14 @@ router.get('/manufacturers/:name/details.html', function(req, res, next) {
       // group motors by impulse class
       for (i = 0; i < motors.length; i++) {
         cls = motors[i].impulseClass;
-        if (counts.hasOwnProperty(cls))
+        if (Object.hasOwn(counts, cls))
           counts[cls]++;
         else
           counts[cls] = 1;
       }
       for (i = 'A'.charCodeAt(0); i < 'Z'.charCodeAt(0); i++) {
         cls = String.fromCharCode(i);
-        if (counts.hasOwnProperty(cls)) {
+        if (Object.hasOwn(counts, cls)) {
           classes.push({
             letter: cls,
             count: counts[cls],

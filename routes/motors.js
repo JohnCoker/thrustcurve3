@@ -23,7 +23,8 @@ const _ = require('underscore'),
       rocketdesign = require('../lib/rocketdesign'),
       locals = require('./locals.js'),
       authorized = require('./authorized.js'),
-      authenticated = require('./authenticated.js');
+      authenticated = require('./authenticated.js'),
+      { sameId } = require('../lib/ids');
 
 const MaxViewed = 100,            // maximum recorded in recent views
       LastViewed = MaxViewed / 4; // threshold for de-duping recorded views
@@ -42,7 +43,7 @@ const searchLink = '/motors/search.html';
 var classCounts = {};
 
 function getClassCount(req, cls, cb) {
-  if (classCounts.hasOwnProperty(cls)) {
+  if (Object.hasOwn(classCounts, cls)) {
     cb(classCounts[cls]);
     return;
   }
@@ -356,7 +357,7 @@ router.get('/motors/:mfr/:desig/rocket/:rocketId/design', function(req, res, nex
         res.status(404).send();
         return;
       }
-      const isOwner = req.user != null && req.user._id.toString() == rocket._contributor.toString();
+      const isOwner = req.user != null && sameId(req.user._id, rocket._contributor);
       if (!rocket.public && !isOwner) {
         res.status(403).send();
         return;
@@ -408,7 +409,7 @@ var classHistograms = {};
 
 function getHistogram(req, cls, stat, cb) {
   var key = cls + ':' + stat;
-  if (classHistograms.hasOwnProperty(key)) {
+  if (Object.hasOwn(classHistograms, key)) {
     cb(classHistograms[key]);
     return;
   }
@@ -446,7 +447,7 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
     stat = 'burnTime';
   else
     stat = req.query.stat;
-  if (!req.db.Motor.schema.paths.hasOwnProperty(stat)) {
+  if (!Object.hasOwn(req.db.Motor.schema.paths, stat)) {
     res.status(404).send('unknown motor statistic ' + stat);
     return;
   }
@@ -645,7 +646,7 @@ function doSearch(req, res, params) {
           else if (v == 'approved' || v == 'true' || v == 'on')
             query.csfmApproved = true;
 
-        } else if (req.db.Motor.schema.paths.hasOwnProperty(k)) {
+        } else if (Object.hasOwn(req.db.Motor.schema.paths, k)) {
           if (req.db.Motor.schema.paths[k].instance == 'Number') {
             if (a) {
               let min = 9e9, max = 0;
@@ -708,15 +709,15 @@ function doSearch(req, res, params) {
         hasParams = true;
 
       // always initialize radio parameters
-      if (!params.hasOwnProperty('sparky'))
+      if (!Object.hasOwn(params, 'sparky'))
         params.sparky = 'all';
-      if (!params.hasOwnProperty('class1'))
+      if (!Object.hasOwn(params, 'class1'))
         params.class1 = 'all';
-      if (!params.hasOwnProperty('hazmatExempt'))
+      if (!Object.hasOwn(params, 'hazmatExempt'))
         params.hazmatExempt = 'all';
-      if (!params.hasOwnProperty('csfmApproved'))
+      if (!Object.hasOwn(params, 'csfmApproved'))
         params.csfmApproved = 'all';
-      if (!params.hasOwnProperty('availability')) {
+      if (!Object.hasOwn(params, 'availability')) {
         params.availability = 'available';
         if (hasParams)
           query.availability = { $in: req.db.schema.MotorAvailableEnum };
@@ -1017,9 +1018,8 @@ router.get('/motors/popular.html', function(req, res, next) {
       function get(id) {
         if (id == null)
           return;
-        id = id.toString();
         for (var k = 0; k < motors.length; k++) {
-          if (motors[k]._id.toString() == id)
+          if (sameId(motors[k]._id, id))
             return motors[k];
         }
       }
@@ -1057,14 +1057,14 @@ function extractClasses(motors) {
   // group motors by impulse class
   for (i = 0; i < motors.length; i++) {
     cls = motors[i].impulseClass;
-    if (counts.hasOwnProperty(cls))
+    if (Object.hasOwn(counts, cls))
       counts[cls]++;
     else
       counts[cls] = 1;
   }
   for (i = 'A'.charCodeAt(0); i < 'Z'.charCodeAt(0); i++) {
     cls = String.fromCharCode(i);
-    if (counts.hasOwnProperty(cls)) {
+    if (Object.hasOwn(counts, cls)) {
       classes.push({
         letter: cls,
         count: counts[cls],
@@ -1147,7 +1147,7 @@ function compare(req, res, ids) {
       else if (/^[1-9]\d*/.test(id))
         mids.push(id);
     });
-    let q = {};
+    let q;
     if (oids.length > 0 && mids.length > 0) {
       q = { $or: [ { _id: { $in: oids } }, { migratedId: { $in: mids } } ] };
     } else if (mids.length > 0) {
@@ -1294,7 +1294,7 @@ function merge(req, res, params, submit) {
     }
     let ids = [];
     inputs.forEach(input => {
-      input.motor = found.find(m => m._id.toString() == input.motorId);
+      input.motor = found.find(m => sameId(m._id, input.motorId));
       if (input.motor == null)
         allErrors.push('Motor ID "' + input.motorId + '" not found.');
       else
@@ -1367,8 +1367,7 @@ router.get('/motors/merged/:id/:file', function(req, res, next) {
   }
 
   let file = req.params.file;
-  let m;
-  if ((m = /^[a-z0-9_-]+\.svg$/.exec(file)) && req.session.mergedGraph) {
+  if (/^[a-z0-9_-]+\.svg$/.test(file) && req.session.mergedGraph) {
     res.type(graphs.SVG)
        .end(req.session.mergedGraph);
     return;
@@ -1749,7 +1748,7 @@ router.get('/motors/:mfr/:desig/cert.html', function(req, res, next) {
       let added;
       if (req.query && req.query.added) {
         certs.forEach(cert => {
-          if (cert._id.toString() === req.query.added) {
+          if (sameId(cert._id, req.query.added)) {
             cert.added = true;
             added = cert;
           }

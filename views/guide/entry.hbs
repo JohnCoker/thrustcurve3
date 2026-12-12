@@ -252,7 +252,7 @@ Otherwise, you can try the guide out by entering the info here.
       <select class="form-control" name="manufacturer">
         <option value="">All</option>
 	{{#each metadata.manufacturers}}
-        <option value="{{_id}}" {{#sameId ../filter.manufacturer _id}}selected{{/sameId}}>{{name}}</option>
+        <option value="{{_id}}">{{name}}</option>
 	{{/each}}
       </select>
     </div>

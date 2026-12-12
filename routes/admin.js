@@ -13,7 +13,8 @@ const express = require('express'),
       authorized = require('./authorized.js'),
       csv = require('../render/csv'),
       helpers = require('../lib/helpers'),
-      contributors = require('../lib/contributors');
+      contributors = require('../lib/contributors'),
+      { sameId } = require('../lib/ids');
 
 const defaults = {
   layout: 'admin',
@@ -668,7 +669,7 @@ router.post(deleteContributorLink, authorized('contributors'), function(req, res
       show({ errors: ['No account with that email address.'] });
       return;
     }
-    if (contributor._id.toString() === req.user._id.toString()) {
+    if (sameId(contributor._id, req.user._id)) {
       show({ errors: ['Use My Profile to delete the account you are logged in as.'] });
       return;
     }

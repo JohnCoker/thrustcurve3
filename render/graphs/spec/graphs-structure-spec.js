@@ -307,10 +307,13 @@ describe("graphs structure", function() {
       expect(a.x.max).not.toBeLessThan(stats.maxTime);
       expect(a.y.max).not.toBeLessThan(900);
 
-      const groups = find(root, 'g');
-      expect(groups.map(g => g.attributes.class)).toEqual([
+      const classes = [
         'motor-curve motor-curve-long', 'motor-curve motor-curve-short', 'motor-curve motor-curve-array',
-      ]);
+      ];
+      // all the curves, then all the names, so no curve is drawn over a name
+      const all = find(root, 'g');
+      expect(all.map(g => g.attributes.class)).toEqual(classes.concat(classes));
+      const groups = all.slice(0, 3), labels = all.slice(3);
       const colors = groups.map(g => {
         const lines = find(g, 'polyline');
         return lines[lines.length - 1].attributes.stroke;
@@ -329,13 +332,23 @@ describe("graphs structure", function() {
           expect(x).toBeCloseTo(a.x(expected[k].time), 6);
           expect(y).toBeCloseTo(a.y(expected[k].thrust), 6);
         });
-        expect(texts(g)).toEqual([g.attributes.title]);
+        expect(texts(g)).toEqual([]);
+      });
+
+      // each name is outlined in the chart color
+      labels.forEach((g, i) => {
+        expect(find(g, 'polyline').length).toBe(0);
+        expect(texts(g)).toEqual([groups[i].attributes.title]);
+        const t = find(g, 'text')[0];
+        expect(t.attributes.fill).toBe('black');
+        expect(t.attributes.stroke).toBe('white');
+        expect(t.attributes['paint-order']).toBe('stroke');
       });
       // the last curve ends near the right edge, so its name goes before the end
-      const longLabel = find(groups[0], 'text')[0];
+      const longLabel = find(labels[0], 'text')[0];
       expect(longLabel.attributes['text-anchor']).toBe('end');
       expect(Number(longLabel.attributes.x)).toBeLessThan(800);
-      expect(find(groups[1], 'text')[0].attributes['text-anchor']).toBe('start');
+      expect(find(labels[1], 'text')[0].attributes['text-anchor']).toBe('start');
       withinCanvas(root);
     });
 
@@ -346,6 +359,40 @@ describe("graphs structure", function() {
       res = fakeResponse();
       expect(graphs.sendThrustCurveComparison(res, { motors: [] })).toBe(false);
       expect(res.calls[0]).toEqual(['status', 500]);
+    });
+  });
+
+  describe("motor colors", function() {
+    const short = { points: [{ time: 0.1, thrust: 900 }, { time: 1.2, thrust: 0 }] };
+
+    // motors with the fields every comparison chart needs; two share a name
+    function motors() {
+      return [
+        { _id: 'm3', commonName: 'C6', totalImpulse: 8.8, avgThrust: 4.7, burnTime: 1.9, data: short },
+        { _id: 'm1', commonName: 'C6', totalImpulse: 9.1, avgThrust: 3.5, burnTime: 2.5, data: curve },
+        { _id: 'm2', commonName: 'B6', totalImpulse: 4.3, avgThrust: 5.4, burnTime: 0.8,
+          data: [{ time: 0.2, thrust: 400 }, { time: 0.8, thrust: 0 }] },
+      ];
+    }
+    // motor ID to color, from the group IDs (the ID is after the last '-')
+    function colorsOf(svg, element) {
+      const map = {};
+      find(parse(svg), 'g').forEach(g => {
+        const shapes = find(g, element);
+        if (shapes.length > 0)
+          map[g.attributes.id.replace(/.*-/, '')] = shapes[shapes.length - 1].attributes.stroke;
+      });
+      return map;
+    }
+
+    it("by name then ID, the same in every chart whatever the input order", function() {
+      const expected = { m2: '#5a9dbd', m1: '#593c06', m3: '#a6953f' };
+      [motors(), motors().reverse()].forEach(list => {
+        expect(colorsOf(graphs.thrustCurveComparison({ motors: list, width: 800, height: 500 }), 'polyline')).toEqual(expected);
+        ['avgThrust', 'burnTime'].forEach(stat => {
+          expect(colorsOf(graphs.impulseComparison({ motors: list, stat, width: 600, height: 400 }), 'circle')).toEqual(expected);
+        });
+      });
     });
   });
 

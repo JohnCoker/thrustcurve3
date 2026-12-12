@@ -30,13 +30,13 @@ module.exports = function(req, defaults, custom) {
 
   if (defaults != null) {
     for (p in defaults) {
-      if (defaults.hasOwnProperty(p) && !custom.hasOwnProperty(p))
+      if (Object.hasOwn(defaults, p) && !Object.hasOwn(custom, p))
         merged[p] = defaults[p];
     }
   }
 
   for (p in custom) {
-    if (custom.hasOwnProperty(p) && custom[p] != null)
+    if (Object.hasOwn(custom, p) && custom[p] != null)
       merged[p] = sanitize(custom[p]);
   }
 

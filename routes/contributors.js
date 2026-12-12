@@ -35,7 +35,7 @@ router.get(listLink, function(req, res, next) {
     let ids = [], map = {}, total = simfiles.length;
     simfiles.forEach(simfile => {
       let id = String(simfile._contributor);
-      if (!map.hasOwnProperty(id)) {
+      if (!Object.hasOwn(map, id)) {
         map[id] = 1;
         ids.push(simfile._contributor);
       } else

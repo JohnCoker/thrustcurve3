@@ -14,7 +14,8 @@ const express = require('express'),
       analyze = require('../simulate/analyze'),
       graphs = require('../render/graphs'),
       authenticated = require('./authenticated.js'),
-      locals = require('./locals.js');
+      locals = require('./locals.js'),
+      { sameId } = require('../lib/ids');
 
 var defaults = {
   layout: 'simfiles',
@@ -52,7 +53,7 @@ function simFileName(simfile, ext) {
   }
 
   // escape any file system magic characters
-  file = file.replace(/[\/:&<>()_]+/g, '_')
+  file = file.replace(/[/:&<>()_]+/g, '_')
              .replace(/_+$/, '');
 
   // add appropriate file extension
@@ -333,7 +334,7 @@ router.get('/simfiles/:id/edit.html', authenticated, function(req, res, next) {
 function canUpdateFile(req, simfile) {
   if (req.user == null)
     return false;
-  if (req.user._id.toString() == simfile._contributor._id.toString())
+  if (sameId(req.user._id, simfile._contributor._id))
     return true;
   if (req.user.permissions.editSimFiles)
     return true;

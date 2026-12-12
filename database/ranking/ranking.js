@@ -283,7 +283,7 @@ function calculate(options, cb) {
          * overall total views to account for a larger trend in site usage
          * due to seasonality.
          */
-        var expected, min, max, sum = 0;
+        var expected, min, max;
         for (i = 0; i < summaries.length; i++) {
           expected = summaries[i].totalViews * (latterCount / viewCount);
           summaries[i].trendRatio = (summaries[i].latterViews - expected) / expected;
@@ -296,7 +296,6 @@ function calculate(options, cb) {
             if (summaries[i].trendRatio > max)
               max = summaries[i].trendRatio;
           }
-          sum += summaries[i].trendRatio;
         }
 
         /*
@@ -316,14 +315,12 @@ function calculate(options, cb) {
           cb(err, undefined);
         });
         motors.on('end', function() {
-          var badCount = 0,
-              i, j;
+          var i, j;
 
           // discard summaries that don't correspond to motors
           for (i = 0; i < summaries.length; ) {
             if (summaries[i].impulseClass == null) {
               summaries.splice(i, 1);
-              badCount++;
             } else {
               i++;
             }

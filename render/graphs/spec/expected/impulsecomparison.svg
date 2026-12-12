@@ -35,27 +35,27 @@
  <text x="30.8" y="19.6" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">11</text>
  <g id="impulse-avgThrust-q" title="¼A3" class="motor-point motor-point-q">
   <circle cx="52.18" cy="358.13" r="4" fill="white" stroke="none" />
-  <circle cx="52.18" cy="358.13" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+  <circle cx="52.18" cy="358.13" r="4" stroke-width="2" stroke="#5a9dbd" fill="none" />
   <text x="58.18" y="362.13" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">¼A3</text>
  </g>
  <g id="impulse-avgThrust-a8" title="A8" class="motor-point motor-point-a8">
   <circle cx="99.61" cy="325.62" r="4" fill="white" stroke="none" />
-  <circle cx="99.61" cy="325.62" r="4" stroke-width="2" stroke="#8a9e1a" fill="none" />
+  <circle cx="99.61" cy="325.62" r="4" stroke-width="2" stroke="#593c06" fill="none" />
   <text x="105.61" y="329.62" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">A8</text>
  </g>
  <g id="impulse-avgThrust-b6" title="B6" class="motor-point motor-point-b6">
   <circle cx="154.73" cy="252.28" r="4" fill="white" stroke="none" />
-  <circle cx="154.73" cy="252.28" r="4" stroke-width="2" stroke="#1a9e48" fill="none" />
+  <circle cx="154.73" cy="252.28" r="4" stroke-width="2" stroke="#a6953f" fill="none" />
   <text x="160.73" y="256.28" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">B6</text>
  </g>
  <g id="impulse-avgThrust-c6" title="C6" class="motor-point motor-point-c6">
   <circle cx="277.84" cy="263.77" r="4" fill="white" stroke="none" />
-  <circle cx="277.84" cy="263.77" r="4" stroke-width="2" stroke="#1a559e" fill="none" />
+  <circle cx="277.84" cy="263.77" r="4" stroke-width="2" stroke="#117733" fill="none" />
   <text x="283.84" y="267.77" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">C6</text>
  </g>
  <g id="impulse-avgThrust-d12" title="D12" class="motor-point motor-point-d12">
   <circle cx="497.75" cy="46.92" r="4" fill="white" stroke="none" />
-  <circle cx="497.75" cy="46.92" r="4" stroke-width="2" stroke="#7d1a9e" fill="none" />
+  <circle cx="497.75" cy="46.92" r="4" stroke-width="2" stroke="#aa4499" fill="none" />
   <text x="503.75" y="50.92" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">D12</text>
  </g>
 </svg>

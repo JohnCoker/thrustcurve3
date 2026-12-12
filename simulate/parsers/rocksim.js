@@ -204,11 +204,11 @@ function parse(data, error) {
             point.propellantWeight = n / 1000;
         }
       }
-      if (!point.hasOwnProperty('time')) {
+      if (!Object.hasOwn(point, 'time')) {
         error(errors.INVALID_POINTS, 'missing eng-data/t value; expected seconds');
         return;
       }
-      if (!point.hasOwnProperty('thrust')) {
+      if (!Object.hasOwn(point, 'thrust')) {
         error(errors.INVALID_POINTS, 'missing eng-data/f value; expected Newtons');
         return;
       }

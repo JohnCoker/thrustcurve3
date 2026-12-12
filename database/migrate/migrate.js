@@ -438,9 +438,6 @@ var tables = [
   },
 ];
 
-var tableCount = 0,
-    successCount = 0;
-
 function migrateTable(table, rows, fields, cb) {
   var mappings = [], migrated = [],
       model = table.model(mongoose),
@@ -448,7 +445,6 @@ function migrateTable(table, rows, fields, cb) {
       r, v, m, i, j;
 
   console.log('* starting ' + table.name + '...');
-  tableCount++;
 
   // get the set of column mappings
   for (i = 0; i < fields.length; i++) {
@@ -491,7 +487,7 @@ function migrateTable(table, rows, fields, cb) {
     }
 
     // make sure the target field exists
-    if (!model.schema.paths.hasOwnProperty(mapping.field)) {
+    if (!Object.hasOwn(model.schema.paths, mapping.field)) {
         console.error('! column "' + table.name + '.' + column + '" maps to invalid schema field ' + mapping.field);
         return false;
     }
@@ -539,7 +535,7 @@ function migrateTable(table, rows, fields, cb) {
       inputs = [];
       for (j = 0; j < m.inputs.length; j++) {
         column = m.inputs[j];
-        if (rows[r].hasOwnProperty(column)) {
+        if (Object.hasOwn(rows[r], column)) {
           v = rows[r][column];
           if (typeof v == 'string')
             v = v.trim();
@@ -602,7 +598,6 @@ function migrateTable(table, rows, fields, cb) {
       console.log('* failed ' + table.name);
     } else {
       console.log('* finished ' + table.name + ': saved ' + results.length + ' documents.');
-      successCount++;
     }
     cb(err, 'migrate ' + table.name);
   });

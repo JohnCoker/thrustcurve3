@@ -7,7 +7,7 @@
 const units = require('../../lib/units'),
       analyze = require('../../simulate/analyze'),
       svg = require('../svg'),
-      { hueCircle } = require('../../lib/color');
+      { distinctColors } = require('../../lib/color');
 
 const SVG = svg.contentType,
       AllFormats = [SVG],
@@ -30,8 +30,19 @@ const SVG = svg.contentType,
       AnnotationStroke = '#2e448c',
       AnnotationWidth = 0.5;
 
-function lineColors(n) {
-  return hueCircle(CurveStroke, n);
+// Give each motor its own color. The order is by name and then ID, not by how a chart
+// sorts its motors, so a motor has the same color in every chart on a page and does not
+// depend on the order the database returned them in.
+function assignColors(motors) {
+  const ordered = motors.slice().sort(function(a, b) {
+    const an = a.commonName || '', bn = b.commonName || '';
+    if (an !== bn)
+      return an < bn ? -1 : 1;
+    const ai = String(a._id), bi = String(b._id);
+    return ai < bi ? -1 : ai > bi ? 1 : 0;
+  });
+  const colors = distinctColors(ordered.length);
+  ordered.forEach((motor, i) => motor.color = colors[i]);
 }
 
 function copyright() {
@@ -308,7 +319,6 @@ function thrustCurve(spec) {
   }
 
   // draw the Y axis labels and grid lines
-  i = layout.yAxis.length - 1;
   image.textAlign = 'right';
   x0 = layout.chart.left - layout.em / 3;
   for (i = 0; i < layout.yAxis.length; i++) {
@@ -397,7 +407,6 @@ function impulseComparison(spec) {
   if (spec == null || spec.motors == null || spec.motors.length < 1)
     return;
   stats = {};
-  const colors = lineColors(spec.motors.length);
   for (i = 0; i < spec.motors.length; i++) {
     motor = spec.motors[i];
     if (motor.totalImpulse > 0) {
@@ -419,13 +428,13 @@ function impulseComparison(spec) {
         stats.maxYStat = yv;
       }
     }
-    motor.color = colors[i];
   }
   /* jshint -W018 */
   if (!(stats.minImpulse > 0) || !(stats.minYStat > 0)) {
     // not enough info
     return;
   }
+  assignColors(spec.motors);
 
   // sort motors by ascending total impulse, name
   spec.motors.sort(function(a, b) {
@@ -552,7 +561,6 @@ function impulseComparison(spec) {
   // draw the Y axis labels and grid lines
   image.strokeStyle = GridStroke;
   image.lineWidth = 1;
-  i = layout.yAxis.length - 1;
   image.textAlign = 'right';
   x0 = layout.chart.left - layout.em / 3;
   for (i = 0; i < layout.yAxis.length; i++) {
@@ -607,7 +615,6 @@ function thrustCurveComparison(spec) {
   if (spec == null || spec.motors == null)
     return;
   maxThrust = maxTime = 0;
-  const colors = lineColors(spec.motors.length);
   for (i = 0; i < spec.motors.length; i++) {
     if (spec.motors[i].data)
       stats = analyze.stats(spec.motors[i].data);
@@ -619,10 +626,10 @@ function thrustCurveComparison(spec) {
       if (stats.maxThrust > maxThrust)
         maxThrust = stats.maxThrust;
     }
-    spec.motors[i].color = colors[i];
   }
   if (maxThrust <= 0 || maxTime <= 0)
     return;
+  assignColors(spec.motors);
 
   // sort motors by descending burn time, name
   spec.motors.sort(function(a, b) {
@@ -701,7 +708,6 @@ function thrustCurveComparison(spec) {
   }
 
   // draw the Y axis labels and grid lines
-  i = layout.yAxis.length - 1;
   image.textAlign = 'right';
   x0 = layout.chart.left - layout.em / 3;
   for (i = 0; i < layout.yAxis.length; i++) {
@@ -716,7 +722,7 @@ function thrustCurveComparison(spec) {
   }
 
   // draw each thrust curve
-  image.textAlign = 'left';
+  const labels = [];
   for (j = 0; j < spec.motors.length; j++) {
     motor = spec.motors[j];
     if (motor.data == null)
@@ -755,24 +761,30 @@ function thrustCurveComparison(spec) {
     }
     image.stroke();
 
-    // draw the motor name
-    if (label) {
-      i = points.length - 1;
-      x = layout.plotX(points[i].time);
-      y = layout.plotY(points[i].thrust * yConvert);
-      image.fillStyle = LabelFill;
-      // a label that would run off the chart goes before the end of the curve instead
-      if (x + CurveWidth + numberWidth(label, layout.em) > width) {
-        image.textAlign = 'right';
-        image.fillText(label, x - CurveWidth, layout.chart.bottom - layout.em / 3);
-        image.textAlign = 'left';
-      } else {
-        image.fillText(label, x + CurveWidth, layout.chart.bottom - layout.em / 3);
-      }
-    }
+    image.endG();
 
+    // remember where the motor name goes
+    if (label)
+      labels.push({ motor, label, x: layout.plotX(points[points.length - 1].time) });
+  }
+
+  // draw the motor names after all the curves so none is drawn over,
+  // with an outline to stand out from the lines
+  image.fillStyle = LabelFill;
+  image.textOutline = ChartFill;
+  for (const { motor, label, x } of labels) {
+    image.beginG('thrustlabel-' + '-' + motor._id, label, 'motor-curve motor-curve-' + motor._id);
+    // a label that would run off the chart goes before the end of the curve instead
+    if (x + CurveWidth + numberWidth(label, layout.em) > width) {
+      image.textAlign = 'right';
+      image.fillText(label, x - CurveWidth, layout.chart.bottom - layout.em / 3);
+    } else {
+      image.textAlign = 'left';
+      image.fillText(label, x + CurveWidth, layout.chart.bottom - layout.em / 3);
+    }
     image.endG();
   }
+  image.textOutline = null;
 
   return image;
 }

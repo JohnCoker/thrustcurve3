@@ -179,7 +179,7 @@ function load(fn, cb) {
     }
 
     // look up the motor record and add the entry
-    if (motorCache.hasOwnProperty(entry.oldId)) {
+    if (Object.hasOwn(motorCache, entry.oldId)) {
       addView(entry, motorCache[entry.oldId]);
     } else {
       Motor.findOne({ migratedId: parseInt(entry.oldId) }, function(err, motor) {

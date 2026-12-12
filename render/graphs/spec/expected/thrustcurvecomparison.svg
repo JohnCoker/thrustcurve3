@@ -60,12 +60,16 @@
  <polyline points="39.8,15.6 788.3,15.6" stroke-width="1" stroke="#aaa" fill="none" />
  <text x="38.6" y="19.6" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">900</text>
  <g id="thrustcurve--long" title="K550" class="motor-curve motor-curve-long">
-  <polyline points="43.8,472.4 58.03,165.7 153.29,117.11 262.77,142.49 481.74,193.24 700.71,320.13 778.67,472.4" stroke-width="3" stroke="#9e1a20" fill="none" />
-  <text x="775.67" y="468.4" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica">K550</text>
+  <polyline points="43.8,472.4 58.03,165.7 153.29,117.11 262.77,142.49 481.74,193.24 700.71,320.13 778.67,472.4" stroke-width="3" stroke="#593c06" fill="none" />
  </g>
  <g id="thrustcurve--short" title="J900" class="motor-curve motor-curve-short">
   <polyline points="43.8,472.4 65.7,15.6 175.18,40.98 306.56,472.4" stroke-width="5" stroke="rgba(255, 255, 255, 0.8)" fill="none" />
-  <polyline points="43.8,472.4 65.7,15.6 175.18,40.98 306.56,472.4" stroke-width="3" stroke="#1a9e97" fill="none" />
-  <text x="309.56" y="468.4" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica">J900</text>
+  <polyline points="43.8,472.4 65.7,15.6 175.18,40.98 306.56,472.4" stroke-width="3" stroke="#5a9dbd" fill="none" />
+ </g>
+ <g id="thrustlabel--long" title="K550" class="motor-curve motor-curve-long">
+  <text x="775.67" y="468.4" text-anchor="end" fill="black" font-size="12px" font-family="Helvetica" stroke="white" stroke-width="3" stroke-linejoin="round" paint-order="stroke">K550</text>
+ </g>
+ <g id="thrustlabel--short" title="J900" class="motor-curve motor-curve-short">
+  <text x="309.56" y="468.4" text-anchor="start" fill="black" font-size="12px" font-family="Helvetica" stroke="white" stroke-width="3" stroke-linejoin="round" paint-order="stroke">J900</text>
  </g>
 </svg>

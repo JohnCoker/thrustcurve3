@@ -27,31 +27,42 @@ const defaults = {
 
 const guidePage = '/motors/guide.html';
 
-// statistics to show in top and compare pages
+/*
+ * Statistics to show in top and compare pages.
+ * Values are in MKS; format converts them to the user's units and adds the unit.
+ * unitType is the kind of unit preference they convert to, if any, and unitSuffix is
+ * added to that unit, or is the whole unit for times. A ratio has neither.
+ */
 const RESULT_STATS = [
   {
     get: r => r.simulation.maxAltitude,
     label: 'Altitude',
+    unitType: 'altitude',
     format: helpers.formatAltitude,
   },
   {
     get: r => r.simulation.maxVelocity,
     label: 'Velocity',
+    unitType: 'velocity',
     format: helpers.formatVelocity,
   },
   {
     get: r => r.simulation.maxAcceleration,
     label: 'Acceleration',
+    unitType: 'acceleration',
     format: helpers.formatAcceleration,
   },
   {
     get: r => r.simulation.integratedImpulse,
     label: 'Impulse',
+    unitType: 'force',
+    unitSuffix: 's',
     format: helpers.formatImpulse,
   },
   {
     get: r => r.simulation.apogeeTime,
     label: 'Apogee Time',
+    unitSuffix: 's',
     format: helpers.formatDuration,
   },
   {
@@ -62,16 +73,19 @@ const RESULT_STATS = [
   {
     get: r => r.simulation.guideVelocity,
     label: 'Guide Velocity',
+    unitType: 'velocity',
     format: helpers.formatVelocity,
   },
   {
     get: r => r.simulation.burnoutTime,
     label: 'Burn Time',
+    unitSuffix: 's',
     format: helpers.formatDuration,
   },
   {
     get: r => r.optimalDelay,
     label: 'Coast Time',
+    unitSuffix: 's',
     format: helpers.formatDuration,
   },
 ];
@@ -87,6 +101,19 @@ RESULT_STATS.byLabel = function(name) {
   return this.find(stat => stat.label.toLowerCase() === label);
 };
 Object.freeze(RESULT_STATS);
+
+/** A statistic as a graph axis: its legend, and the value for a result, both in the user's unit. */
+function statAxis(stat) {
+  const pref = stat.unitType ? units.getUnitPref(stat.unitType) : undefined,
+        unit = (pref ? pref.label : '') + (stat.unitSuffix || '');
+  return {
+    legend: unit ? `${stat.label} (${unit})` : stat.label,
+    get: result => {
+      const v = stat.get(result);
+      return pref && Number.isFinite(v) ? pref.fromMKS(v) : v;
+    },
+  };
+}
 
 /*
  * /motors/guide.html
@@ -626,6 +653,11 @@ router.post(guidePage, function(req, res, next) {
   }
 });
 
+/** The results for motors that passed and have a simulation, the ones with statistics to show. */
+function simulatedResults(result) {
+  return result.results.filter(r => r.pass && r.simulation != null);
+}
+
 /*
  * /motors/guide/id/summary.html.
  * Motor guide summary results page, renders with guide/summary.hbs.
@@ -716,7 +748,7 @@ function doTopPage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
     const tables = [];
     if (result.sim > 1) {
-      const simmed = result.results.filter(r => r.pass && r.simulation != null);
+      const simmed = simulatedResults(result);
       RESULT_STATS.forEach(stat => {
         const max = simmed.reduce((max, one) => {
           const v = stat.get(one);
@@ -811,6 +843,12 @@ function doPlotPage(req, res, rockets) {
       stats: RESULT_STATS,
       firstStat: RESULT_STATS[0],
       secondStat: RESULT_STATS[1],
+      points: simulatedResults(result).map(one => ({
+        motor: one.motor,
+        manufacturer: one.manufacturer,
+        detailsLink: one.detailsLink,
+        stats: RESULT_STATS.map(stat => ({ label: stat.label, value: stat.format(stat.get(one)) })),
+      })),
       summaryLink: '/motors/guide/' + result._id + '/summary.html',
       chartLink: '/motors/guide/' + result._id + '/plot.svg',
     }));
@@ -842,13 +880,15 @@ router.get('/motors/guide/:id/plot.svg', function(req, res) {
     else
       title = 'Motor Guide Plot';
 
+    const xAxis = statAxis(xStat),
+          yAxis = statAxis(yStat);
     const points = [];
     if (result.sim > 0) {
-      const simmed = result.results.filter(r => r.pass && r.simulation != null);
+      const simmed = simulatedResults(result);
       simmed.forEach(one => {
         points.push({
-          x: xStat.get(one),
-          y: yStat.get(one),
+          x: xAxis.get(one),
+          y: yAxis.get(one),
           label: one.motor.designation,
           link: one.detailsLink,
         });
@@ -859,8 +899,8 @@ router.get('/motors/guide/:id/plot.svg', function(req, res) {
       title: title,
       width: 600,
       height: 450,
-      xLegend: xStat.label,
-      yLegend: yStat.label,
+      xLegend: xAxis.legend,
+      yLegend: yAxis.legend,
       points: points,
     });
   });

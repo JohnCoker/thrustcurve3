@@ -257,37 +257,46 @@ async function addMotor(page: Page, manufacturer: string, designation: string) {
 }
 
 test.describe('compare', () => {
-  test('remove and add motors', async ({ page }) => {
-    await page.goto(`/motors/compare.html?${G75JandC6}`);
+  test('choose the motors to start with', async ({ page }) => {
+    await page.goto('/motors/compare.html');
     await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
     const form = page.locator('form[name="compare"]');
     const rows = form.locator('tbody tr');
-    const details = page.locator('#motor-details tbody tr');
     const compare = form.getByRole('button', { name: 'Compare Motors' });
-    await expect(rows).toHaveCount(2);
-    await expect(compare).toBeEnabled();
+    await expect(compare).toBeDisabled();
 
-    await rows.filter({ hasNotText: 'C6' }).locator('a.delete').click();
+    await addMotor(page, 'Estes', 'C6');
     await expect(rows).toHaveCount(1);
     await expect(compare).toBeDisabled();
 
     const added = rows.filter({ hasText: 'F25W' });
-
     await addMotor(page, 'AeroTech', 'F25W');
     await expect(added.locator('td')).toHaveCount(await form.locator('thead th').count());
-    await expect(details).toHaveCount(2);
     await expect(compare).toBeEnabled();
-
-    // an added motor can be removed too
     await added.locator('a.delete').click();
     await expect(rows).toHaveCount(1);
     await expect(compare).toBeDisabled();
 
     await addMotor(page, 'AeroTech', 'F25W');
     await compare.click();
-    await expect(details).toHaveCount(2);
-    await expect(details.getByRole('link', { name: 'C6', exact: true })).toBeVisible();
-    await expect(details.getByRole('link', { name: 'F25W', exact: true })).toBeVisible();
+    await expect(page.locator('#motor-details tbody tr')).toHaveCount(2);
+  });
+
+  test('add and remove motors from the details', async ({ page }) => {
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const names = page.locator('#motor-details tbody td:first-child');
+    await expect(names).toHaveText(['C6', 'G75J']);
+    // the motors are only listed once
+    await expect(page.locator('form[name="compare"]')).toHaveCount(0);
+
+    await addMotor(page, 'AeroTech', 'F25W');
+    await expect(names).toHaveText(['C6', 'F25W', 'G75J']);
+    await expect(page.locator('#impulseAvgThrust g.motor-point')).toHaveCount(3);
+
+    await page.locator('#select-all').check();
+    await page.locator('#motor-details tbody tr', { hasText: 'F25W' }).locator('input').uncheck();
+    await page.locator('#compare').click();
+    await expect(names).toHaveText(['C6', 'G75J']);
   });
 });
 
@@ -337,6 +346,54 @@ async function viewMotors(page: Page, ...motors: string[]) {
     await page.goto(`/motors/${motor}/`);
   await page.goto('/motors/recent.html');
 }
+
+test.describe('printing', () => {
+  for (const path of ['/motors/search.html?impulseClass=G', `/motors/compare.html?${G75JandC6}`, '/motors/recent.html']) {
+    test(`leaves out the check boxes on ${path}`, async ({ page }) => {
+      await viewMotors(page, 'Estes/C6', 'AeroTech/G75J');
+      await page.goto(path);
+      const boxes = page.locator('table.dataTable input[type="checkbox"]');
+      await expect(boxes.first()).toBeVisible();
+      await page.emulateMedia({ media: 'print' });
+      await expect(boxes.filter({ visible: true })).toHaveCount(0);
+      await expect(page.locator('table.dataTable tbody td').filter({ visible: true }).first()).toBeVisible();
+      await expect(page.locator('#compare:visible, #merge:visible, #add-motor:visible')).toHaveCount(0);
+    });
+  }
+});
+
+test.describe('compare popover', () => {
+  test.skip(({ isMobile }) => isMobile, 'phones have no pointer to hover with');
+
+  test('is next to the motor on a scrolled page', async ({ page }) => {
+    await page.setViewportSize({ width: 1233, height: 600 });
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const point = page.locator('#impulseAvgThrust g.motor-point').first();
+    await expect(point).toBeVisible();
+    // the middle of the window, clear of the bars at the top and bottom, so nothing limits where the popover goes
+    await point.evaluate(e => window.scrollBy(0, e.getBoundingClientRect().top - window.innerHeight / 2));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    // what is drawn for the motor, since the middle of the group can be empty
+    await point.locator('> *').first().hover();
+    const popover = page.locator('.popover');
+    await expect(popover).toBeVisible();
+    const middle = async (locator: typeof point) => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    expect(Math.abs(await middle(popover) - await middle(point))).toBeLessThan(20);
+  });
+});
+
+test.describe('updates', () => {
+  test('motors are sorted by date, newest first', async ({ page }) => {
+    await page.goto('/motors/updates.html');
+    const updated = await page.locator('#motors tbody td:last-child').allInnerTexts();
+    const dates = updated.map(text => Date.parse(text));
+    expect(new Set(dates).size, 'different dates').toBeGreaterThan(1);
+    expect(dates).toEqual(dates.toSorted((a, b) => b - a));
+  });
+});
 
 test.describe('recent', () => {
   test('compare and merge recently viewed motors', async ({ page }) => {
@@ -445,7 +502,7 @@ test.describe('guide', () => {
     }
   });
 
-  test('guide with saved rocket (requires test user)', async ({ page }) => {
+  test('guide with saved rocket (requires test user)', async ({ page, isMobile }) => {
     await page.goto('/mystuff/logout.html');
     await expect(page).toHaveTitle(/Rocket Motor Data • ThrustCurve/);
 
@@ -508,6 +565,38 @@ test.describe('guide', () => {
     await page.getByRole('link', { name: 'compare them on a plot' }).click();
     await expect(page).toHaveTitle(/Motor Guide Motor Plot • ThrustCurve/);
     await expect(page.locator('.chart a').first()).toBeVisible();
+
+    // phones have no pointer to hover with
+    if (!isMobile) {
+      // the last one is by the right edge, so its popover goes on the left; other axes make a new plot
+      for (const point of [page.locator('svg.chart a').first(), page.locator('svg.chart a').last()]) {
+        const popover = page.locator('.popover');
+        await point.locator('text').hover();
+        await expect(popover.locator('.popover-title')).toHaveText(/^(Estes|AeroTech) \S+$/);
+        await expect(popover.locator('th')).toHaveText(['Altitude:', 'Velocity:', 'Acceleration:', 'Impulse:',
+          'Apogee Time:', 'Thrust:Weight:', 'Guide Velocity:', 'Burn Time:', 'Coast Time:']);
+        await expect(popover.locator('td').first()).toHaveText(/\d\s(ft|m)$/);
+        await expect(popover).toBeInViewport({ ratio: 0.99 });
+        await page.mouse.move(0, 0);
+        await expect(popover).toHaveCount(0);
+      }
+    }
+
+    const legends = page.locator('svg.chart > text', { hasText: /^(Altitude|Velocity|Burn Time)/ });
+    // in the user's units
+    await expect(legends).toHaveText([/^Velocity \((ft\/s|mph)\)$/, 'Altitude (ft)']);
+    await page.getByLabel('Horizontal (X)').selectOption('Burn Time');
+    await expect(legends).toHaveText(['Burn Time (s)', 'Altitude (ft)']);
+    await page.getByRole('button', { name: 'swap axes' }).click();
+    await expect(legends).toHaveText(['Altitude (ft)', 'Burn Time (s)']);
+    await expect(page.getByLabel('Vertical (Y)')).toHaveValue('Burn Time');
+    await expect(page.getByLabel('Horizontal (X)')).toHaveValue('Altitude');
+    if (!isMobile) {
+      // a new plot has popovers too
+      await page.locator('svg.chart a text').first().hover();
+      await expect(page.locator('.popover th')).toHaveCount(9);
+      await page.mouse.move(0, 0);
+    }
 
     await page.locator('.chart a').first().click();
     await expect(page).toHaveTitle(/Motor Guide Run Details • ThrustCurve/);

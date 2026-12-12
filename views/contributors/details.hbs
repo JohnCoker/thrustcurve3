@@ -70,7 +70,7 @@ No such contributor found!
       <td><a href="{{motorLink _motor}}">{{motorFullName _motor}}</a></td>
       <td><a href="{{simfileLink this}}">{{format}}</a></td>
       <td>{{dataSource}}</td>
-      <td>{{formatDate updatedAt}}</td>
+      <td data-sort="{{formatSort updatedAt}}">{{formatDate updatedAt}}</td>
     </tr>
   {{/each}}
   </tbody>

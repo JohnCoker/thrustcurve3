@@ -5,6 +5,19 @@ function prefs() {
   return window.$tcprefs || {};
 }
 
+/*
+ * Bootstrap 3 leaves out how far the page is scrolled when it finds the position of an SVG element,
+ * so popovers on graphs would be that much too high.
+ */
+(function(popover) {
+  const getPosition = popover.getPosition;
+  popover.getPosition = function(element) {
+    const target = element || this.$element;
+    const position = getPosition.call(this, target);
+    return target[0] instanceof SVGElement ? $.extend(position, target.offset()) : position;
+  };
+})($.fn.popover.Constructor.prototype);
+
 /**
  * Set up dataTables behavior on a rendered HTML table.
  * @function
@@ -59,6 +72,20 @@ function setupTable(selector, options, next) {
 }
 
 /**
+ * Open a page with these motors, or tell the user if there are too many.
+ * @function
+ * @param {string} path page that takes "motors" parameters
+ * @param {string[]} ids motor IDs
+ */
+function openMotors(path, ids) {
+  const max = window.$maxMotorChoices;
+  if (ids.length > max)
+    window.alert(`Choose at most ${max} motors (${ids.length} are chosen).`);
+  else
+    window.location = path + '?' + ids.map(id => 'motors=' + id).join('&');
+}
+
+/**
  * Let the user choose motors with the check boxes in a table, whose values are motor IDs.
  * Motors stay chosen on other pages of the table or when they don't match its filter.
  * The check box in the header chooses every motor that matches the filter, on all pages, or none of them
@@ -89,14 +116,11 @@ function setupMotorChoices(dt, changed) {
   function openWith(path, min, tooFew) {
     return e => {
       e.preventDefault();
-      const max = window.$maxMotorChoices;
-      const motors = chosen();
-      if (motors.length < min)
+      const ids = chosen().get().map(box => box.value);
+      if (ids.length < min)
         window.alert(tooFew);
-      else if (motors.length > max)
-        window.alert(`Choose at most ${max} motors (${motors.length} are chosen).`);
       else
-        window.location = path + '?' + motors.get().map(box => 'motors=' + box.value).join('&');
+        openMotors(path, ids);
     };
   }
 
@@ -116,6 +140,27 @@ function setupMotorChoices(dt, changed) {
     });
     update();
   };
+}
+
+/**
+ * Show a popover beside each of these parts of an inline graph while the mouse is over it.
+ * @param {jQuery} parts SVG elements, such as the points
+ * @param {function} title called with the element as "this", returns the heading
+ * @param {function} content called with the element as "this", returns what goes below the heading
+ * @param {string} [placement] side of the element, as for Bootstrap popovers; the default is right
+ * @return {jQuery} parts
+ */
+function graphPopovers(parts, title, content, placement) {
+  return parts.css('cursor', 'pointer')
+              .popover({
+                container: 'body',
+                trigger: 'hover',
+                html: true,
+                delay: 50,
+                placement: placement || 'right',
+                title: title,
+                content: content,
+              });
 }
 
 /**

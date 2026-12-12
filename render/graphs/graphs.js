@@ -17,6 +17,7 @@ const SVG = svg.contentType,
       ChartFill = 'white',
       TitleFill = 'black',
       LabelFill = 'black',
+      AxisFill = '#666',
       GridStroke = '#aaa',
       CurveStroke = '#9e1a20',
       CurveFill = '#e7e7e7',
@@ -114,7 +115,9 @@ function layoutAxis(minValue, maxValue, max) {
     v0 = Math.floor(minValue / incr) * incr;
     v1 = Math.ceil(maxValue / incr) * incr;
     if ((v1 - v0) / incr <= max) {
-      digits++;
+      // 0.25 and 2.5 have one more digit than tenths do, but 25 is still whole
+      if (incr < 10)
+        digits++;
       break;
     }
 
@@ -140,6 +143,11 @@ function layoutAxis(minValue, maxValue, max) {
   return axis;
 }
 
+/** Lay out an axis that ends exactly at these values, with only the labels that are between them. */
+function layoutExactAxis(minValue, maxValue, max) {
+  return layoutAxis(minValue, maxValue, max).filter(({ value }) => value >= minValue && value <= maxValue);
+}
+
 const LEGEND_PAD_X = 1.7;
 const LEGEND_PAD_Y = 1.3;
 
@@ -147,9 +155,23 @@ function numberWidth(s, em) {
   return s.length * em * 0.65;
 }
 
+/**
+ * Work out the sizes and positions of the parts of a graph.
+ * @param {object} info size of the graph and range of the data, all finite numbers
+ * @param {number} info.width image width
+ * @param {number} info.height image height
+ * @param {number} info.xMin lowest X value
+ * @param {number} info.xMax highest X value
+ * @param {number} info.yMin lowest Y value
+ * @param {number} info.yMax highest Y value
+ * @param {number} [info.em] font size; the default is 12 and either is smaller on a short graph
+ * @param {number} [info.divisions] most spaces between values on each axis; the default is as many as fit
+ * @param {boolean} [info.exact] end the axes at the range given, not at the next labeled values
+ * @return {object} layout, where plotX and plotY give the position of a value
+ */
 function layoutGraph(info) {
   // determine the desired font size
-  let em = 12;
+  let em = info.em || 12;
   if (info.height < 25 * em)
     em = info.height / 25;
 
@@ -160,7 +182,8 @@ function layoutGraph(info) {
   chart.height = chart.bottom - chart.top;
 
   // lay out the Y axis
-  const yAxis = layoutAxis(info.yMin, info.yMax, 10);
+  const layoutValues = info.exact ? layoutExactAxis : layoutAxis;
+  const yAxis = layoutValues(info.yMin, info.yMax, info.divisions || 10);
   let x = 0;
   for (let i = 0; i < yAxis.length; i++) {
     const w = numberWidth(yAxis[i].label, em);
@@ -168,16 +191,20 @@ function layoutGraph(info) {
       x = w;
   }
   chart.left = em * LEGEND_PAD_X + x;
-  const yScale = chart.height / (yAxis[yAxis.length - 1].value - yAxis[0].value);
+  const yStart = info.exact ? info.yMin : yAxis[0].value,
+        yEnd = info.exact ? info.yMax : yAxis[yAxis.length - 1].value;
+  const yScale = chart.height / (yEnd - yStart);
 
   // lay out the X axis
   let w = numberWidth(info.xMax.toFixed(fractionDigits(info.xMax)), em);
-  const xAxis = layoutAxis(info.xMin, info.xMax, info.width / (w * 4));
+  const xAxis = layoutValues(info.xMin, info.xMax, info.divisions || info.width / (w * 4));
   const i = xAxis.length - 1;
   w = numberWidth(xAxis[i].label, em);
   chart.right = info.width - w / 2;
   chart.width = chart.right - chart.left;
-  const xScale = chart.width / (xAxis[xAxis.length - 1].value - xAxis[0].value);
+  const xStart = info.exact ? info.xMin : xAxis[0].value,
+        xEnd = info.exact ? info.xMax : xAxis[xAxis.length - 1].value;
+  const xScale = chart.width / (xEnd - xStart);
 
   // title is along the top
   const title = {
@@ -213,13 +240,46 @@ function layoutGraph(info) {
     },
     xScale: xScale,
     plotX: function(v) {
-      return chart.left + (v - xAxis[0].value) * xScale;
+      return chart.left + (v - xStart) * xScale;
     },
     yScale: yScale,
     plotY: function(v) {
-      return chart.bottom - (v - yAxis[0].value) * yScale;
+      return chart.bottom - (v - yStart) * yScale;
     },
   };
+}
+
+/** Draw the X axis values along the bottom of the chart, each with a grid line in the current line width. */
+function drawXAxis(image, layout) {
+  image.strokeStyle = GridStroke;
+  image.textAlign = 'center';
+  const y1 = layout.chart.bottom + layout.em / 3;
+  layout.xAxis.forEach(({ value, label }) => {
+    const x = layout.plotX(value);
+    image.beginPath();
+    image.moveTo(x, layout.chart.top);
+    image.lineTo(x, y1);
+    image.stroke();
+
+    image.fillText(label, x, y1 + layout.ascender);
+  });
+}
+
+/** Draw the Y axis values to the left of the chart, each with a grid line in the current line width. */
+function drawYAxis(image, layout) {
+  image.strokeStyle = GridStroke;
+  image.textAlign = 'right';
+  const x0 = layout.chart.left - layout.em / 3;
+  layout.yAxis.forEach(({ value, label }) => {
+    const y = layout.plotY(value);
+
+    image.beginPath();
+    image.moveTo(x0, y);
+    image.lineTo(layout.chart.right, y);
+    image.stroke();
+
+    image.fillText(label, x0 - layout.em / 10, y + layout.em / 3);
+  });
 }
 
 function motorLabel(motor) {
@@ -299,33 +359,8 @@ function thrustCurve(spec) {
   image.textAlign = 'center';
   image.fillTextVert('Thrust (' + unit.description + ')', layout.ascender, (layout.chart.top + layout.chart.bottom) / 2);
 
-  // draw the X axis labels
-  image.strokeStyle = GridStroke;
-  image.textAlign = 'center';
-  const y1 = layout.chart.bottom + layout.em / 3;
-  for (let i = 0; i < layout.xAxis.length; i++) {
-    const x = layout.plotX(layout.xAxis[i].value);
-    image.beginPath();
-    image.moveTo(x, layout.chart.top);
-    image.lineTo(x, y1);
-    image.stroke();
-
-    image.fillText(layout.xAxis[i].label, x, y1 + layout.ascender);
-  }
-
-  // draw the Y axis labels and grid lines
-  image.textAlign = 'right';
-  const x0 = layout.chart.left - layout.em / 3;
-  for (let i = 0; i < layout.yAxis.length; i++) {
-    const y = layout.plotY(layout.yAxis[i].value);
-
-    image.beginPath();
-    image.moveTo(x0, y);
-    image.lineTo(layout.chart.right, y);
-    image.stroke();
-
-    image.fillText(layout.yAxis[i].label, x0 - layout.em / 10, y + layout.em / 3);
-  }
+  drawXAxis(image, layout);
+  drawYAxis(image, layout);
 
   // draw the annotations
   image.strokeStyle = image.fillStyle = AnnotationStroke;
@@ -554,21 +589,8 @@ function impulseComparison(spec) {
     xv *= 2;
   }
 
-  // draw the Y axis labels and grid lines
-  image.strokeStyle = GridStroke;
   image.lineWidth = 1;
-  image.textAlign = 'right';
-  const x0 = layout.chart.left - layout.em / 3;
-  for (let i = 0; i < layout.yAxis.length; i++) {
-    const y = layout.plotY(layout.yAxis[i].value);
-
-    image.beginPath();
-    image.moveTo(x0, y);
-    image.lineTo(layout.chart.right, y);
-    image.stroke();
-
-    image.fillText(layout.yAxis[i].label, x0 - layout.em / 10, y + layout.em / 3);
-  }
+  drawYAxis(image, layout);
 
   // draw each motor's dot
   image.fillStyle = PointFill;
@@ -690,33 +712,8 @@ function thrustCurveComparison(spec) {
   image.textAlign = 'center';
   image.fillTextVert('Thrust (' + unit.description + ')', layout.ascender, (layout.chart.top + layout.chart.bottom) / 2);
 
-  // draw the X axis labels
-  image.strokeStyle = GridStroke;
-  image.textAlign = 'center';
-  const y1 = layout.chart.bottom + layout.em / 3;
-  for (let i = 0; i < layout.xAxis.length; i++) {
-    const x = layout.plotX(layout.xAxis[i].value);
-    image.beginPath();
-    image.moveTo(x, layout.chart.top);
-    image.lineTo(x, y1);
-    image.stroke();
-
-    image.fillText(layout.xAxis[i].label, x, y1 + layout.ascender);
-  }
-
-  // draw the Y axis labels and grid lines
-  image.textAlign = 'right';
-  const x0 = layout.chart.left - layout.em / 3;
-  for (let i = 0; i < layout.yAxis.length; i++) {
-    const y = layout.plotY(layout.yAxis[i].value);
-
-    image.beginPath();
-    image.moveTo(x0, y);
-    image.lineTo(layout.chart.right, y);
-    image.stroke();
-
-    image.fillText(layout.yAxis[i].label, x0 - layout.em / 10, y + layout.em / 3);
-  }
+  drawXAxis(image, layout);
+  drawYAxis(image, layout);
 
   // draw each thrust curve
   const labels = [];
@@ -893,11 +890,25 @@ function histogram(spec) {
   return image;
 }
 
+/**
+ * The range of values for a scatter plot axis to cover, with a margin so points are not on the edges.
+ * It starts at zero if the values come close, since that takes little room, and otherwise
+ * just below the lowest, so the points are not crowded together.
+ */
+function scatterRange(values) {
+  const min = Math.min(...values),
+        max = Math.max(...values),
+        margin = (max - min) * 0.05 || Math.abs(min) / 10 || 1;
+  return { min: min >= 0 && min < max / 4 ? 0 : min - margin, max: max + margin };
+}
+
 function scatter(spec) {
   if (spec == null || spec.points == null)
     return;
 
-  const em = 10;
+  // a motor without one of the statistics has no place on the plot
+  const points = spec.points.filter(pt => Number.isFinite(pt.x) && Number.isFinite(pt.y));
+
   let width, height;
   if (spec.width >= 1 && spec.height >= 1) {
     width = spec.width;
@@ -906,128 +917,80 @@ function scatter(spec) {
     width = DefaultWidth;
     height = DefaultHeight;
   }
+  const none = { min: 0, max: 1 },
+        xRange = points.length > 0 ? scatterRange(points.map(pt => pt.x)) : none,
+        yRange = points.length > 0 ? scatterRange(points.map(pt => pt.y)) : none;
   const layout = layoutGraph({
     width: width,
     height: height,
-    xMin: 0,
-    xMax: 1,
-    yMin: 0,
-    yMax: 1,
+    xMin: xRange.min,
+    xMax: xRange.max,
+    yMin: yRange.min,
+    yMax: yRange.max,
+    em: 10,
+    divisions: 7,
+    exact: true,
   });
-  let y0 = 0, y1 = height - 0.5, x0 = 0.5, x1 = width;
-  if (spec.title)
-    y0 = em * 1.5;
-  if (spec.xLegend)
-    y1 -= em + layout.descender;
-  if (spec.yLegend)
-    x0 += em + layout.descender;
+  const chart = layout.chart;
 
   const image = new svg.Image(width, height);
-  image.font = em + 'px Helvetica';
+  image.font = layout.em + 'px Helvetica';
 
   // fill the chart area
   image.fillStyle = ChartFill;
-  image.fillRect(x0, y0, width - x0, y1 - y0);
+  image.fillRect(chart.left, chart.top, chart.width, chart.height);
 
   // draw the title and copyright
   image.fillStyle = TitleFill;
   if (spec.title) {
     image.textAlign = 'left';
-    image.fillText(spec.title, x0, layout.ascender);
+    image.fillText(spec.title, chart.left, layout.ascender);
   }
   image.textAlign = 'right';
-  image.fillText(copyright(), x1, layout.ascender);
+  image.fillText(copyright(), width, layout.ascender);
 
-  // draw the X axis legend
-  if (spec.xLegend) {
-    image.textAlign = 'center';
-    image.fillText(spec.xLegend, (layout.chart.left + layout.chart.right) / 2, height - layout.descender);
+  // draw the axis legends
+  image.textAlign = 'center';
+  if (spec.xLegend)
+    image.fillText(spec.xLegend, (chart.left + chart.right) / 2, height - layout.descender);
+  if (spec.yLegend)
+    image.fillTextVert(spec.yLegend, layout.ascender, (chart.top + chart.bottom) / 2);
+
+  // draw the axis values, kept faint so the points stand out
+  if (points.length > 0) {
+    image.fillStyle = AxisFill;
+    image.lineWidth = AnnotationWidth;
+    drawXAxis(image, layout);
+    drawYAxis(image, layout);
+    image.strokeRect(chart.left, chart.top, chart.width, chart.height);
   }
 
-  // draw the Y axis legend
-  if (spec.yLegend) {
-    image.textAlign = 'center';
-    image.fillTextVert(spec.yLegend, layout.ascender, (layout.chart.top + layout.chart.bottom) / 2);
-  }
+  // sort by x value to allow clicking on dot
+  points.sort((a, b) => a.x - b.x).forEach(pt => {
+    const x = layout.plotX(pt.x),
+          y = layout.plotY(pt.y);
 
-  // draw chart border
-  image.strokeStyle = '#ccc';
-  image.moveTo(x0, y0);
-  image.lineTo(x0, y1);
-  image.lineTo(width, y1);
-  image.stroke();
+    if (pt.link)
+      image.beginA(pt.link);
 
-  // draw the points
-  if (spec.points && spec.points.length > 0) {
-    // sort by x value to allow clicking on dot
-    spec.points.sort((a, b) => {
-      if (a.x < b.x)
-        return -1;
-      if (a.x > b.x)
-        return 1;
-      return 0;
-    });
+    // draw the dot
+    image.fillStyle = PointFill;
+    image.lineWidth = PointWidth;
+    image.strokeStyle = CurveStroke;
+    image.fillCircle(x, y, PointRadius);
+    image.strokeCircle(x, y, PointRadius);
 
-    // make space for labels
-    x0 += PointPad;
-    x1 -= PointPad;
-    y0 += PointPad;
-    y1 -= PointPad;
-
-    let minX = 0, minY = 0, maxX = 0, maxY = 0;
-    spec.points.forEach((pt, i) => {
-      if (i === 0) {
-        minX = maxX = pt.x;
-        minY = maxY = pt.y;
-      } else {
-        minX = Math.min(pt.x, minX);
-        minY = Math.min(pt.y, minY);
-        maxX = Math.max(pt.x, maxX);
-        maxY = Math.max(pt.y, maxY);
-      }
-    });
-    if (minX >= maxX) {
-      minX -= 1;
-      maxX += 1;
+    // draw the label, on the left if there might not be room on the right
+    if (pt.label) {
+      const onLeft = x > chart.right - chart.width / 10;
+      image.fillStyle = LabelFill;
+      image.textAlign = onLeft ? 'right' : 'left';
+      image.fillText(pt.label, onLeft ? x - PointPad : x + PointPad, y + layout.em / 3);
     }
-    const scaleX = (x1 - x0) / (maxX - minX);
-    if (minY >= maxY) {
-      minY -= 1;
-      maxY += 1;
-    }
-    const scaleY = (y1 - y0) / (maxY - minY);
 
-    image.textAlign = 'center';
-    spec.points.forEach(pt => {
-      const x = x0 + (pt.x - minX) * scaleX;
-      const y = y1 - (pt.y - minY) * scaleY;
-
-      if (pt.link)
-        image.beginA(pt.link);
-
-      // draw the dot
-      image.fillStyle = PointFill;
-      image.lineWidth = PointWidth;
-      image.strokeStyle = CurveStroke;
-      image.fillCircle(x, y, PointRadius);
-      image.strokeCircle(x, y, PointRadius);
-
-      // draw the label
-      if (pt.label) {
-        image.fillStyle = LabelFill;
-        if (x > layout.chart.right - layout.chart.width / 10) {
-          image.textAlign = 'right';
-          image.fillText(pt.label, x - PointPad, y + layout.em / 3);
-        } else {
-          image.textAlign = 'left';
-          image.fillText(pt.label, x + PointPad, y + layout.em / 3);
-        }
-      }
-
-      if (pt.link)
-        image.endA();
-    });
-  }
+    if (pt.link)
+      image.endA();
+  });
 
   return image;
 }
@@ -1201,9 +1164,9 @@ module.exports = {
    * @param {object} spec chart information
    * @param {number} spec.width target image width
    * @param {height} spec.height target image width
-   * @param {object} spec.xLegend X axis legend
-   * @param {object} spec.yLegend Y axis legend
-   * @param {object[]} spec.points data points to chart
+   * @param {string} [spec.xLegend] X axis legend, with the unit of the X values
+   * @param {string} [spec.yLegend] Y axis legend, with the unit of the Y values
+   * @param {object[]} spec.points data points to chart; any without finite values are left out
    * @param {number} spec.points.x X value
    * @param {number} spec.points.y Y value
    * @param {string} spec.points.label point label

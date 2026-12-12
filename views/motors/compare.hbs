@@ -5,14 +5,6 @@ img.chart, svg {
   width: 100%;
   height: auto;
 }
-table.stats th {
-  font-weight: normal;
-  padding-right: 0.8em;
-  text-align: left;
-}
-.popover .arrow {
-  display: none;
-}
 </style>
 
 <p>
@@ -31,10 +23,13 @@ motors for comparison.
 You need at least two motors to compare.
 {{/unless}}
 {{/if}}
+{{#unless canCompare}}
 <br/>
 Use the <b>Add Motor</b> button to select more motors.
+{{/unless}}
 </p>
 
+{{#unless canCompare}}
 <form name="compare" method="get" action="/motors/compare.html">
 <table id="motor-list" class="table table-bordered">
   <thead>
@@ -107,8 +102,17 @@ $(document).ready(function() {
   updateActions();
 });
 </script>
+{{/unless}}
 
 {{#if canCompare}}
+<div class="row">
+  <div class="col-md-12">
+    <h2>Thrust Curve Overlay</h2>
+    {{#if thrustCurveImg}}
+    <img class="chart" id="thrustCurve" src="{{thrustCurveImg}}" />
+    {{/if}}
+  </div>
+</div>
 <div class="row">
   <div class="col-md-6">
     <h2>Burn Time vs Impulse</h2>
@@ -120,14 +124,6 @@ $(document).ready(function() {
     <h2>Avg Thrust vs Impulse</h2>
     {{#if impulseAvgThrustImg}}
     <img class="chart" id="impulseAvgThrust" src="{{impulseAvgThrustImg}}" />
-    {{/if}}
-  </div>
-</div>
-<div class="row">
-  <div class="col-md-12">
-    <h2>Thrust Curve Overlay</h2>
-    {{#if thrustCurveImg}}
-    <img class="chart" id="thrustCurve" src="{{thrustCurveImg}}" />
     {{/if}}
   </div>
 </div>
@@ -161,7 +157,8 @@ $(document).ready(function() {
   {{/each}}
   </tbody>
 </table>
-<p>Choose two or more motors from the list to <a id="compare" href="#">Compare again</a>.</p>
+<p class="hidden-print">Choose two or more motors from the list to <a id="compare" href="#">Compare again</a>.</p>
+<p class="hidden-print"><button type="button" class="btn btn-default" id="add-motor">Add Motor</button></p>
 
 <script type="text/javascript">
 const Motors = {
@@ -238,17 +235,7 @@ function clickMotor(e) {
 }
 
 inlineSVG('#impulseBurnTime, #impulseAvgThrust, #thrustCurve', function(svg) {
-  svg.find('g.motor-point, g.motor-curve')
-     .removeAttr('title')
-     .css('cursor', 'pointer')
-     .popover({
-       container: 'body',
-       trigger: 'hover',
-       html: true,
-       delay: 50,
-       title: popoverTitle,
-       content: popoverContent,
-     })
+  graphPopovers(svg.find('g.motor-point, g.motor-curve').removeAttr('title'), popoverTitle, popoverContent)
      .on('show.bs.popover', hoverMotor)
      .on('hide.bs.popover', leaveMotor)
      .click(clickMotor);
@@ -258,5 +245,9 @@ setupTable('#motor-details', {
   order: [[4, 'asc']],
   bPaginate: false
 }, setupMotorChoices);
+
+$('#add-motor').click(() => {
+  selectMotor((mfr, desig, id) => openMotors('/motors/compare.html', [...Object.keys(Motors), id]));
+});
 </script>
 {{/if}}

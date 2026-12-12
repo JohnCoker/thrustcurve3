@@ -22,41 +22,98 @@ img.chart, svg.chart {
   width: 100%;
   height: auto;
 }
+div.axes {
+  margin: 1em 0;
+  padding: 0.75em 1em;
+  background-color: #f5f5f5;
+  border-radius: 4px;
+}
+div.axes label {
+  margin-right: 0.5em;
+}
+div.axes button {
+  margin: 0 1em;
+}
+@media (max-width: 767px) {
+  div.axes button {
+    display: block;
+    margin: 0 auto;
+  }
+  div.axes .form-group:last-child {
+    margin-bottom: 0;
+  }
+}
 </style>
 
-<p>
-Compare 
-<select name="y-axis">
-  {{#each stats}}
-  <option {{#if first}}selected{{/if}}>{{label}}
-  {{/each}}
-</select>
-(Y) to
-<select name="x-axis">
-  {{#each stats}}
-  <option {{#if second}}selected{{/if}}>{{label}}
-  {{/each}}
-</select>
-(X).
-</p>
+<div class="axes form-inline hidden-print">
+  <div class="form-group">
+    <label for="y-axis" class="control-label">Vertical (Y)</label>
+    <select id="y-axis" name="y-axis" class="form-control" autocomplete="off">
+      {{#each stats}}
+      <option {{#if first}}selected{{/if}}>{{label}}</option>
+      {{/each}}
+    </select>
+  </div>
+  <button type="button" id="swap-axes" class="btn btn-default" title="swap axes" aria-label="swap axes"><i class="fa fa-exchange"></i></button>
+  <div class="form-group">
+    <label for="x-axis" class="control-label">Horizontal (X)</label>
+    <select id="x-axis" name="x-axis" class="form-control" autocomplete="off">
+      {{#each stats}}
+      <option {{#if second}}selected{{/if}}>{{label}}</option>
+      {{/each}}
+    </select>
+  </div>
+</div>
 
 <p class="chart">
 <img class="chart" src="{{chartLink}}?y={{firstStat.label}}&x={{secondStat.label}}" />
 </p>
+
+<div id="point-stats" class="hidden">
+{{#each points}}
+  <div data-link="{{detailsLink}}" data-title="{{motorFullName manufacturer motor}}">
+    <table class="stats">
+      {{#each stats}}
+      <tr><th>{{label}}:</th><td>{{value}}</td></tr>
+      {{/each}}
+    </table>
+    <small>click point for run details</small>
+  </div>
+{{/each}}
+</div>
 
 <p>
 Back to the <a href="{{summaryLink}}">summary results</a>.
 </p>
 
 <script type="text/javascript">
-$(document).ready(function() {
-  $('select').on('change', function(e) {
-    let x = $('select[name=x-axis]').val(),
-        y = $('select[name=y-axis]').val();
-        url = "{{chartLink}}?x=" + encodeURIComponent(x) + '&y=' + encodeURIComponent(y);
-    $('p.chart').empty().append('<img class="chart" src="' + url + '"/>');
-    inlineSVG('img.chart');
+function pointStats(point) {
+  const link = $(point).attr('href');
+  return $('#point-stats > div').filter(function() {
+    return $(this).data('link') === link;
   });
-  inlineSVG('img.chart');
+}
+
+function showPlot() {
+  inlineSVG('img.chart', svg => graphPopovers(svg.find('a'), function() {
+    return pointStats(this).data('title');
+  }, function() {
+    return pointStats(this).children().clone();
+  }, 'auto right'));
+}
+
+function changePlot() {
+  const axes = $.param({ x: $('#x-axis').val(), y: $('#y-axis').val() });
+  $('p.chart').empty().append($('<img class="chart"/>').attr('src', '{{chartLink}}?' + axes));
+  showPlot();
+}
+
+$('#x-axis, #y-axis').on('change', changePlot);
+$('#swap-axes').on('click', function() {
+  const x = $('#x-axis').val();
+  $('#x-axis').val($('#y-axis').val());
+  $('#y-axis').val(x);
+  changePlot();
 });
+showPlot();
 </script>

@@ -1,19 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="none">
- <rect x="12.9" y="15" width="387.1" height="272.1" fill="white" stroke="none" />
- <text x="12.9" y="9.6" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">Results</text>
- <text x="400" y="9.6" text-anchor="end" fill="black" font-size="10px" font-family="Helvetica">© ThrustCurve.org 2026</text>
- <text x="216.05" y="297.6" text-anchor="middle" fill="black" font-size="10px" font-family="Helvetica">Altitude</text>
- <text x="9.6" y="144" transform="rotate(-90 9.6,144)" text-anchor="middle" fill="black" font-size="10px" font-family="Helvetica">Velocity</text>
- <polyline points="12.9,15 12.9,287.1 400,287.1" stroke-width="1" stroke="#ccc" fill="none" />
+ <rect x="30" y="13" width="360.25" height="264" fill="white" stroke="none" />
+ <text x="30" y="8" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">Results</text>
+ <text x="400" y="8" text-anchor="end" fill="black" font-size="10px" font-family="Helvetica">© ThrustCurve.org 2026</text>
+ <text x="210.13" y="298" text-anchor="middle" fill="black" font-size="10px" font-family="Helvetica">Altitude</text>
+ <text x="8" y="145" transform="rotate(-90 8,145)" text-anchor="middle" fill="black" font-size="10px" font-family="Helvetica">Velocity</text>
+ <polyline points="46.38,13 46.38,280.33" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="46.38" y="288.33" text-anchor="middle" fill="#666" font-size="10px" font-family="Helvetica">1.0</text>
+ <polyline points="128.25,13 128.25,280.33" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="128.25" y="288.33" text-anchor="middle" fill="#666" font-size="10px" font-family="Helvetica">1.5</text>
+ <polyline points="210.13,13 210.13,280.33" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="210.13" y="288.33" text-anchor="middle" fill="#666" font-size="10px" font-family="Helvetica">2.0</text>
+ <polyline points="292,13 292,280.33" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="292" y="288.33" text-anchor="middle" fill="#666" font-size="10px" font-family="Helvetica">2.5</text>
+ <polyline points="373.88,13 373.88,280.33" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="373.88" y="288.33" text-anchor="middle" fill="#666" font-size="10px" font-family="Helvetica">3.0</text>
+ <polyline points="26.67,265 390.25,265" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="25.67" y="268.33" text-anchor="end" fill="#666" font-size="10px" font-family="Helvetica">10</text>
+ <polyline points="26.67,185 390.25,185" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="25.67" y="188.33" text-anchor="end" fill="#666" font-size="10px" font-family="Helvetica">20</text>
+ <polyline points="26.67,105 390.25,105" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="25.67" y="108.33" text-anchor="end" fill="#666" font-size="10px" font-family="Helvetica">30</text>
+ <polyline points="26.67,25 390.25,25" stroke-width="0.5" stroke="#aaa" fill="none" />
+ <text x="25.67" y="28.33" text-anchor="end" fill="#666" font-size="10px" font-family="Helvetica">40</text>
+ <rect x="30" y="13" width="360.25" height="264" stroke-width="0.5" stroke="#aaa" fill="none" />
  <a href="/motors/a/">
-  <circle cx="18.9" cy="281.1" r="4" fill="white" stroke="none" />
-  <circle cx="18.9" cy="281.1" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
-  <text x="24.9" y="285.1" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">A</text>
+  <circle cx="46.38" cy="265" r="4" fill="white" stroke="none" />
+  <circle cx="46.38" cy="265" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+  <text x="52.38" y="268.33" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">A</text>
  </a>
- <circle cx="206.45" cy="21" r="4" fill="white" stroke="none" />
- <circle cx="206.45" cy="21" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
- <text x="212.45" y="25" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">B</text>
- <circle cx="394" cy="107.7" r="4" fill="white" stroke="none" />
- <circle cx="394" cy="107.7" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
- <text x="388" y="111.7" text-anchor="end" fill="black" font-size="10px" font-family="Helvetica">C</text>
+ <circle cx="210.13" cy="25" r="4" fill="white" stroke="none" />
+ <circle cx="210.13" cy="25" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+ <text x="216.13" y="28.33" text-anchor="start" fill="black" font-size="10px" font-family="Helvetica">B</text>
+ <circle cx="373.88" cy="105" r="4" fill="white" stroke="none" />
+ <circle cx="373.88" cy="105" r="4" stroke-width="2" stroke="#9e1a20" fill="none" />
+ <text x="367.88" y="108.33" text-anchor="end" fill="black" font-size="10px" font-family="Helvetica">C</text>
 </svg>

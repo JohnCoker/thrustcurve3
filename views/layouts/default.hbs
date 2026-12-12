@@ -16,19 +16,15 @@
     <link rel="stylesheet" href="/stylesheets/dataTables.fontAwesome.css" />
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.5.0/css/font-awesome.min.css" />
     <link rel="stylesheet" href="/stylesheets/main.css?v={{mainCssVersion}}" />
-    <!--[if lt IE 9]>
-      <script src="https://oss.maxcdn.com/html5shiv/3.7.2/html5shiv.min.js"></script>
-      <script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
-    <![endif]-->
   </head>
   <body>
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
+    {{!-- public/ is cached for a month, so change the version here when upgrading a library --}}
+    <script src="/javascripts/jquery.min.js?v=3.8.0"></script>
     <script src="/javascripts/bootstrap.min.js"></script>
-    <script src="/javascripts/underscore-min.js"></script>
-    <script src="/javascripts/jquery.dataTables.min.js"></script>
-    <script src="/javascripts/dataTables.bootstrap.min.js"></script>
+    <script src="/javascripts/underscore-min.js?v=1.13.8"></script>
+    <script src="/javascripts/jquery.dataTables.min.js?v=1.13.11"></script>
+    <script src="/javascripts/dataTables.bootstrap.min.js?v=1.13.11"></script>
     <script src="/javascripts/bootstrap-validator.min.js"></script>
-    <script src="/javascripts/ckeditor/ckeditor.js"></script>
     {{#if preferences}}
     <script type="text/javascript">window.$tcprefs = {{json preferences}};</script>
     {{/if}}

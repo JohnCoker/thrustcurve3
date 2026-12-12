@@ -528,6 +528,73 @@ describe("graphs structure", function() {
       withinCanvas(root);
     });
 
+    function axesFor(xs) {
+      return axes(parse(graphs.scatter({ points: xs.map(x => ({ x, y: x })), width: 600, height: 450 })));
+    }
+
+    it("points are at their values on the axes", function() {
+      const data = [{ x: 312, y: 41.5 }, { x: 655, y: 88 }, { x: 480, y: 60.25 }];
+      const root = parse(graphs.scatter({ points: data.slice(), width: 600, height: 450 }));
+      const a = axes(root);
+      const dots = find(root, 'circle').filter(c => c.attributes.fill === 'none');
+      data.sort((p, q) => p.x - q.x).forEach((pt, i) => {
+        expect(Number(dots[i].attributes.cx)).toBeCloseTo(a.x(pt.x), 6);
+        expect(Number(dots[i].attributes.cy)).toBeCloseTo(a.y(pt.y), 6);
+      });
+    });
+
+    // the values at the edges of the chart, from the box drawn around it
+    function rangeFor(xs) {
+      const root = parse(graphs.scatter({ points: xs.map(x => ({ x, y: x })), width: 600, height: 450 }));
+      const box = find(root, 'rect').find(r => r.attributes.stroke === GridStroke).attributes;
+      const a = axes(root);
+      const perPixel = (a.x.max - a.x.min) / (a.x(a.x.max) - a.x(a.x.min));
+      const min = a.x.min - (a.x(a.x.min) - Number(box.x)) * perPixel;
+      return { min, max: min + Number(box.width) * perPixel };
+    }
+
+    it("axes have a few round values", function() {
+      [[300, 310], [40, 105], [0.31, 0.42], [900, 14000], [1450, 3520], [390, 1001], [5, 5], [0, 0]].forEach(xs => {
+        const a = axesFor(xs);
+        [a.xLabels, a.yLabels].forEach(labels => {
+          expect(labels.length).toBeGreaterThan(1);
+          expect(labels.length).toBeLessThan(9);
+        });
+      });
+      expect(axesFor([1450, 3520]).yLabels.map(l => l.value)).toEqual([1500, 2000, 2500, 3000, 3500]);
+    });
+
+    it("axes fit the data with a small margin", function() {
+      [[300, 310], [1450, 3520], [390, 1001]].forEach(([min, max]) => {
+        const range = rangeFor([min, max]);
+        expect((min - range.min) / (max - min)).toBeCloseTo(0.05, 6);
+        expect((range.max - max) / (max - min)).toBeCloseTo(0.05, 6);
+      });
+    });
+
+    it("axes start at zero only if the data comes close", function() {
+      expect(rangeFor([20, 100]).min).toBeCloseTo(0, 6);
+      expect(rangeFor([60, 100]).min).toBeCloseTo(58, 6);
+    });
+
+    it("axis values only have the decimals they need", function() {
+      function labels(xs) {
+        const root = parse(graphs.scatter({ points: xs.map(x => ({ x, y: x })), width: 600, height: 450 }));
+        return texts(root).filter((t, i, all) => isNumber(t) && all.indexOf(t) === i);
+      }
+      expect(labels([100, 1600])).toEqual(['0', '250', '500', '750', '1000', '1250', '1500']);
+      expect(labels([1, 16])).toEqual(['0.0', '2.5', '5.0', '7.5', '10.0', '12.5', '15.0']);
+      expect(labels([10, 160])).toEqual(['0', '25', '50', '75', '100', '125', '150']);
+    });
+
+    it("leaves out points without a value", function() {
+      const root = parse(graphs.scatter({ points: [
+        { x: 1, y: 2 }, { x: undefined, y: 2 }, { x: 1, y: null }, { x: NaN, y: 1 }, { x: 3, y: Infinity }, { x: 2, y: 3 },
+      ] }));
+      expect(find(root, 'circle').length).toBe(4);
+      withinCanvas(root);
+    });
+
     it("a single point", function() {
       const root = parse(graphs.scatter({ points: [{ x: 5, y: 5 }] }));
       expect(find(root, 'circle').length).toBe(2);
@@ -537,6 +604,7 @@ describe("graphs structure", function() {
     it("no points", function() {
       const root = parse(graphs.scatter({ points: [] }));
       expect(find(root, 'circle').length).toBe(0);
+      expect(texts(root)).toEqual(['© ThrustCurve.org 2026']);
     });
 
     it("send", function() {

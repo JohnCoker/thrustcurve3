@@ -136,8 +136,20 @@ td.number {
 .dataTable td.number {
   padding-right: 1.25em;
 }
+/* DataTables sets a width in pixels from the longest values, which can be wider than a phone */
+table.dataTable.table {
+  width: 100% !important;
+}
 table.dataTable thead th.sorting:after {
   color: black;
+}
+/* a sorted column also has the "sorting" class, so undo what makes the arrows on the others small and faint */
+table.dataTable thead th.sorting_asc:after,
+table.dataTable thead th.sorting_desc:after {
+  color: inherit;
+  font-size: inherit;
+  opacity: 0.5;
+  padding-top: 0;
 }
 table td img.trend {
   width: 16px;
@@ -224,6 +236,14 @@ a.favorite i.fa {
   margin-left: 0.25em;
 }
 
+table.stats th {
+  font-weight: normal;
+  padding-right: 0.8em;
+  text-align: left;
+}
+.popover .arrow {
+  display: none;
+}
 .popover-content td:first-child {
   padding-right: 0.5em;
 }
@@ -360,7 +380,11 @@ blockquote.important > i.fa {
   th.hidden-xs, td.hidden-xs {
     display: table-cell !important;
   }
-  .hidden-xs.hidden-print {
+  .hidden-print, .hidden-xs.hidden-print {
+    display: none !important;
+  }
+  /* columns of check boxes, buttons and links, which do nothing on paper */
+  th.action, td.action {
     display: none !important;
   }
   .hidden-sm {

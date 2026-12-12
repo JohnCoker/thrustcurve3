@@ -15,7 +15,7 @@
       <td><a href="{{simfileLink this}}">{{format}}</td>
       <td><a href="{{motorLink _motor}}">{{motorFullName _motor}}</a></td>
       <td><a href="{{contributorLink _contributor}}">{{_contributor.name}}</a></td>
-      <td>{{formatDate updatedAt}}</td>
+      <td data-sort="{{formatSort updatedAt}}">{{formatDate updatedAt}}</td>
     </tr>
   {{/each}}
   </tbody>
@@ -43,7 +43,7 @@ setupTable('#simfiles', {
       <td><a href="{{motorLink this}}">{{motorFullName this}}</a></td>
       <td>{{type}}</td>
       <td data-sort="{{formatSort diameter}}" class="number">{{formatMMT diameter}}</td>
-      <td>{{formatDate updatedAt}}</td>
+      <td data-sort="{{formatSort updatedAt}}">{{formatDate updatedAt}}</td>
     </tr>
   {{/each}}
   </tbody>

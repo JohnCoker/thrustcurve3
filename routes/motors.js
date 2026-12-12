@@ -1121,11 +1121,19 @@ const comp_impulseBurnTimeImg = '/motors/compare-impulseBurnTime.svg',
       comp_impulseAvgThrustImg = '/motors/compare-impulseAvgThrust.svg',
       comp_thrustCurveImg = '/motors/compare-thrustCurve.svg';
 
-function compare(req, res, ids) {
-  if (typeof ids === 'string') {
-    ids = ids.trim().split(/ *, */);
-  }
-  if (Array.isArray(ids) && ids.length > 0) {
+/**
+ * Get the motors to compare or merge from the "motors" parameter, which may be repeated or a comma-separated list.
+ * Any over the most allowed are ignored.
+ */
+function chosenMotorIds(req) {
+  const { motors } = req.method === 'POST' ? req.body : req.query;
+  const ids = typeof motors === 'string' ? motors.trim().split(/ *, */) : motors || [];
+  return ids.filter(id => id !== '').slice(0, req.app.locals.maxMotorChoices);
+}
+
+function compare(req, res) {
+  const ids = chosenMotorIds(req);
+  if (ids.length > 0) {
     const oids = [];
     const mids = [];
     ids.forEach(id => {
@@ -1175,15 +1183,15 @@ function compare(req, res, ids) {
   }
 }
 router.get('/motors/compare.html', function(req, res, next) {
-  compare(req, res, req.query.motors);
+  compare(req, res);
 });
 router.post('/motors/compare.html', function(req, res, next) {
-  compare(req, res, req.body.motors);
+  compare(req, res);
 });
 
 router.get(comp_impulseBurnTimeImg, function(req, res, next) {
-  const ids = req.query.motors;
-  if (ids && ids.length > 0) {
+  const ids = chosenMotorIds(req);
+  if (ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName impulseClass totalImpulse burnTime').exec(req.success(function(motors) {
       graphs.sendImpulseComparison(res, {
         motors: motors,
@@ -1196,8 +1204,8 @@ router.get(comp_impulseBurnTimeImg, function(req, res, next) {
 });
 
 router.get(comp_impulseAvgThrustImg, function(req, res, next) {
-  const ids = req.query.motors;
-  if (ids && ids.length > 0) {
+  const ids = chosenMotorIds(req);
+  if (ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName impulseClass totalImpulse avgThrust').exec(req.success(function(motors) {
       graphs.sendImpulseComparison(res, {
         motors: motors,
@@ -1210,8 +1218,8 @@ router.get(comp_impulseAvgThrustImg, function(req, res, next) {
 });
 
 router.get(comp_thrustCurveImg, function(req, res, next) {
-  const ids = req.query.motors;
-  if (ids && ids.length > 0) {
+  const ids = chosenMotorIds(req);
+  if (ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName burnTime').exec(req.success(function(motors) {
       req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: guiderun.NewestFirst }).exec(req.success(function(simfiles) {
         for (let i = 0; i < motors.length; i++) {
@@ -1241,17 +1249,13 @@ function merge(req, res, params, submit) {
 
   // collect the inputs
   const inputs = [];
-  if (params.motors != null && params.motors.length > 0) {
-    if (Array.isArray(params.motors)) {
-      params.motors.forEach(id => {
-        if (req.db.isId(id))
-          inputs.push({ motorId: id, count: 1, offset: 0 });
-      });
-    } else if (req.db.isId(params.motors)) {
-      inputs.push({ motorId: params.motors, count: 1, offset: 0 });
-    }
+  const motorIds = chosenMotorIds(req);
+  if (motorIds.length > 0) {
+    motorIds.filter(id => req.db.isId(id))
+            .forEach(id => inputs.push({ motorId: id, count: 1, offset: 0 }));
   } else {
-    const count = parseInt(params.count) || 100;
+    const max = req.app.locals.maxMotorChoices;
+    const count = Math.min(parseInt(params.count) || max, max);
     for (let i = 0; i <= count; i++) {
       const id = params['motor' + i.toFixed()];
       if (req.db.isId(id)) {

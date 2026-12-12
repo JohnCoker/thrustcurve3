@@ -92,34 +92,6 @@ ul.trail li.current .name {
 setupTable('#motor-list', {
   order: [[4, 'asc']],
   bPaginate: false
-});
-$('#select-all').click(function(e) {
-  let all = $(this);
-  let state = all.is(':checked');
-  $('#motor-list td input[name=select]').each(function() {
-    $(this).prop('checked', state);
-  });
-});
-$('#motor-list td input[name=select]').click(function(e) {
-  if (!$(this).is(':checked'))
-    $('#select-all').prop('checked', false);
-});
-$('#compare').click(function(e) {
-  e.preventDefault();
-  let motors = '', count = 0;
-  $('#motor-list td input[name=select]').each(function() {
-    let checkbox = $(this);
-    if (checkbox.is(':checked')) {
-      if (motors !== '')
-        motors += '&';
-      motors += 'motors=' + checkbox.val();
-      count++;
-    }
-  });
-  if (count < 2)
-    window.alert('Choose two or more motors from the list above.');
-  else
-    window.location = '/motors/compare.html?' + motors;
-});
+}, setupMotorChoices);
 </script>
 {{/if}}

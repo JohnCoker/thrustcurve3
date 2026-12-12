@@ -357,75 +357,12 @@ $(document).ready(function(e) {
 (<span class="chosen">none</span> chosen).
 </p>
 <script type="text/javascript">
-let dataTable;
 setupTable('#result-list', {
   order: [[5, 'asc']],
   expand: true
-}, dt => {
-  dataTable = dt;
-});
-function chosenIds() {
-  let ids = new Set();
-  dataTable.rows().every(function() {
-    const row = $(this.node())
-    const checkbox = row.find('td input[name=select]');
-    if (checkbox.is(':checked'))
-      ids.add(checkbox.closest('tr').data('id'));
-  });
-  return ids;
-}
-function updateChosen() {
-  const count = chosenIds().size;
-  let s;
-  if (count > 1)
-    s = count.toFixed();
-  else if (count === 1)
-    s = 'one';
-  else
-    s = 'none';
-  $('span.chosen').text(s);
-}
-$('#select-all').click(function(e) {
-  let all = $(this);
-  let state = all.is(':checked');
-  $('#result-list td input[name=select]').each(function() {
-    $(this).prop('checked', state);
-  });
-  updateChosen();
-});
-$('#result-list td input[name=select]').click(function(e) {
-  if (!$(this).is(':checked'))
-    $('#select-all').prop('checked', false);
-  updateChosen();
-});
-$('#compare').click(function(e) {
-  e.preventDefault();
-  let motors = '', count = 0;
-  for (let id of chosenIds()) {
-    if (count > 0)
-       motors += '&';
-    motors += 'motors=' + id;
-    count++;
-  }
-  if (count < 2)
-    window.alert('Choose two or more motors from the list above.');
-  else
-    window.location = '/motors/compare.html?' + motors;
-});
-$('#merge').click(function(e) {
-  e.preventDefault();
-  let query = '', count = 0;
-  for (let id of chosenIds()) {
-    count++;
-    if (query !== '')
-      query += '&';
-    query += 'motor' + count.toFixed() + '=' + id;
-  }
-  if (count < 1)
-    window.alert('Choose one or more motors from the list above.');
-  else
-    window.location = '/motors/merge.html?' + query;
-});
+}, dt => setupMotorChoices(dt, count => {
+  $('span.chosen').text(['none', 'one'][count] || count);
+}));
 </script>
 {{/if}}
 

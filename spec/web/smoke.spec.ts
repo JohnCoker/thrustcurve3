@@ -63,6 +63,9 @@ const isPost = (load: Load) => [load.form, load.multipart, load.data].some(body 
 /** Whether this is an HTML page at its own address, not a form, download, redirect or failure. */
 const isPage = (load: Load) => !isPost(load) && load.type == null && load.status == null && typeof load.to !== 'string';
 
+/** Query with a number of motors to compare or merge. */
+const motorsQuery = (count: number) => Array(count).fill(`motors=${Motor}`).join('&');
+
 const infoPages = ['background', 'certification', 'contribute', 'glossary', 'motorstats',
                    'raspformat', 'simulation', 'simulators', 'tctracer'];
 
@@ -183,6 +186,10 @@ const visitorLoads: Load[] = [
            `/motors/guide/${GuideId}/compare/${OtherMotor}/unknown.svg`, '/outbox/download/motors.eng',
            '/outbox/download/motors.unknown', '/outbox/set/Estes.unknown', '/outbox/set/Unknown.eng'),
   ...fails(400, '/motors/compare-impulseBurnTime.svg', '/motors/compare-impulseAvgThrust.svg', '/motors/compare-thrustCurve.svg'),
+  // motors over the limit are ignored
+  { path: `/motors/compare.html?${motorsQuery(100)}&motors=${OtherMotor}`, contains: 'You need at least two motors to compare.' },
+  { path: `/motors/merge.html?${motorsQuery(101)}`, contains: 'You selected 100 motors to merge.' },
+  { path: `/motors/merge.html?count=101&motor101=${Motor}`, contains: "You haven't selected any motors to merge." },
   redirect('/motors/Estes/Unknown/', '/motors/search.html'),
   redirect('/motors/Unknown/C6/', '/motors/search.html'),
   redirect('/manufacturers/Unknown/details.html', '/manufacturers/'),

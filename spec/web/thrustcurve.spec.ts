@@ -173,6 +173,76 @@ test.describe('search', () => {
     await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
     await expect(page.locator('#result-list_info')).toContainText(/of 35 entries/);
   });
+
+  test('choose motors on every page of the results', async ({ page }) => {
+    await page.goto('/motors/search.html?length=300&length=400');
+    const all = page.locator('#select-all');
+    const chosen = page.locator('span.chosen');
+    const firstBox = page.locator('#result-list tbody input').first();
+    const filter = page.locator('#result-list_filter input');
+    await expect(chosen).toHaveText('none');
+    await all.check();
+    await expect(chosen).toHaveText('35');
+
+    await page.locator('.dataTables_paginate').getByRole('link', { name: '2', exact: true }).click();
+    await expect(firstBox).toBeChecked();
+    await firstBox.uncheck();
+    await expect(all).toBeChecked({ indeterminate: true });
+    await expect(chosen).toHaveText('34');
+
+    // when motors are only chosen on another page, all chooses the rest before it chooses none
+    await all.click();
+    await expect(chosen).toHaveText('35');
+    await all.click();
+    await expect(chosen).toHaveText('none');
+    await expect(all).not.toBeChecked();
+    await expect(all).toHaveJSProperty('indeterminate', false);
+    await firstBox.check();
+    await page.locator('.dataTables_paginate').getByRole('link', { name: '1', exact: true }).click();
+    await expect(firstBox).not.toBeChecked();
+    await expect(all).toBeChecked({ indeterminate: true });
+    await all.click();
+    await expect(chosen).toHaveText('35');
+
+    // with a filter, all is only the motors that match
+    await filter.fill('reload');
+    await expect(page.locator('#result-list_info')).toContainText('of 28 entries');
+    await expect(all).toBeChecked();
+    await all.uncheck();
+    await expect(chosen).toHaveText('7');
+    await filter.fill('');
+    await expect(all).toBeChecked({ indeterminate: true });
+
+    await all.click();
+    await expect(chosen).toHaveText('35');
+    await page.locator('#compare').click();
+    await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
+    await expect(page.locator('#motor-details tbody tr')).toHaveCount(35);
+    await expect(page.locator('svg#thrustCurve')).toBeVisible();
+
+    await page.goto('/motors/search.html?length=300&length=400');
+    await all.check();
+    await page.locator('#merge').click();
+    await expect(page).toHaveTitle(/Merge Motors • ThrustCurve/);
+    await expect(page.locator('form[name="merge"] tbody tr')).toHaveCount(35);
+  });
+
+  test('choosing too few or too many motors to compare', async ({ page }) => {
+    const alerts: string[] = [];
+    page.on('dialog', dialog => {
+      alerts.push(dialog.message());
+      return dialog.accept();
+    });
+    await page.goto('/motors/search.html?manufacturer=AeroTech&availability=all');
+    await page.locator('#compare').click();
+    await page.locator('#select-all').check();
+    await page.locator('#compare').click();
+    expect(alerts).toEqual([
+      'Choose two or more motors from the list above.',
+      expect.stringMatching(/^Choose at most 100 motors \(\d+ are chosen\)\.$/),
+    ]);
+    await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
+  });
 });
 
 /** Add a motor to the list on the compare or merge page. */
@@ -261,11 +331,16 @@ test.describe('merge', () => {
   });
 });
 
+/** View the details of motors, then open the recently viewed page. */
+async function viewMotors(page: Page, ...motors: string[]) {
+  for (const motor of motors)
+    await page.goto(`/motors/${motor}/`);
+  await page.goto('/motors/recent.html');
+}
+
 test.describe('recent', () => {
   test('compare and merge recently viewed motors', async ({ page }) => {
-    for (const path of ['/motors/Estes/C6/', '/motors/AeroTech/F25W/', '/motors/AeroTech/G75J/'])
-      await page.goto(path);
-    await page.goto('/motors/recent.html');
+    await viewMotors(page, 'Estes/C6', 'AeroTech/F25W', 'AeroTech/G75J');
     await expect(page).toHaveTitle(/Recent[^•]* • ThrustCurve/);
     const list = page.locator('#recent-list');
     const all = list.locator('thead input[type="checkbox"]');
@@ -296,6 +371,17 @@ test.describe('recent', () => {
     await merge.click();
     await expect(page).toHaveTitle(/Merge Motors • ThrustCurve/);
     await expect(page.locator('form[name="merge"] tbody tr')).toHaveCount(2);
+  });
+
+  test('choose recently viewed motors by class', async ({ page }) => {
+    await viewMotors(page, 'Estes/C6', 'AeroTech/F12J', 'AeroTech/F22J', 'AeroTech/F25W');
+    const rows = page.locator('#recent-list tbody tr');
+    await rows.filter({ hasText: 'C6' }).locator('input').check();
+    await page.getByRole('link', { name: 'F motors (3)' }).click();
+    await expect(page.locator('#recent-list tbody input:checked')).toHaveCount(3);
+    await expect(rows.filter({ hasText: 'C6' }).locator('input')).not.toBeChecked();
+    await expect(page.locator('#recent-list thead input')).toBeChecked({ indeterminate: true });
+    await expect(page.getByRole('button', { name: 'Compare Selected Motors' })).toBeEnabled();
   });
 });
 

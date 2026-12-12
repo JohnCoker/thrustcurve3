@@ -59,6 +59,66 @@ function setupTable(selector, options, next) {
 }
 
 /**
+ * Let the user choose motors with the check boxes in a table, whose values are motor IDs.
+ * Motors stay chosen on other pages of the table or when they don't match its filter.
+ * The check box in the header chooses every motor that matches the filter, on all pages, or none of them
+ * if they were all chosen. It shows a dash if only some of the matching motors are chosen, including on other pages.
+ * The elements with IDs "compare" and "merge", if on the page, open those pages with the chosen motors.
+ * @function
+ * @param {object} dt DataTable, as passed to the setupTable callback
+ * @param {function} [changed] called with the number of motors chosen, initially and after each change
+ * @return {function} chooses only the motors whose table row passes a test
+ */
+function setupMotorChoices(dt, changed) {
+  const matching = { search: 'applied' };
+  const all = $(dt.table().header()).find('input[type=checkbox]');
+  const boxes = rows => $(dt.rows(rows).nodes()).find('input[type=checkbox]');
+  const chosen = () => boxes().filter(':checked');
+
+  function update() {
+    const matched = boxes(matching);
+    const count = matched.filter(':checked').length;
+    all.prop({
+      checked: count > 0 && count === matched.length,
+      indeterminate: count > 0 && count < matched.length,
+    });
+    if (changed)
+      changed(chosen().length);
+  }
+
+  function openWith(path, min, tooFew) {
+    return e => {
+      e.preventDefault();
+      const max = window.$maxMotorChoices;
+      const motors = chosen();
+      if (motors.length < min)
+        window.alert(tooFew);
+      else if (motors.length > max)
+        window.alert(`Choose at most ${max} motors (${motors.length} are chosen).`);
+      else
+        window.location = path + '?' + motors.get().map(box => 'motors=' + box.value).join('&');
+    };
+  }
+
+  boxes().on('change', update);
+  all.on('change', () => {
+    boxes(matching).prop('checked', all.is(':checked'));
+    update();
+  });
+  dt.on('search.dt', update);
+  $('#compare').on('click', openWith('/motors/compare.html', 2, 'Choose two or more motors from the list above.'));
+  $('#merge').on('click', openWith('/motors/merge.html', 1, 'Choose one or more motors from the list above.'));
+  update();
+
+  return test => {
+    boxes().prop('checked', function() {
+      return test($(this).closest('tr'));
+    });
+    update();
+  };
+}
+
+/**
  * Load the targeted img tags that point to SVG images and replace the image
  * tag with the contents inline if possible.
  * @param {string} selector CSS selector for table

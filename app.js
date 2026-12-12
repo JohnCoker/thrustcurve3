@@ -88,6 +88,9 @@ const index = require('./routes/index'),
 
 const app = express();
 
+// gives an array for any repeated value, however many, such as motors to compare
+app.set('query parser', 'simple');
+
 // make sure Cloudflare can cache permanent redirects
 app.use((req, res, next) => {
   const redirect = res.redirect;
@@ -139,6 +142,8 @@ app.set('views', path.join(__dirname, 'views'));
 app.engine('hbs', exphbs);
 app.set('view engine', 'hbs');
 app.locals.operatorEmail = config.operatorEmail;
+// most motors to compare or merge at once, which keeps the URL well under the limit of 8KB or so
+app.locals.maxMotorChoices = 100;
 // only visits to the real site are counted
 app.locals.useAnalytics = process.env.NODE_ENV === 'production';
 

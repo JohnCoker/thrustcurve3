@@ -55,67 +55,18 @@ column to view the details again or compare several motors by selecting the chec
 </form>
 
 <script type="text/javascript">
-var resultDT;
-
-function buttonState() {
-  var cells = $(resultDT.cells().nodes()),
-      count = cells.find('input[type=checkbox]:checked').length;
-  if (count > 1)
-    $('#compare').removeProp('disabled');
-  else
-    $('#compare').prop('disabled', 'disabled');
-  if (count > 0)
-    $('#merge').removeProp('disabled');
-  else
-    $('#merge').prop('disabled', 'disabled');
-}
-
-$('a.impulseClass').click(function(e) {
-  e.preventDefault();
-  var letter = $(this).attr('href').replace(/^[^#]*#/, ''),
-      cells = $(resultDT.cells().nodes());
-  $('#recent-list thead input[type=checkbox]').prop('checked', false);
-  cells.find('input[type=checkbox]').each(function() {
-    var input = $(this);
-    input.prop('checked', input.closest('tr').data('class') == letter);
-  });
-  buttonState();
-});
-
-$('button#merge').click(function(e) {
-  let form = $('form[name=compare]');
-  let q = new URLSearchParams(new FormData(form[0])).toString();
-  window.location = '/motors/merge.html?' + q;
-  return false;
-});
-
 setupTable('#recent-list', {
   order: [[0, 'asc']],
   bPaginate: false
-}, function(dt) {
-  resultDT = dt;
-  buttonState();
-
-  var table = $('#recent-list');
-  table.find('thead input[type=checkbox]').change(function(e) {
-    var all = $(this).is(':checked');
-    table.find('tbody input[type=checkbox]').prop('checked', all);
-    buttonState();
+}, dt => {
+  const choose = setupMotorChoices(dt, count => {
+    $('#compare').prop('disabled', count < 2);
+    $('#merge').prop('disabled', count < 1);
   });
-
-  var change = function(e) {
-    var one = $(this).is(':checked');
-    if (!one)
-      table.find('thead input[type=checkbox]').prop('checked', false);
-    buttonState();
-  };
-
-  table.find('tbody input[type=checkbox]').change(change);
-  dt.on('page.dt', function(e) {
-    var cells = $(dt.cells().nodes()),
-        count = cells.find('input[type=checkbox]:checked').length;
-    table.find('tbody input[type=checkbox]').unbind().change(change);
-    table.find('thead input[type=checkbox]').prop('checked', count == cells.length);
+  $('a.impulseClass').click(function(e) {
+    e.preventDefault();
+    const letter = $(this).attr('href').replace(/^[^#]*#/, '');
+    choose(row => row.data('class') == letter);
   });
 });
 </script>

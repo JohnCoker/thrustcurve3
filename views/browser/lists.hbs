@@ -64,12 +64,12 @@ ul.trail li.current .name {
     <tr>
      <th>Designation</th>
      <th>Manufacturer</th>
-     <th>Type</th>
+     <th class="hidden-xs">Type</th>
      <th class="number">Diam</th>
      <th class="number">Impulse</th>
      <th class="number hidden-xs">Avg Thr</th>
      <th class="number hidden-xs">Burn</th>
-     <th class="action hidden-xs"><input type="checkbox" id="select-all" title="select/deselect all"/></th>
+     <th class="action no-sort"><input type="checkbox" id="select-all" title="select/deselect all"/></th>
     </tr>
   </thead>
   <tbody>
@@ -77,20 +77,21 @@ ul.trail li.current .name {
   <tr data-id="{{_id}}">
     <td><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
     <td>{{_manufacturer.abbrev}}</td>
-    <td>{{formatType type}}</td>
+    <td class="hidden-xs">{{formatType type}}</td>
     <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
     <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
     <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
     <td class="number hidden-xs" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
-    <td class="action hidden-xs"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
+    <td class="action"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
   </tr>
   {{/each}}
   </tbody>
 </table>
-<p class="hidden-xs">Choose two or more motors from the list to <a id="compare" href="#">Compare</a>.</p>
+<p>Choose two or more motors from the list to <a id="compare" href="#">Compare</a>.</p>
 <script type="text/javascript">
 setupTable('#motor-list', {
-  order: [[4, 'asc']]
+  order: [[4, 'asc']],
+  bPaginate: false
 });
 $('#select-all').click(function(e) {
   let all = $(this);

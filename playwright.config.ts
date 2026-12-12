@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'path';
 
+/** Wide enough for the large desktop layout, with every column and the sidebar showing. */
+const desktopViewport = { width: 1233, height: 872 };
+
 /**
  * Playwright config for ThrustCurve E2E tests.
  * Start the server with `bin/www-test` before running: npm run test:e2e
@@ -23,7 +26,9 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: desktopViewport } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: desktopViewport } },
+    { name: 'mobile-chrome', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile-safari', use: { ...devices['iPhone 15'] } },
   ],
 });

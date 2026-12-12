@@ -6,53 +6,51 @@ No such contributor found!
 </div>
 {{/unless}}
 
-<div class="row">
-  <div role="form" class="form-horizontal form-condensed">
-    <div class="form-group">
-      <label class="col-sm-3 control-label">Name</label>
-      <div class="col-sm-9">
-        <p class="form-control-static">{{contributor.name}}</p>
-      </div>
+<div role="form" class="form-horizontal form-condensed">
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Name</label>
+    <div class="col-sm-9">
+      <p class="form-control-static">{{contributor.name}}</p>
     </div>
-    <div class="form-group">
-      <label class="col-sm-3 control-label">Registered</label>
-      <div class="col-sm-9">
-        <p class="form-control-static">{{formatDate contributor.createdAt}}</p>
-      </div>
-    </div>
-    {{#if contributor.showEmail}}
-    <div class="form-group">
-      <label class="col-sm-3 control-label">Email</label>
-      <div class="col-sm-9">
-        <p class="form-control-static"><a href="mailto:{{contributor.email}}">{{contributor.email}}</a></p>
-      </div>
-    </div>
-    {{/if}}
-    {{#if contributor.organization}}
-    <div class="form-group">
-      <label class="col-sm-3 control-label">Organization</label>
-      <div class="col-sm-9">
-        <p class="form-control-static">{{contributor.organization}}</p>
-      </div>
-    </div>
-    {{/if}}
-    {{#if contributor.website}}
-    <div class="form-group">
-      <label class="col-sm-3 control-label">Web Site</label>
-      <div class="col-sm-9">
-        <p class="form-control-static"><a href="{{contributor.website}}" target="_blank">{{websiteAnchor contributor.website}}</a></p>
-      </div>
-    </div>
-    {{/if}}
-    {{#if simfiles}}
-    <div class="form-group">
-      <label class="col-sm-3 control-label">Contributed</label>
-      <div class="col-sm-9">
-        <p class="form-control-static">{{formatInt simfiles.length}} data files</p>
-      </div>
-    </div>
-    {{/if}}
   </div>
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Registered</label>
+    <div class="col-sm-9">
+      <p class="form-control-static">{{formatDate contributor.createdAt}}</p>
+    </div>
+  </div>
+  {{#if contributor.showEmail}}
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Email</label>
+    <div class="col-sm-9">
+      <p class="form-control-static"><a href="mailto:{{contributor.email}}">{{contributor.email}}</a></p>
+    </div>
+  </div>
+  {{/if}}
+  {{#if contributor.organization}}
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Organization</label>
+    <div class="col-sm-9">
+      <p class="form-control-static">{{contributor.organization}}</p>
+    </div>
+  </div>
+  {{/if}}
+  {{#if contributor.website}}
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Web Site</label>
+    <div class="col-sm-9">
+      <p class="form-control-static"><a href="{{contributor.website}}" target="_blank">{{websiteAnchor contributor.website}}</a></p>
+    </div>
+  </div>
+  {{/if}}
+  {{#if simfiles}}
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Contributed</label>
+    <div class="col-sm-9">
+      <p class="form-control-static">{{formatInt simfiles.length}} data files</p>
+    </div>
+  </div>
+  {{/if}}
 </div>
 
 {{#if simfiles}}

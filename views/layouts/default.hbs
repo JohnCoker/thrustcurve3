@@ -148,6 +148,7 @@
       <img class="navbar-brand" src="/images/footer-logo.png">
     </div>
 
+    {{#if useAnalytics}}
     <!-- Global site tag (gtag.js) - Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=UA-751016-2"></script>
     <script>
@@ -157,5 +158,6 @@
     
       gtag('config', 'UA-751016-2');
     </script>
+    {{/if}}
   </body>
 </html>

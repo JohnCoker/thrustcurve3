@@ -17,7 +17,7 @@ See also <a href="missingstats.html">motors missing statistics</a>.
     <tr>
      <th>Designation</th>
      <th>Manufacturer</th>
-     <th>Type</th>
+     <th class="hidden-xs">Type</th>
      <th class="number">Diam</th>
      <th class="number">Impulse</th>
      <th class="number hidden-xs">Avg Thr</th>
@@ -29,7 +29,7 @@ See also <a href="missingstats.html">motors missing statistics</a>.
     <tr class="{{#unless isAvailable}}unavailable{{/unless}}" data-id="{{_id}}">
       <td><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
       <td>{{_manufacturer.abbrev}}</td>
-      <td>{{formatType type}}</td>
+      <td class="hidden-xs">{{formatType type}}</td>
       <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
       <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>

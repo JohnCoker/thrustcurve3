@@ -1,14 +1,5 @@
 <h1>{{title}}</h1>
 
-<style type="text/css">
-/* the "to" field shows the max hint when it is visible */
-@media (min-width: 992px) {
-  input.length-first::placeholder {
-    color: transparent;
-  }
-}
-</style>
-
 {{#if isNoneFound}}
 <div class="alert alert-warning" role="alert">
 No motors matched the search criteria.
@@ -82,8 +73,8 @@ advanced search below to search by various attributes.
     </div>
   </div>
   <div class="form-group diameter">
-    <label for="diameter" class="col-sm-3 control-label">Diameter</label>
-    <div class="col-sm-9 col-md-4">
+    <label for="diameter" class="col-xs-12 col-sm-3 control-label">Diameter</label>
+    <div class="col-xs-5 col-sm-4">
       <select class="form-control" name="diameter">
         <option value="">(all)</option>
         {{#each allMotors.diameters}}
@@ -91,8 +82,8 @@ advanced search below to search by various attributes.
         {{/each}}
       </select>
     </div>
-    <label for="diameter" class="col-md-1 hidden-sm hidden-xs control-label">to</label>
-    <div class="col-md-4 hidden-sm hidden-xs">
+    <label for="diameter" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+    <div class="col-xs-5 col-sm-4">
       <select class="form-control" name="diameter">
         <option value=""></option>
         {{#each allMotors.diameters}}
@@ -102,16 +93,16 @@ advanced search below to search by various attributes.
     </div>
   </div>
   <div class="form-group length">
-    <label for="length" class="col-sm-3 control-label">Length (mm)</label>
-    <div class="col-sm-9 col-md-4">
-      <input type="number" step="any" min="1" class="form-control length-first" name="length"
-             placeholder="max 95" value="{{params.length}}">
+    <label for="length" class="col-xs-12 col-sm-3 control-label">Length (mm)</label>
+    <div class="col-xs-5 col-sm-4">
+      <input type="number" step="any" min="1" class="form-control" name="length"
+             value="{{params.length.[0]}}">
       <span class="help-block with-errors"></span>
     </div>
-    <label for="length" class="col-md-1 hidden-sm hidden-xs control-label">to</label>
-    <div class="col-md-4 hidden-sm hidden-xs">
+    <label for="length" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+    <div class="col-xs-5 col-sm-4">
       <input type="number" step="any" min="1" class="form-control" name="length"
-             placeholder="max 95">
+             placeholder="max 95" value="{{params.length.[1]}}">
       <span class="help-block with-errors"></span>
     </div>
   </div>
@@ -155,28 +146,28 @@ advanced search below to search by various attributes.
       </select>
     </div>
   </div>
-  <div class="form-group avgThrust hidden-xs hidden-sm">
-    <label for="avgThrust" class="col-sm-3 control-label">Avg. Thrust</label>
-    <div class="col-sm-9 col-md-4">
+  <div class="form-group avgThrust">
+    <label for="avgThrust" class="col-xs-12 col-sm-3 control-label">Avg. Thrust</label>
+    <div class="col-xs-5 col-sm-4">
       <input type="number" step="any" min="0.1" class="form-control" name="avgThrust"
              placeholder="244N" value="{{params.avgThrust}}">
       <span class="help-block with-errors"></span>
     </div>
-    <label for="avgThrust" class="col-md-1 hidden-sm hidden-xs control-label">to</label>
-    <div class="col-md-4 hidden-sm hidden-xs">
+    <label for="avgThrust" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+    <div class="col-xs-5 col-sm-4">
       <input type="number" step="any" min="0.1" class="form-control" name="avgThrust">
       <span class="help-block with-errors"></span>
     </div>
   </div>
-  <div class="form-group maxThrust hidden-xs hidden-sm">
-    <label for="maxThrust" class="col-sm-3 control-label">Max. Thrust</label>
-    <div class="col-sm-9 col-md-4">
+  <div class="form-group maxThrust">
+    <label for="maxThrust" class="col-xs-12 col-sm-3 control-label">Max. Thrust</label>
+    <div class="col-xs-5 col-sm-4">
       <input type="number" step="any" min="0.1" class="form-control" name="maxThrust"
              placeholder="288N" value="{{params.maxThrust}}">
       <span class="help-block with-errors"></span>
     </div>
-    <label for="maxThrust" class="col-md-1 hidden-sm hidden-xs control-label">to</label>
-    <div class="col-md-4 hidden-sm hidden-xs">
+    <label for="maxThrust" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+    <div class="col-xs-5 col-sm-4">
       <input type="number" step="any" min="0.1" class="form-control" name="maxThrust">
       <span class="help-block with-errors"></span>
     </div>
@@ -333,14 +324,14 @@ $(document).ready(function(e) {
     <tr>
      <th>Designation</th>
      <th>Manufacturer</th>
-     <th>Type</th>
+     <th class="hidden-xs">Type</th>
      <th class="number">Diam</th>
      <th class="number hidden-md hidden-sm hidden-xs">Len</th>
      <th class="number">Impulse</th>
      <th class="number hidden-xs">Avg Thr</th>
      <th class="number hidden-sm hidden-xs">Max Thr</th>
      <th class="number hidden-xs">Burn</th>
-     <th class="action no-sort hidden-xs"><input type="checkbox" id="select-all" title="select/deselect all"/></th>
+     <th class="action no-sort"><input type="checkbox" id="select-all" title="select/deselect all"/></th>
     </tr>
   </thead>
   <tbody>
@@ -348,19 +339,19 @@ $(document).ready(function(e) {
   <tr class="{{#unless isAvailable}}unavailable{{/unless}}" data-id="{{_id}}">
     <td><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
     <td>{{_manufacturer.abbrev}}</td>
-    <td>{{formatType type}}</td>
+    <td class="hidden-xs">{{formatType type}}</td>
     <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
     <td class="number hidden-md hidden-sm hidden-xs" data-sort="{{formatSort length}}">{{formatLength length}}</td>
     <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
     <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
     <td class="number hidden-sm hidden-xs" data-sort="{{formatSort maxThrust}}">{{formatForce maxThrust}}</td>
     <td class="number hidden-xs" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
-    <td class="action hidden-xs"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
+    <td class="action"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
   </tr>
   {{/each}}
   </tbody>
 </table>
-<p class="hidden-xs">Choose two or more motors from the list to
+<p>Choose two or more motors from the list to
 <a id="compare" href="#">Compare</a> or
 <a id="merge" href="#">Merge</a>
 (<span class="chosen">none</span> chosen).

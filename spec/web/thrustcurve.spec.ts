@@ -1,5 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
-import { login, openRocketComplete } from './helpers';
+import { expect, Page } from '@playwright/test';
+import { editorReady, followMotorsLink, G75JandC6, login, openMenu, openRocketComplete, Samples, test } from './helpers';
 
 /**
  * E2E tests for ThrustCurve, translated from Selenium IDE (ThrustCurve.side).
@@ -17,11 +17,17 @@ function perProject<T>(byProject: Record<string, T>): T {
   return value;
 }
 
-test.describe('index', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
-  });
+/** A name for a temporary record that no other browser project uses. */
+function projectName(what: string) {
+  return `ZZ e2e ${what} ${test.info().project.name}`;
+}
 
+/** Name of an OpenRocket file for a temporary rocket. */
+function designFileName(rocketName: string) {
+  return `${rocketName.toLowerCase().replaceAll(' ', '-')}.ork`;
+}
+
+test.describe('index', () => {
   test('homepage navigation and quick search', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle(/Rocket Motor Data • ThrustCurve/);
@@ -30,18 +36,16 @@ test.describe('index', () => {
     await page.getByRole('link', { name: 'thrustcurve.org' }).click();
     await expect(page).toHaveTitle(/Rocket Motor Data • ThrustCurve/);
 
-    await expect(page.getByRole('link', { name: 'Search Motors' })).toBeVisible();
     await page.getByRole('link', { name: 'Search Motors' }).click();
     await expect(page).toHaveTitle(/Attribute Search • ThrustCurve/);
 
-    await expect(page.getByRole('link', { name: 'Match a Rocket' })).toBeVisible();
-    await page.getByRole('link', { name: 'Match a Rocket' }).first().click();
+    await followMotorsLink(page, 'Match a Rocket');
     await expect(page).toHaveTitle(/Motor Guide • ThrustCurve/);
 
-    await expect(page.getByRole('link', { name: 'Browse by Type' })).toBeVisible();
-    await page.getByRole('link', { name: 'Browse by Type' }).first().click();
+    await followMotorsLink(page, 'Browse by Type');
     await expect(page).toHaveTitle(/Motor Browser • ThrustCurve/);
 
+    await openMenu(page);
     await page.locator('input[name="text"]').fill('G80');
     await page.locator('input[name="text"]').press('Enter');
 
@@ -55,10 +59,6 @@ test.describe('index', () => {
 });
 
 test.describe('search', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
-  });
-
   test('search form and Estes manufacturer filter', async ({ page }) => {
     await page.goto('/motors/search.html');
     await expect(page).toHaveTitle(/Attribute Search • ThrustCurve/);
@@ -127,11 +127,40 @@ test.describe('search', () => {
   test('search by maximum length', async ({ page }) => {
     await page.goto('/motors/search.html');
     const searchForm = page.locator('form[name="edit"]');
-    await searchForm.locator('input[name="length"]').first().fill('45');
+    await searchForm.locator('input[name="length"]').nth(1).fill('45');
     await searchForm.locator('button[type="submit"]').click();
 
     await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
     await expect(page.locator('#result-list tbody tr')).toHaveCount(4);
+
+    // links with a single length, such as from a rocket, also mean the maximum
+    await page.goto('/motors/search.html?length=45');
+    await expect(page.locator('#result-list tbody tr')).toHaveCount(4);
+  });
+
+  test('search by minimum length', async ({ page }) => {
+    await page.goto('/motors/search.html');
+    const searchForm = page.locator('form[name="edit"]');
+    const from = searchForm.locator('input[name="length"]').first();
+    const to = searchForm.locator('input[name="length"]').nth(1);
+    await searchForm.locator('select[name="manufacturer"]').selectOption('Estes');
+    await searchForm.locator('input[name="availability"][value="all"]').check();
+    await from.fill('100');
+    await searchForm.locator('button[type="submit"]').click();
+
+    await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
+    await expect(page.locator('#result-list tbody tr')).toHaveCount(4);
+    const lengths = await page.locator('#result-list tbody td:nth-child(5)').evaluateAll(cells =>
+      cells.map(td => Number(td.getAttribute('data-sort'))));
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(0.099);
+
+    // a search that finds nothing shows what was entered in the same fields
+    await page.goto('/motors/search.html?manufacturer=Estes&length=9000&length=');
+    await expect(from).toHaveValue('9000');
+    await expect(to).toHaveValue('');
+    await page.goto('/motors/search.html?manufacturer=Estes&length=&length=11');
+    await expect(from).toHaveValue('');
+    await expect(to).toHaveValue('11');
   });
 
   test('search by length range', async ({ page }) => {
@@ -146,11 +175,131 @@ test.describe('search', () => {
   });
 });
 
-test.describe('guide', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
-  });
+/** Add a motor to the list on the compare or merge page. */
+async function addMotor(page: Page, manufacturer: string, designation: string) {
+  await page.getByRole('button', { name: 'Add Motor' }).click();
+  const dialog = page.locator('#select-motor');
+  await dialog.locator('select[name="manufacturer"]').selectOption(manufacturer);
+  await dialog.locator('input[name="designation"]').fill(designation);
+  await expect(dialog.locator('.spinner')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Select' }).click();
+  await expect(dialog).toBeHidden();
+}
 
+test.describe('compare', () => {
+  test('remove and add motors', async ({ page }) => {
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
+    const form = page.locator('form[name="compare"]');
+    const rows = form.locator('tbody tr');
+    const details = page.locator('#motor-details tbody tr');
+    const compare = form.getByRole('button', { name: 'Compare Motors' });
+    await expect(rows).toHaveCount(2);
+    await expect(compare).toBeEnabled();
+
+    await rows.filter({ hasNotText: 'C6' }).locator('a.delete').click();
+    await expect(rows).toHaveCount(1);
+    await expect(compare).toBeDisabled();
+
+    const added = rows.filter({ hasText: 'F25W' });
+
+    await addMotor(page, 'AeroTech', 'F25W');
+    await expect(added.locator('td')).toHaveCount(await form.locator('thead th').count());
+    await expect(details).toHaveCount(2);
+    await expect(compare).toBeEnabled();
+
+    // an added motor can be removed too
+    await added.locator('a.delete').click();
+    await expect(rows).toHaveCount(1);
+    await expect(compare).toBeDisabled();
+
+    await addMotor(page, 'AeroTech', 'F25W');
+    await compare.click();
+    await expect(details).toHaveCount(2);
+    await expect(details.getByRole('link', { name: 'C6', exact: true })).toBeVisible();
+    await expect(details.getByRole('link', { name: 'F25W', exact: true })).toBeVisible();
+  });
+});
+
+test.describe('merge', () => {
+  test('reorder, duplicate, remove and add motors', async ({ page }) => {
+    await page.goto(`/motors/merge.html?${G75JandC6}`);
+    await expect(page).toHaveTitle(/Merge Motors • ThrustCurve/);
+    const form = page.locator('form[name="merge"]');
+    const rows = form.locator('tbody tr');
+    const names = rows.locator('td:first-child');
+    const action = (row: number, name: string) => rows.nth(row).locator(`a.${name}`);
+    await expect(names).toHaveText(['G75J', 'C6']);
+    await expect(action(0, 'move-up')).toHaveClass(/disabled/);
+    await expect(action(1, 'move-down')).toHaveClass(/disabled/);
+
+    await action(1, 'move-up').click();
+    await expect(names).toHaveText(['C6', 'G75J']);
+    await action(0, 'move-down').click();
+    await expect(names).toHaveText(['G75J', 'C6']);
+
+    await action(1, 'duplicate').click();
+    await expect(names).toHaveText(['G75J', 'C6', 'C6']);
+    await action(0, 'delete').click();
+    await action(0, 'delete').click();
+    await expect(names).toHaveText(['C6']);
+    await expect(action(0, 'delete')).toHaveClass(/disabled/);
+
+    await addMotor(page, 'AeroTech', 'F25W');
+    await expect(names).toHaveText(['C6', 'F25W']);
+    await action(1, 'move-up').click();
+    await rows.nth(1).locator('.count input').fill('2');
+    await rows.nth(1).locator('.offset input').fill('1.5');
+    await form.getByRole('button', { name: 'Merge Motors' }).click();
+
+    // what was entered is merged and still in the form, in the same order
+    await expect(page.getByRole('heading', { name: 'Merged Motor Summary' })).toBeVisible();
+    await expect(names).toHaveText(['F25W', 'C6']);
+    await expect(rows.nth(1).locator('.count input')).toHaveValue('2');
+    await expect(rows.nth(1).locator('.offset input')).toHaveValue('1.5');
+    await expect(page.locator('.curve')).toBeVisible();
+  });
+});
+
+test.describe('recent', () => {
+  test('compare and merge recently viewed motors', async ({ page }) => {
+    for (const path of ['/motors/Estes/C6/', '/motors/AeroTech/F25W/', '/motors/AeroTech/G75J/'])
+      await page.goto(path);
+    await page.goto('/motors/recent.html');
+    await expect(page).toHaveTitle(/Recent[^•]* • ThrustCurve/);
+    const list = page.locator('#recent-list');
+    const all = list.locator('thead input[type="checkbox"]');
+    const select = (designation: string) =>
+      list.locator('tbody tr', { hasText: designation }).locator('input[name="motors"]');
+    const compare = page.getByRole('button', { name: 'Compare Selected Motors' });
+    const merge = page.getByRole('button', { name: 'Merge Selected Motors' });
+    await expect(list.locator('tbody tr')).toHaveCount(3);
+    await expect(compare).toBeDisabled();
+    await expect(merge).toBeDisabled();
+
+    await all.check();
+    await expect(list.locator('tbody input:checked')).toHaveCount(3);
+    await select('G75J').uncheck();
+    await expect(all).not.toBeChecked();
+    await select('F25W').uncheck();
+    await expect(compare).toBeDisabled();
+    await expect(merge).toBeEnabled();
+
+    await select('F25W').check();
+    await compare.click();
+    await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
+    await expect(page.locator('#motor-details tbody tr')).toHaveCount(2);
+
+    await page.goto('/motors/recent.html');
+    await select('C6').check();
+    await select('F25W').check();
+    await merge.click();
+    await expect(page).toHaveTitle(/Merge Motors • ThrustCurve/);
+    await expect(page.locator('form[name="merge"] tbody tr')).toHaveCount(2);
+  });
+});
+
+test.describe('guide', () => {
   test('motor guide with rocket dimensions', async ({ page }) => {
     await page.goto('/mystuff/logout.html');
     await expect(page).toHaveTitle(/Rocket Motor Data • ThrustCurve/);
@@ -199,6 +348,17 @@ test.describe('guide', () => {
     await expect(page.getByRole('link', { name: 'E20W' })).toHaveText('E20W');
   });
 
+  test('summary is sorted by altitude, with or without a diameter column', async ({ page }) => {
+    for (const { adapter, columns } of [{ adapter: true, columns: 1 }, { adapter: false, columns: 0 }]) {
+      await page.goto(`/motors/guide.html?rocket=${Samples.Versatile}`);
+      await page.locator('input[name="adapters"][value="0"]').setChecked(adapter);
+      await page.locator('form[name="guide"] button[type="submit"]').click();
+      await expect(page.locator('#result-list tbody tr').nth(1)).toBeVisible();
+      await expect(page.locator('#result-list th', { hasText: 'Diam.' })).toHaveCount(columns);
+      await expect(page.locator('#result-list th', { hasText: 'Apogee' })).toHaveClass(/sorting_asc/);
+    }
+  });
+
   test('guide with saved rocket (requires test user)', async ({ page }) => {
     await page.goto('/mystuff/logout.html');
     await expect(page).toHaveTitle(/Rocket Motor Data • ThrustCurve/);
@@ -217,14 +377,7 @@ test.describe('guide', () => {
 
     await expect(page.getByRole('link', { name: 'complete results' }).first()).toBeVisible();
 
-    await page.goto('/mystuff/login.html');
-    const loginForm = page.locator('form[name="login"]');
-    await loginForm.locator('input[name="username"]').fill('flier.fred@gmail.com');
-    await loginForm.locator('input[name="password"]').fill('secret');
-    await loginForm.locator('button[type="submit"]').click();
-    await page.waitForURL((url) => !url.pathname.includes('login'), { timeout: 15000 });
-    await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('button', { name: /My Stuff/ })).toBeVisible({ timeout: 10000 });
+    await login(page, 'flier.fred@gmail.com');
     await page.getByRole('button', { name: /My Stuff/ }).click();
     await page.getByRole('link', { name: 'Rockets', exact: true }).click();
     await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
@@ -277,10 +430,6 @@ test.describe('guide', () => {
 });
 
 test.describe('browser', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
-  });
-
   test('motor browser navigation', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Browse by Type' }).first().click();
@@ -338,6 +487,24 @@ test.describe('browser', () => {
     await expect(page).toHaveTitle(/Motor Browser • ThrustCurve/);
     await expect(page.locator('.trail .current')).toContainText(/3\s*s burn time/);
   });
+
+  test('select all chooses every motor and keeps the sort order', async ({ page }) => {
+    // more motors than fit on one page of other tables
+    await page.goto('/motors/browser.html?class=E');
+    const rows = page.locator('#motor-list tbody tr');
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(10);
+
+    const diameter = page.locator('#motor-list th', { hasText: 'Diam' });
+    await diameter.click();
+    await expect(diameter).toHaveClass(/sorting_asc/);
+    await page.locator('#select-all').check();
+    await expect(diameter).toHaveClass(/sorting_asc/);
+
+    await page.locator('#compare').click();
+    await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
+    await expect(page.locator('#motor-details tbody tr')).toHaveCount(count);
+  });
 });
 
 async function expectDesignDownload(page: Page, fileName: string) {
@@ -374,9 +541,17 @@ function labeledValue(page: Page, label: string) {
              .locator('.form-control-static');
 }
 
+/**
+ * Submit the rocket form once its comments editor has loaded. The editor is taller than the field it
+ * replaces, so it moves the button down, and a click sent just before that misses.
+ */
+async function submitRocket(page: Page) {
+  await editorReady(page);
+  await page.locator('form[name="edit-rocket"] button[type="submit"]').click();
+}
+
 test.describe('mystuff', () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
     await login(page, 'flier.fred@gmail.com');
   });
 
@@ -384,6 +559,8 @@ test.describe('mystuff', () => {
     const { path, designation } = perProject({
       chromium: { path: '/motors/Estes/C6/', designation: 'C6' },
       webkit: { path: '/motors/AeroTech/F25W/', designation: 'F25W' },
+      'mobile-chrome': { path: '/motors/AeroTech/I161W/', designation: 'I161W' },
+      'mobile-safari': { path: '/motors/AeroTech/J350W/', designation: 'J350W' },
     });
     const favorites = page.locator('#favorite-list');
     try {
@@ -443,10 +620,7 @@ test.describe('mystuff', () => {
   });
 
   test('create and delete rocket', async ({ page }) => {
-    const name = perProject({
-      chromium: 'ZZ e2e rocket chromium',
-      webkit: 'ZZ e2e rocket webkit',
-    });
+    const name = projectName('rocket');
     let rocketUrl: string | undefined;
     try {
       await page.goto('/mystuff/rocket/new/edit.html');
@@ -467,7 +641,7 @@ test.describe('mystuff', () => {
       await form.locator('select[name="cgUnit"]').selectOption('in');
       await form.locator('input[name="cp"]').fill('20.5');
       await form.locator('select[name="cpUnit"]').selectOption('in');
-      await form.locator('button[type="submit"]').click();
+      await submitRocket(page);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
@@ -489,7 +663,7 @@ test.describe('mystuff', () => {
       await page.getByRole('link', { name: 'Edit this rocket' }).click();
       await expect(form.locator('input[name="cg"]')).toHaveValue('20');
       await form.locator('input[name="cp"]').fill('');
-      await form.locator('button[type="submit"]').click();
+      await submitRocket(page);
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       await expect(page.locator('.form-group', { hasText: 'CG (dry)' })).toBeVisible();
       await expect(page.locator('.form-group', { hasText: 'Stability (dry)' })).toHaveCount(0);
@@ -507,19 +681,16 @@ test.describe('mystuff', () => {
   });
 
   test('copy rocket keeps its adapters', async ({ page }) => {
-    const name = perProject({
-      chromium: 'ZZ e2e copy chromium',
-      webkit: 'ZZ e2e copy webkit',
-    });
+    const name = projectName('copy');
     let rocketUrl: string | undefined;
     try {
       // Versatile is a public rocket with a 24mm mount and an 18mm adapter
-      await page.goto('/mystuff/rocket/5f711cc28a854d83fee8efd9/copy.html');
+      await page.goto(`/mystuff/rocket/${Samples.Versatile}/copy.html`);
       await expect(page).toHaveTitle(/Copy Rocket • ThrustCurve/);
       const form = page.locator('form[name="edit-rocket"]');
       await form.locator('input[name="name"]').fill(name);
       await form.locator('input[name="public"]').uncheck();
-      await form.locator('button[type="submit"]').click();
+      await submitRocket(page);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
@@ -537,10 +708,8 @@ test.describe('mystuff', () => {
   });
 
   test('a complete design file fills the form, saves, and keeps later mount edits', async ({ page }) => {
-    const { name, fileName } = perProject({
-      chromium: { name: 'ZZ e2e complete chromium', fileName: 'zz-e2e-complete-chromium.ork' },
-      webkit: { name: 'ZZ e2e complete webkit', fileName: 'zz-e2e-complete-webkit.ork' },
-    });
+    const name = projectName('complete');
+    const fileName = designFileName(name);
     let rocketUrl: string | undefined;
     try {
       await page.goto('/mystuff/rockets.html');
@@ -553,9 +722,6 @@ test.describe('mystuff', () => {
           buffer: Buffer.from(openRocketComplete(name)),
         }),
       ]);
-      // the upload replaces the page; let it finish loading (the form validator attaches
-      // on load) before submitting, or WebKit can drop the submit
-      await page.waitForLoadState('load');
 
       await expect(page).toHaveTitle(/Add Rocket • ThrustCurve/);
       await expect(page.locator('.alert-info')).toContainText(`Values were loaded from ${fileName}`);
@@ -563,10 +729,8 @@ test.describe('mystuff', () => {
       await expect(page.locator('#design-file')).toBeHidden();
       const form = page.locator('form[name="edit-rocket"]');
       await expect(form.locator('input[name="name"]')).toHaveValue(name);
-      await Promise.all([
-        page.waitForURL(RocketPage),
-        form.locator('button[type="submit"]').click(),
-      ]);
+      await submitRocket(page);
+      await page.waitForURL(RocketPage);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
@@ -582,7 +746,7 @@ test.describe('mystuff', () => {
       await expect(page).toHaveTitle(/Edit Rocket • ThrustCurve/);
       await form.locator('input[name="mmtLength"]').fill('3');
       await form.locator('select[name="mmtLengthUnit"]').selectOption('in');
-      await form.locator('button[type="submit"]').click();
+      await submitRocket(page);
       await expect(page).toHaveURL(/\?result=saved/);
       await expect(labeledValue(page, 'Max Motor Len')).toHaveText(/^3\.0*\s*in/);
 
@@ -599,10 +763,8 @@ test.describe('mystuff', () => {
 
   test('a design file missing dry weight asks for it, then saves', async ({ page }) => {
     // bin/www-test clears MMRSIM_API_KEY, so MMRocket Sim does not fill in the dry weight
-    const { name, fileName } = perProject({
-      chromium: { name: 'ZZ e2e partial chromium', fileName: 'zz-e2e-partial-chromium.ork' },
-      webkit: { name: 'ZZ e2e partial webkit', fileName: 'zz-e2e-partial-webkit.ork' },
-    });
+    const name = projectName('partial');
+    const fileName = designFileName(name);
     let rocketUrl: string | undefined;
     try {
       await page.goto('/mystuff/rockets.html');
@@ -615,9 +777,6 @@ test.describe('mystuff', () => {
           buffer: Buffer.from(openRocketPartial(name)),
         }),
       ]);
-      // the upload replaces the page; let it finish loading (the form validator attaches
-      // on load) before submitting, or WebKit can drop the submit
-      await page.waitForLoadState('load');
 
       await expect(page).toHaveTitle(/Add Rocket • ThrustCurve/);
       await expect(page.locator('.alert-info'))
@@ -627,10 +786,8 @@ test.describe('mystuff', () => {
       await expect(form.locator('input[name="name"]')).toHaveValue(name);
       await expect(form.locator('input[name="weight"]')).toHaveValue('');
       await form.locator('input[name="weight"]').fill('4');
-      await Promise.all([
-        page.waitForURL(RocketPage),
-        form.locator('button[type="submit"]').click(),
-      ]);
+      await submitRocket(page);
+      await page.waitForURL(RocketPage);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
@@ -658,6 +815,8 @@ test.describe('simfiles', () => {
   const motorFor = (which: 'warnings' | 'errors') => perProject({
     chromium: { warnings: '/motors/AeroTech/H123W/', errors: '/motors/AeroTech/H128W/' },
     webkit: { warnings: '/motors/AeroTech/G61W/', errors: '/motors/AeroTech/H180W/' },
+    'mobile-chrome': { warnings: '/motors/AeroTech/I200W/', errors: '/motors/AeroTech/I211W/' },
+    'mobile-safari': { warnings: '/motors/AeroTech/I284W/', errors: '/motors/AeroTech/I285R/' },
   })[which];
   const header = 'H123W 38 152 6-10 0.1 0.2 AT\n';
   const clean = header + '0.1 150\n1.0 120\n1.2 0';
@@ -669,7 +828,6 @@ test.describe('simfiles', () => {
   const badThrustError = 'invalid thrust "-5" at line 2; expected Newtons';
 
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
     await login(page, 'flier.fred@gmail.com');
   });
 
@@ -775,8 +933,9 @@ test.describe('simfiles', () => {
 });
 
 test.describe('admin', () => {
+  test.skip(({ isMobile }) => isMobile, 'the Admin menu is only on larger screens');
+
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1233, height: 872 });
     await login(page, 'admin.adam@gmail.com');
   });
 

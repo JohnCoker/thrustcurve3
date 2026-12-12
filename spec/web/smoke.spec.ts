@@ -1,25 +1,27 @@
-import { test, expect, APIRequestContext, Page } from '@playwright/test';
+import { expect, APIRequestContext, Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
-import { login } from './helpers';
+import { login, openPage, Samples, test } from './helpers';
 import { Temp, TempEmail, insertRecords, removeRecords } from './records';
 
 /**
  * Requests every route on the site, pages, downloads, forms and API, and checks that each
  * responds properly. The results themselves are left to more specific tests.
+ * Those are plain HTTP requests, so the pages that only show something are also opened in the browser,
+ * which fails the test if their scripts do.
  * The last test fails if a route is added without being listed here.
  */
 
 /** Sample records in the test database. */
-const Motor = '56a409280002310000000064',
-      OtherMotor = '56a409280002310000000015',
+const Motor = Samples.G75J,
+      OtherMotor = Samples.C6,
       SimFile = '56a409280002e90000000005',
       MotorNote = '56a409280003e70000000008',
       SimFileNote = '56a4092800049f0000000007',
       Contributor = '56a409280004bb0000000001',
       Fred = '5f70fe6be645437e11edd06a',
-      Rocket = '5f70ff46e645437e11edd06b',
-      RocketWithAdapters = '5f711cc28a854d83fee8efd9';
+      Rocket = Samples.AlphaIII,
+      RocketWithAdapters = Samples.Versatile;
 
 /** Stand-ins for IDs that are only known once the test has run the guide or a merge. */
 const GuideId = 'GUIDE-ID',
@@ -57,6 +59,9 @@ const fails = (status: number, ...paths: string[]): Load[] => paths.map(path => 
 const post = (path: string, form: Record<string, string>, to?: string | RegExp): Load => ({ path, form, to });
 
 const isPost = (load: Load) => [load.form, load.multipart, load.data].some(body => body != null);
+
+/** Whether this is an HTML page at its own address, not a form, download, redirect or failure. */
+const isPage = (load: Load) => !isPost(load) && load.type == null && load.status == null && typeof load.to !== 'string';
 
 const infoPages = ['background', 'certification', 'contribute', 'glossary', 'motorstats',
                    'raspformat', 'simulation', 'simulators', 'tctracer'];
@@ -443,18 +448,21 @@ const notLoaded: Record<string, string> = {
 
 const exactly = (text: string) => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
 
+/** Put the IDs found by the test in place of their stand-ins. */
+const resolve = (url: string, ids: Record<string, string>) =>
+  Object.entries(ids).reduce((u, [name, id]) => u.replace(name, id), url);
+
 /** Load in order, since some pages depend on the session, reporting every failure rather than just the first. */
 async function loadAll(request: APIRequestContext, loads: Load[], ids: Record<string, string> = {}) {
-  const resolve = (url: string) => Object.entries(ids).reduce((u, [name, id]) => u.replace(name, id), url);
   for (const load of loads) {
-    const url = resolve(load.path);
+    const url = resolve(load.path, ids);
     await test.step(url, async () => {
       const { form, multipart, data } = load;
       const response = isPost(load) ? await request.post(url, { form, multipart, data }) : await request.get(url);
       const status = load.status ?? 200;
       expect.soft(response.status(), `status of ${url}`).toBe(status);
       expect.soft(new URL(response.url()).pathname, `final path of ${url}`)
-        .toMatch(load.to instanceof RegExp ? load.to : exactly(resolve(load.to ?? load.path).replace(/\?.*$/, '')));
+        .toMatch(load.to instanceof RegExp ? load.to : exactly(resolve(load.to ?? load.path, ids).replace(/\?.*$/, '')));
       if (status !== 200)
         return;
       expect.soft(response.headers()['content-type'], `type of ${url}`).toMatch(load.type ?? HTML);
@@ -466,6 +474,14 @@ async function loadAll(request: APIRequestContext, loads: Load[], ids: Record<st
         expect.soft(body.toString(), `title of ${url}`).toMatch(/<title>[^<]*ThrustCurve[^<]*<\/title>/);
     });
   }
+}
+
+/** Open the pages among these in the browser, to run their scripts. */
+async function openPages(page: Page, loads: Load[], ids: Record<string, string> = {}) {
+  // there are many, and CI is slower
+  test.slow();
+  for (const load of loads.filter(isPage))
+    await test.step(load.path, () => openPage(page, resolve(load.path, ids)));
 }
 
 /** Run the guide with a form's values, which redirects to its saved results, and return their ID. */
@@ -502,7 +518,7 @@ async function checkSpamLinks(page: Page) {
 
 test.describe('smoke', () => {
   // these check only what the server sends, which is the same for every browser
-  test.skip(({ browserName }) => browserName !== 'chromium');
+  test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile);
 
   test('pages for visitors', async ({ request }) => {
     const guideId = await runGuide(request, { rocket: RocketWithAdapters, adapters: '0' });
@@ -517,6 +533,25 @@ test.describe('smoke', () => {
   test('pages for an administrator', async ({ page }) => {
     await login(page, 'admin.adam@gmail.com');
     await loadAll(page.request, adminLoads);
+  });
+
+  test('scripts on pages for visitors', async ({ page }) => {
+    const guideId = await runGuide(page.request, { rocket: RocketWithAdapters, adapters: '0' });
+    await openPages(page, visitorLoads, { [GuideId]: guideId });
+  });
+
+  test('scripts on pages for a logged-in flier', async ({ page }) => {
+    await login(page, 'flier.fred@gmail.com');
+    await openPages(page, flierLoads);
+  });
+
+  test('scripts on pages for an administrator', async ({ page }) => {
+    await login(page, 'admin.adam@gmail.com');
+    await openPages(page, adminLoads);
+  });
+
+  test('only production uses Google Analytics', async ({ request }) => {
+    expect(await (await request.get('/')).text()).not.toContain('googletagmanager');
   });
 
   test('API', async ({ request }) => {
@@ -539,7 +574,7 @@ test.describe('smoke', () => {
     }
   });
 
-  test('popular motors', async ({ request, playwright, baseURL }) => {
+  test('popular motors', async ({ page, request, playwright, baseURL }) => {
     // a new database has too few motor views to rank, so add enough, each from its own session
     if (!(await request.get(popularPage)).ok()) {
       const search = await request.post('/api/v1/search.json', { data: { manufacturer: 'Estes', maxResults: 12 } });
@@ -553,6 +588,14 @@ test.describe('smoke', () => {
       }));
     }
     await loadAll(request, pages(popularPage));
+    await openPages(page, pages(popularPage));
+  });
+
+  test('every spec fails on script errors', () => {
+    const unchecked = fs.readdirSync(__dirname)
+      .filter(name => name.endsWith('.spec.ts'))
+      .filter(name => /import\s*\{[^}]*\btest\b[^}]*\}\s*from '@playwright\/test'/.test(fs.readFileSync(path.join(__dirname, name), 'utf8')));
+    expect(unchecked, 'import test from ./helpers instead').toEqual([]);
   });
 
   test('every route is loaded', () => {

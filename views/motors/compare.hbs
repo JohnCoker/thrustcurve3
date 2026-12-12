@@ -71,7 +71,6 @@ function rowClicks(rows) {
     e.preventDefault();
     const row = $(this).closest('tr');
     row.remove();
-    renumber();
     updateActions();
   });
 }
@@ -93,6 +92,8 @@ $(document).ready(function() {
       const row = $(`<tr>
         <td>${desig}</td>
         <td>${mfr}</td>
+        <td class="number hidden-sm hidden-xs"></td>
+        <td class="number hidden-xs"></td>
         <td class="action">
           <input type="hidden" name="motors" value="${id}"/>
           <a href="#" class="delete" title="remove this motor"><i class="fa fa-trash"></i></a>
@@ -131,18 +132,17 @@ $(document).ready(function() {
   </div>
 </div>
 
-<div class="hidden-xs">
 <h2>Motor Details</h2>
-<table id="motor-list" class="table table-bordered">
+<table id="motor-details" class="table table-bordered">
   <thead>
     <tr>
      <th>Designation</th>
      <th>Manufacturer</th>
-     <th>Type</th>
+     <th class="hidden-xs">Type</th>
      <th class="number">Diam</th>
      <th class="number">Impulse</th>
-     <th class="number">Avg Thr</th>
-     <th class="number">Burn</th>
+     <th class="number hidden-xs">Avg Thr</th>
+     <th class="number hidden-xs">Burn</th>
      <th class="action no-sort"><input type="checkbox" id="select-all" title="select/deselect all"/></th>
     </tr>
   </thead>
@@ -151,18 +151,17 @@ $(document).ready(function() {
   <tr data-id="{{_id}}">
     <td><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
     <td>{{_manufacturer.abbrev}}</td>
-    <td>{{formatType type}}</td>
+    <td class="hidden-xs">{{formatType type}}</td>
     <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
     <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
-    <td class="number" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
-    <td class="number" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
+    <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
+    <td class="number hidden-xs" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
     <td class="action"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
   </tr>
   {{/each}}
   </tbody>
 </table>
 <p>Choose two or more motors from the list to <a id="compare" href="#">Compare again</a>.</p>
-</div>
 
 <script type="text/javascript">
 const Motors = {
@@ -255,24 +254,25 @@ inlineSVG('#impulseBurnTime, #impulseAvgThrust, #thrustCurve', function(svg) {
      .click(clickMotor);
 });
 
-setupTable('#motor-list', {
-  order: [[3, 'asc']]
+setupTable('#motor-details', {
+  order: [[4, 'asc']],
+  bPaginate: false
 });
 $('#select-all').click(function(e) {
   let all = $(this);
   let state = all.is(':checked');
-  $('#motor-list td input[name=select]').each(function() {
+  $('#motor-details td input[name=select]').each(function() {
     $(this).prop('checked', state);
   });
 });
-$('#motor-list td input[name=select]').click(function(e) {
+$('#motor-details td input[name=select]').click(function(e) {
   if (!$(this).is(':checked'))
     $('#select-all').prop('checked', false);
 });
 $('#compare').click(function(e) {
   e.preventDefault();
   let motors = '', count = 0;
-  $('#motor-list td input[name=select]').each(function() {
+  $('#motor-details td input[name=select]').each(function() {
     let checkbox = $(this);
     if (checkbox.is(':checked')) {
       if (motors !== '')

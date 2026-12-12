@@ -37,7 +37,8 @@
       </div>
       <div class="modal-body">
         <div class="clearfix">
-          <div class="spinner spinner-border float-right" role="status">
+          <div class="spinner pull-right" role="status">
+            <i class="fa fa-spinner fa-spin"></i>
             <span class="sr-only">Loading...</span>
           </div>
         </div>
@@ -98,7 +99,7 @@ function selectMotor(cb) {
         console.error(e);
         alert('Unable to load manufacturers!');
       })
-      .finally(() => spinner.hide);
+      .finally(() => spinner.hide());
     select.on('change', e => {
       input.attr('disabled', 'disabled');
       input.val('');
@@ -127,7 +128,7 @@ function selectMotor(cb) {
             console.error(e);
             alert('Unable to load ' + mfr + ' motors!');
           })
-          .finally(() => spinner.hide);
+          .finally(() => spinner.hide());
        }
     });
   }

@@ -489,7 +489,8 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
 /*
  * /motors/search.html
  * General motor search, renders with motors/search.hbs template. Note that if a numeric search value is repeated,
- * the values are interpreted as a range.
+ * the values are interpreted as a range. For length, either end of the range may be blank,
+ * and a value that is not repeated is the maximum.
  */
 function doSearch(req, res, params) {
   metadata.getPropellantInfo(req, function(propInfo) {
@@ -506,7 +507,8 @@ function doSearch(req, res, params) {
         isFresh = false;
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
-        let v = params[k];
+        const given = params[k];
+        let v = given;
         if (v == null) {
           delete params[k];
           continue;
@@ -606,10 +608,15 @@ function doSearch(req, res, params) {
             } else
               failed = true;
           });
-          if (a)
-            query.length = { $gt: min - metadata.MotorDiameterTolerance, $lt: max + metadata.MotorDiameterTolerance };
-          else
-            query.length = { $lt: max + metadata.MotorDiameterTolerance };
+          // keep both ends, so the form can show them again
+          params.length = Array.isArray(given) ? given : ['', given];
+          const isMinOnly = !a && params.length[0].trim() !== '';
+          const isMaxOnly = !a && !isMinOnly;
+          query.length = {};
+          if (!isMaxOnly)
+            query.length.$gt = min - metadata.MotorDiameterTolerance;
+          if (!isMinOnly)
+            query.length.$lt = max + metadata.MotorDiameterTolerance;
 
         } else if (k == 'text') {
           const cn = v.toUpperCase();

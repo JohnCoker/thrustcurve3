@@ -144,7 +144,7 @@ setupTable('#mmt-list', {
       <th class="number" title="thrust-to-weight ratio">T:W</th>
       <th class="number" title="velocity off launch guide">Guide</th>
       <th class="number" title="maximum altitude">Apogee</th>
-      <th class="number" title="optimal delay time">Delay</th>
+      <th class="number hidden-xs" title="optimal delay time">Delay</th>
       <th title="reason motor failed">Result</th>
       <th class="action" title="run details"><i class="fa fa-info-circle"></i></th>
     </tr>
@@ -159,7 +159,7 @@ setupTable('#mmt-list', {
       <td class="number {{#less thrustWeight ../minThrustWeight}}warning{{/less}}" data-sort="{{formatSort thrustWeight}}">{{formatRatio thrustWeight}}</td>
       <td class="number {{#less simulation.guideVelocity ../minGuideVelocity}}warning{{/less}}" data-sort="{{formatSort simulation.guideVelocity}}">{{formatVelocity simulation.guideVelocity}}</td>
       <td class="number" data-sort="{{formatSort simulation.maxAltitude}}">{{formatAltitude simulation.maxAltitude}}</td>
-      <td class="number" data-sort="{{formatSort optimalDelay}}">{{formatDuration optimalDelay}}</td>
+      <td class="number hidden-xs" data-sort="{{formatSort optimalDelay}}">{{formatDuration optimalDelay}}</td>
       <td class="{{#if fail}}danger{{/if}}" data-sort="{{fail}}">{{#if fail}}{{reason}}{{else}}good{{/if}}</td>
       <td class="action"><a href="{{detailsLink}}"><i class="fa fa-info-circle"></i></a></td>
     </tr>

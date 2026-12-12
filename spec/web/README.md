@@ -11,6 +11,14 @@ project (`ThrustCurve.side`).
 `smoke.spec.ts` requests every route, including forms and the API, and checks the status, final
 address and content type, but not the results. It reads the list of routes from `routes/`, so adding
 one fails the "every route is loaded" test until it is listed there, or excused with a reason.
+These are plain HTTP requests, so it also opens the HTML pages among them in the browser to run their scripts.
+
+`layout.spec.ts` checks that pages fit phone and tablet screens without scrolling sideways, and which
+columns the main tables show at each size. List new pages with tables there.
+
+A script error on any page fails the test that visited it. This comes from the `test` in `helpers.ts`,
+so import that instead of Playwright's; a smoke test checks that every spec does.
+It also blocks other sites, such as Google Analytics, except for those with libraries that pages need.
 
 Forms that save or delete things are sent by a temporary account, with its own rockets, notes and so
 on from `records.ts`. These are written directly to the `test` DB on the local MongoDB server and
@@ -35,9 +43,18 @@ For interactive debugging: `npm run test:e2e:ui`
 **Note:** Run tests from a normal terminal (not inside Cursor's sandbox) so Chromium finds the
 installed browsers in `~/Library/Caches/ms-playwright`.
 
+Each test runs in four projects: `chromium` and `webkit` at desktop size, `mobile-chrome` and
+`mobile-safari` as phones. To run one, use `npm run test:e2e -- --project=mobile-safari`.
+The same flows should work on a phone, so use `openMenu` and `followMotorsLink` in `helpers.ts` to
+navigate instead of separate tests. The admin and smoke tests do not run on phones. Projects run at the
+same time, so tests that save things need separate records for each one (see `perProject`).
+
 **Test suites:**
 - **index** – Homepage navigation, quick search from navbar
 - **search** – Attribute search form, filters (manufacturer, type, impulse class, flame/smoke color)
+- **compare** – Remove and add motors in a comparison
+- **merge** – Reorder, duplicate, remove and add motors, then merge them
+- **recent** – Choose recently viewed motors to compare or merge
 - **guide** – Motor guide with rocket dimensions, saved rocket matching (requires test user)
 - **browser** – Motor browser navigation by category, class, propellant, burn time
 - **mystuff** – Add/remove a favorite motor; create and delete a rocket; in/oz display prefs (logs in as `flier.fred@gmail.com`)

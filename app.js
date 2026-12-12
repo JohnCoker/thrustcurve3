@@ -139,6 +139,8 @@ app.set('views', path.join(__dirname, 'views'));
 app.engine('hbs', exphbs);
 app.set('view engine', 'hbs');
 app.locals.operatorEmail = config.operatorEmail;
+// only visits to the real site are counted
+app.locals.useAnalytics = process.env.NODE_ENV === 'production';
 
 // public/ is cached for a month, so the site's own script and styles carry a
 // content hash in their URL. A deploy that changes them gets a new URL.

@@ -13,7 +13,7 @@ click the <i class="fa fa-thumbs-o-up" title="thumbs up"></i> button to mark it.
     <tr>
      <th>Designation</th>
      <th>Manufacturer</th>
-     <th class="number">Diam</th>
+     <th class="number hidden-xs">Diam</th>
      <th class="number">Impulse</th>
      <th class="number hidden-xs">Avg Thr</th>
      <th class="number hidden-xs">Burn</th>
@@ -25,7 +25,7 @@ click the <i class="fa fa-thumbs-o-up" title="thumbs up"></i> button to mark it.
     <tr>
       <td><a href="{{motorLink _motor}}">{{motorDesignation _motor}}</td>
       <td>{{_motor._manufacturer.abbrev}}</td>
-      <td class="number" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
+      <td class="number hidden-xs" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
       <td class="number" data-sort="{{formatSort _motor.totalImpulse}}">{{formatImpulse _motor.totalImpulse}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort _motor.avgThrust}}">{{formatForce _motor.avgThrust}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
@@ -55,7 +55,7 @@ Here are other motors you've recently viewed; maybe some of these are should be 
     <tr>
      <th>Designation</th>
      <th>Manufacturer</th>
-     <th class="number">Diam</th>
+     <th class="number hidden-xs">Diam</th>
      <th class="number">Impulse</th>
      <th class="number hidden-xs">Avg Thr</th>
      <th class="number hidden-xs">Burn</th>
@@ -67,7 +67,7 @@ Here are other motors you've recently viewed; maybe some of these are should be 
     <tr>
       <td><a href="{{motorLink _motor}}">{{motorDesignation _motor}}</td>
       <td>{{_motor._manufacturer.abbrev}}</td>
-      <td class="number" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
+      <td class="number hidden-xs" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
       <td class="number" data-sort="{{formatSort _motor.totalImpulse}}">{{formatImpulse _motor.totalImpulse}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort _motor.avgThrust}}">{{formatForce _motor.avgThrust}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>

@@ -275,6 +275,46 @@ blockquote.important > i.fa {
   color: #8a3ffc;
 }
 
+/* from and to fields share a line at every size */
+.range-to {
+  padding-top: 7px;
+  text-align: center !important;
+}
+
+/* phones: keep tables, images and videos within the screen */
+@media screen and (max-width: 767px) {
+  .main img {
+    max-width: 100%;
+    height: auto;
+  }
+  .main iframe {
+    max-width: 100%;
+  }
+  .main code {
+    overflow-wrap: anywhere;
+  }
+
+  .table {
+    font-size: 13px;
+  }
+  .table > thead > tr > th,
+  .table > tbody > tr > td,
+  .table > tfoot > tr > td,
+  table.dataTable.table > thead > tr > th {
+    padding: 6px 4px;
+  }
+  /* only the sorted column has an arrow, after its title instead of in space reserved on every column */
+  table.dataTable.table > thead > tr > th.sorting:after {
+    display: none;
+  }
+  table.dataTable.table > thead > tr > th.sorting_asc:after,
+  table.dataTable.table > thead > tr > th.sorting_desc:after {
+    position: static;
+    display: inline;
+    margin-left: 0.25em;
+  }
+}
+
 @media print {
   @page {
     size: letter;

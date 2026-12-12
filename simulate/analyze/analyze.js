@@ -4,9 +4,9 @@
  */
 'use strict';
 
-var errors = require('../../lib/errors');
+const errors = require('../../lib/errors');
 
-var StdParams = {
+const StdParams = {
   burnTimeCutoff: 0.05,   // percent
   timeEpsilon: 0.00005,   // seconds
   thrustEpsilon: 0.0005,  // Newtons
@@ -16,8 +16,6 @@ var StdParams = {
 Object.freeze(StdParams);
 
 function normalize(input, params, error) {
-  var output, lastTime, dropped, merged, i, x, y;
-
   // optional arguments
   if (arguments.length == 2 && typeof arguments[1] == 'function') {
     error = arguments[1];
@@ -29,11 +27,11 @@ function normalize(input, params, error) {
     error = function() {};
 
   // copy valid data points
-  output = [];
-  dropped = 0;
-  for (i = 0; i < input.length; i++) {
-    x = input[i].time;
-    y = input[i].thrust;
+  const output = [];
+  let dropped = 0;
+  for (let i = 0; i < input.length; i++) {
+    const x = input[i].time;
+    const y = input[i].thrust;
     if (typeof x != 'number' || isNaN(x) || x < 0 ||
         typeof y != 'number' || isNaN(y) || y < 0)
       dropped++;
@@ -57,12 +55,13 @@ function normalize(input, params, error) {
   }
 
   // merge duplicate time points
-  lastTime = 0;
+  let lastTime = 0;
   dropped = 0;
-  i = 0;
+  let i = 0;
   while (i < output.length) {
     if (i > 0 && output[i].time < lastTime + params.timeEpsilon) {
       // merge this point with the prior one(s)
+      let merged;
       if (output[i - 1].count > 0) {
 	// already merged two points
 	merged = output[i - 1];
@@ -97,8 +96,6 @@ function normalize(input, params, error) {
 }
 
 function scale(input, factor, error) {
-  var points, output, i;
-
   // optional arguments
   if (error == null)
     error = function() {};
@@ -109,14 +106,15 @@ function scale(input, factor, error) {
   }
 
   // get raw data points to scale
+  let points;
   if (Array.isArray(input))
     points = input;
   else
     points = input.points;
 
   // copy data points, scaling the Y values
-  output = [];
-  for (i = 0; i < points.length; i++) {
+  const output = [];
+  for (let i = 0; i < points.length; i++) {
     output.push({
       time: points[i].time,
       thrust: points[i].thrust * factor
@@ -128,9 +126,6 @@ function scale(input, factor, error) {
 }
 
 function stats(data, params, error) {
-  var points, maxTime, maxThrust, burnStart, burnEnd, burnTime, totalImpulse, initialThrust,
-      cutoff, lastPoint, nextPoint, i, x, y;
-
   // optional arguments
   if (arguments.length == 2 && typeof arguments[1] == 'function') {
     error = arguments[1];
@@ -142,6 +137,7 @@ function stats(data, params, error) {
     error = function() {};
 
   // get raw data points to analyze
+  let points;
   if (Array.isArray(data))
     points = data;
   else
@@ -153,10 +149,11 @@ function stats(data, params, error) {
     return;
 
   // find the max thrust and time
-  maxThrust = maxTime = 0;
-  for (i = 0; i < points.length; i++) {
-    x = points[i].time;
-    y = points[i].thrust;
+  let maxThrust = 0;
+  let maxTime = 0;
+  for (let i = 0; i < points.length; i++) {
+    const x = points[i].time;
+    const y = points[i].thrust;
     if (x > maxTime)
       maxTime = x;
     if (y > maxThrust)
@@ -164,20 +161,21 @@ function stats(data, params, error) {
   }
 
   // find the standard burn time
-  burnStart = 0;
-  burnEnd = maxTime;
+  let burnStart = 0;
+  let burnEnd = maxTime;
   if (params.burnTimeCutoff > 0 && points.length > 2) {
-    cutoff = maxThrust * params.burnTimeCutoff;
+    const cutoff = maxThrust * params.burnTimeCutoff;
 
     // find the last point below the cut-off from start
-    lastPoint = undefined;
+    let lastPoint = undefined;
+    let i;
     for (i = 0; i < points.length && points[i].thrust < cutoff; i++)
       lastPoint = points[i];
 
     if (i < points.length) {
       if (lastPoint == null)
 	lastPoint = { time: 0, thrust: 0 };
-      nextPoint = points[i];
+      const nextPoint = points[i];
 
       // standard burn time end is where the thrust dropped below the cut-off
       burnStart = (nextPoint.time +
@@ -186,7 +184,7 @@ function stats(data, params, error) {
     }
 
     // find the next point below the cut-off from end
-    nextPoint = undefined;
+    let nextPoint = undefined;
     for (i = points.length - 1; i > 1 && points[i].thrust < cutoff; i--)
       nextPoint = points[i];
 
@@ -200,10 +198,11 @@ function stats(data, params, error) {
 		 (cutoff - lastPoint.thrust) / (nextPoint.thrust - lastPoint.thrust));
     }
   }
-  burnTime = burnEnd - burnStart;
+  const burnTime = burnEnd - burnStart;
 
   // integrate total impulse
-  totalImpulse = 0;
+  let totalImpulse = 0;
+  let initialThrust;
   if (points[0].time > 0) {
     // assume average of thrust and zero (at t0)
     totalImpulse += points[0].time * points[0].thrust / 2;
@@ -212,7 +211,7 @@ function stats(data, params, error) {
     if (points[0].time > params.initialTimeCutoff - params.timeEpsilon)
       initialThrust = totalImpulse / points[0].time;
   }
-  for (i = 1; i < points.length; i++) {
+  for (let i = 1; i < points.length; i++) {
     // assume average thrust between two time points
     totalImpulse += ((points[i].time - points[i - 1].time) *
 		     (points[i].thrust + points[i - 1].thrust) / 2);
@@ -245,20 +244,16 @@ const interpolate_linear = function(y0, y1, y2, y3, mu) {
 };
 
 const interpolate_cubic = function(y0, y1, y2, y3, mu) {
-  var a0, a1, a2, a3, mu2;
-
-  mu2 = mu * mu;
-  a0 = -0.5*y0 + 1.5*y1 - 1.5*y2 + 0.5*y3;
-  a1 = y0 - 2.5*y1 + 2*y2 - 0.5*y3;
-  a2 = -0.5*y0 + 0.5*y2;
-  a3 = y1;
+  const mu2 = mu * mu;
+  const a0 = -0.5*y0 + 1.5*y1 - 1.5*y2 + 0.5*y3;
+  const a1 = y0 - 2.5*y1 + 2*y2 - 0.5*y3;
+  const a2 = -0.5*y0 + 0.5*y2;
+  const a3 = y1;
 
   return (a0 * mu * mu2) + (a1 * mu2) + (a2 * mu) + a3;
 };
 
 function fit(data, params, error) {
-  var points, interpolate, source, i;
-
   // optional arguments
   if (arguments.length == 2 && typeof arguments[1] == 'function') {
     error = arguments[1];
@@ -270,11 +265,13 @@ function fit(data, params, error) {
     error = function() {};
 
   // get raw data points to analyze
+  let points;
   if (Array.isArray(data))
     points = data;
   else
     points = data.points;
 
+  let interpolate;
   if (params.interpolation == 'cubic' || params.interpolation == 'smooth')
     interpolate = interpolate_cubic;
   else
@@ -286,7 +283,7 @@ function fit(data, params, error) {
     return;
 
   // interpolation implementation
-  source = "var interpolate = " + interpolate.toString() + ";\n";
+  let source = "var interpolate = " + interpolate.toString() + ";\n";
 
   // lower bounds checking
   source += 'if (time < 0)\n  return 0;\n';
@@ -302,7 +299,7 @@ function fit(data, params, error) {
                ', time / ' + points[0].time +
                ');\n');
   }
-  for (i = 1; i < points.length; i++) {
+  for (let i = 1; i < points.length; i++) {
     // thrust between prior and current point values
     source += ('if (time < ' + points[i].time + ')\n' +
                '  return interpolate(' +

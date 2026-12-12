@@ -32,9 +32,9 @@ function designFileUrl(rocket) {
  */
 router.get(listLink, function(req, res, next) {
   req.db.SimFile.find(req.success(function(simfiles) {
-    let ids = [], map = {}, total = simfiles.length;
+    const ids = [], map = {}, total = simfiles.length;
     simfiles.forEach(simfile => {
-      let id = String(simfile._contributor);
+      const id = String(simfile._contributor);
       if (!Object.hasOwn(map, id)) {
         map[id] = 1;
         ids.push(simfile._contributor);
@@ -42,9 +42,8 @@ router.get(listLink, function(req, res, next) {
         map[id]++;
     });
     req.db.Contributor.find({ _id: { $in: ids } }).exec(req.success(function(found) {
-      var i;
       found = found.filter(c => !contributors.isDeletedUser(c));
-      for (i = 0; i < found.length; i++)
+      for (let i = 0; i < found.length; i++)
         found[i].count = map[found[i]._id.toString()];
       found.sort(function(a, b) {
         if (a.count > b.count)
@@ -72,7 +71,7 @@ router.get(listLink, function(req, res, next) {
  * Details of a contributor, renders with contributors/details.hbs template.
  */
 router.get(listLink + ':id/', function(req, res, next) {
-  var id;
+  let id;
   if (req.db.isId(req.query.id))
     id = req.query.id;
   else if (req.db.isId(req.params.id))
@@ -92,9 +91,8 @@ router.get(listLink + ':id/', function(req, res, next) {
       }
       if (contributor) {
         req.db.SimFile.find({ _contributor: contributor._id }).populate('_motor').exec(req.success(function(simfiles) {
-          var m, i;
-          for (i = 0; i < simfiles.length; i++) {
-            m = mfrs.byId(simfiles[i]._motor._manufacturer);
+          for (let i = 0; i < simfiles.length; i++) {
+            const m = mfrs.byId(simfiles[i]._motor._manufacturer);
             if (m != null)
               simfiles[i]._motor._manufacturer = m;
           }

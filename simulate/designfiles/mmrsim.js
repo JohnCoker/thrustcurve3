@@ -230,7 +230,6 @@ function stagesFrom(stages, mounts, launchKey, withoutMass) {
   const byIndex = new Map();
   const order = [];
   const strapOns = [];
-  let launchStage;
 
   function stageAt(index, name) {
     let stage = byIndex.get(index);
@@ -256,6 +255,7 @@ function stagesFrom(stages, mounts, launchKey, withoutMass) {
     });
   }
 
+  let launchStage;
   if (Array.isArray(mounts)) {
     mounts.forEach(mount => {
       if (mount == null || !Number.isInteger(mount.stageIndex) || mount.stageIndex < 0)

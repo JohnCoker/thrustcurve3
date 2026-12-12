@@ -46,7 +46,7 @@ const defaults = {
 };
 
 function getRedirect(req) {
-  var referer, redirect;
+  let referer, redirect;
 
   // get page to redirect to after login
   if (req.session.loginRedirect) {
@@ -86,7 +86,7 @@ router.post(loginLink, passport.authenticate('local', {
   failureRedirect: loginLink,
   keepSessionInfo: true
 }), function(req, res, next) {
-  var redirect = req.body.redirect || req.query.redirect || profileLink;
+  const redirect = req.body.redirect || req.query.redirect || profileLink;
   res.redirect(redirect);
 });
 
@@ -109,10 +109,10 @@ router.get(['/register.jsp'], function(req, res, next) {
 
 router.post(registerLink, function(req, res, next) {
   // collect parameters
-  let info = {}, errors = [],
-      v;
+  const info = {},
+      errors = [];
 
-  v = req.body.name.trim();
+  let v = req.body.name.trim();
   if (v == null || v === '') {
     errors.push('Please enter your name for public display.');
   } else {
@@ -160,9 +160,9 @@ router.post(registerLink, function(req, res, next) {
   }
 
   // check captcha
-  let data = ('secret=' + process.env.RECAPTCHA_SECRET +
+  const data = ('secret=' + process.env.RECAPTCHA_SECRET +
               '&response=' + encodeURIComponent(req.body['g-recaptcha-response']));
-  let post = https.request({
+  const post = https.request({
     hostname: 'www.google.com',
     port: 443,
     path: '/recaptcha/api/siteverify',
@@ -198,13 +198,13 @@ router.post(registerLink, function(req, res, next) {
 
           // create the user and log them in
           info.lastLogin = new Date();
-          var model = new req.db.Contributor(info);
+          const model = new req.db.Contributor(info);
           model.save(req.success(function(updated) {
             req.login(updated, { keepSessionInfo: true }, function(err) {
               if (err)
                 return next(err);
 
-              var redirect = req.body.redirect || req.query.redirect || profileLink;
+              const redirect = req.body.redirect || req.query.redirect || profileLink;
               res.redirect(redirect);
             });
           }));
@@ -300,7 +300,7 @@ Please click this link or paste it into your browser address bar to choose a new
  * Renders with mystuff/resetpasswd.hbs template.
  */
 function getTokenUser(req, res, next) {
-  var token = req.body.token || req.query.token || req.query.t;
+  let token = req.body.token || req.query.token || req.query.t;
   if (token)
     token = token.trim();
 
@@ -340,14 +340,13 @@ router.get(resetLink, function(req, res, next) {
 
 router.post(resetLink, function(req, res, next) {
   getTokenUser(req, res, function(token, user) {
-    var errors = [],
-        password, confirm;
+    const errors = [];
 
-    password = req.body.password;
+    const password = req.body.password;
     if (password == null || password === '') {
       errors.push('Please enter a password to protect your account.');
     } else {
-      confirm = req.body.password2;
+      const confirm = req.body.password2;
       if (confirm != password)
         errors.push('Please confirm your password by entering it twice.');
     }
@@ -387,7 +386,7 @@ router.get(verifyLink, authenticated, function(req, res, next) {
   if (token)
     token = token.trim();
 
-  let errors = [];
+  const errors = [];
   if (token != null && token !== '') {
     if (token === req.user.verifyToken && req.user.verifyExpires > Date.now()) {
       req.user.verified = true;
@@ -455,16 +454,16 @@ Please click this link or paste it into your browser address bar to complete the
 router.get('/mystuff/favorites.html', authenticated, function(req, res, next) {
   req.db.FavoriteMotor.find({ _contributor: req.user._id }).exec(req.success(function(favorites) {
     req.db.MotorView.find({ _contributor: req.user._id }).sort({ updatedAt: -1 }).limit(100).exec(req.success(function(recents) {
-      var ids = [], id, i;
+      const ids = [];
 
       // colect IDs of favorite motors
-      for (i = 0; i < favorites.length; i++)
+      for (let i = 0; i < favorites.length; i++)
         ids.push(favorites[i]._motor.toString());
 
       // filter out favorites and de-dup
       if (recents.length > 0) {
-        for (i = 0; i < recents.length; ) {
-          id = recents[i]._motor.toString();
+        for (let i = 0; i < recents.length; ) {
+          const id = recents[i]._motor.toString();
           if (ids.indexOf(id) < 0) {
             // add to motor IDs
             ids.push(id);
@@ -478,19 +477,19 @@ router.get('/mystuff/favorites.html', authenticated, function(req, res, next) {
 
       // fetch needed motors
       req.db.Motor.find({ '_id': { $in: ids } }).populate('_manufacturer', 'abbrev').exec(req.success(function(motors) {
-        var map = {}, id, i;
+        const map = {};
 
         // hand-populate favorites and recents
-        for (i = 0; i < motors.length; i++) {
-          id = motors[i]._id.toString();
+        for (let i = 0; i < motors.length; i++) {
+          const id = motors[i]._id.toString();
           map[id] = motors[i];
         }
-        for (i = 0; i < favorites.length; i++) {
-          id = favorites[i]._motor.toString();
+        for (let i = 0; i < favorites.length; i++) {
+          const id = favorites[i]._motor.toString();
           favorites[i]._motor = map[id];
         }
-        for (i = 0; i < recents.length; i++) {
-          id = recents[i]._motor.toString();
+        for (let i = 0; i < recents.length; i++) {
+          const id = recents[i]._motor.toString();
           recents[i]._motor = map[id];
         }
 
@@ -662,7 +661,7 @@ function acceptDesignFile(req, res, file, read) {
  * Renders with mystuff/publicrockets.hbs template.
  */
 router.get(searchLink, authenticated, function(req, res, next) {
-  let q = { public: true, _contributor: { $ne: req.user._id } };
+  const q = { public: true, _contributor: { $ne: req.user._id } };
 
   let criteria = 0;
   if (req.query.name != null && req.query.name.trim() !== '') {
@@ -670,12 +669,12 @@ router.get(searchLink, authenticated, function(req, res, next) {
     criteria++;
   }
   if (req.query.bodyDiameter > 0 && req.query.bodyDiameterUnit != null) {
-    let v = units.convertUnitToMKS(req.query.bodyDiameter, 'length', req.query.bodyDiameterUnit);
+    const v = units.convertUnitToMKS(req.query.bodyDiameter, 'length', req.query.bodyDiameterUnit);
     q.bodyDiameterMKS = { $gt: v * 0.95, $lt: v * 1.05 };
     criteria++;
   }
   if (req.query.mmtDiameter > 0 && req.query.mmtDiameterUnit != null) {
-    let v = units.convertUnitToMKS(req.query.mmtDiameter, 'length', req.query.mmtDiameterUnit);
+    const v = units.convertUnitToMKS(req.query.mmtDiameter, 'length', req.query.mmtDiameterUnit);
     Object.assign(q, metadata.launchMountDiameterQuery(v));
     criteria++;
   }
@@ -709,30 +708,28 @@ router.get(searchLink, authenticated, function(req, res, next) {
  * Renders with mystuff/rocketdetails.hbs template.
  */
 router.get('/mystuff/rocket/:id/', authenticated, function(req, res, next) {
-  var id = req.params.id;
+  const id = req.params.id;
   if (req.db.isId(id)) {
     req.db.Rocket.findOne({ _contributor: req.user._id, _id: id }, req.success(function(rocket) {
-      var mmtDiameter, mmtLength;
-
       if (rocket == null) {
         res.redirect(303, rocketsLink);
         return;
       }
 
       const mount = mounts.launchMount(rocket);
-      ({ mmtDiameter, mmtLength } = mounts.mountMKS(mount));
+      const { mmtDiameter, mmtLength } = mounts.mountMKS(mount);
       fillSimLink(req, rocket);
 
       metadata.getRocketMotors(req, rocket, function(fit) {
         if (fit.count > 0) {
-          let prefs = req.user.preferences || {};
-          let types = fit.types.map(t => {
+          const prefs = req.user.preferences || {};
+          const types = fit.types.map(t => {
             return {
               value: t,
               checked: prefs.ignoreTypes == null || prefs.ignoreTypes.indexOf(t) < 0,
             };
           });
-          let manufacturers = fit.manufacturers.map(m => {
+          const manufacturers = fit.manufacturers.map(m => {
             return {
               _id: m._id,
               name: m.name,
@@ -886,7 +883,7 @@ router.get('/mystuff/rocket/:id/design/:file', function(req, res, next) {
  * Renders with mystuff/editrocket.hbs template.
  */
 router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, next) {
-  var id = req.params.id;
+  const id = req.params.id;
   metadata.getAllMotors(req, function(metadata) {
     if (req.db.isId(id)) {
       req.db.Rocket.findOne({ _contributor: req.user._id, _id: id }, req.success(function(rocket) {
@@ -914,7 +911,7 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
       }));
     } else {
       // add new rocket
-      var lengthUnit = units.getUnitPref('length').label,
+      const lengthUnit = units.getUnitPref('length').label,
           massUnit = units.getUnitPref('mass').label,
           guideDefault = units.defaultGuideLength();
       const mount = {
@@ -951,7 +948,7 @@ router.get('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, ne
   });
 });
 router.get('/updaterocket.jsp', function(req, res, next) {
-  var id = req.query.id;
+  const id = req.query.id;
   if (id && /^[1-9][0-9]*$/.test(id)) {
     // old-style MySQL row ID; go to rocket edit
     req.db.Rocket.findOne({ migratedId: parseInt(id) }, req.success(function(found) {
@@ -1144,8 +1141,9 @@ function fileContents(file) {
 // importMissing is true when the form named one that is no longer held, and
 // source is the rocket a new one copies, from copy.html
 function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
-  var isNew = false, isChanged = false,
-      errors = [], url, v;
+  let isNew = false;
+  let isChanged = false;
+  const errors = [];
 
   if (rocket == null) {
     rocket = Object.assign(source != null ? copyOf(source) : {}, {
@@ -1166,9 +1164,8 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
     'website',
     'comments',
   ].forEach(function(p) {
-    var s;
     if (req.hasBodyProperty(p)) {
-      s = req.body[p].trim();
+      const s = req.body[p].trim();
       if (s === '') {
         if (rocket[p] != null) {
           rocket[p] = undefined;
@@ -1190,7 +1187,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
   }
 
   // public flag
-  v = req.body.public == 'on' || req.body.public == 'true';
+  const v = req.body.public == 'on' || req.body.public == 'true';
   if (rocket.public != v) {
     rocket.public = v;
     isChanged = true;
@@ -1206,13 +1203,12 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
     'mmtLength',
     'guideLength',
   ].forEach(function(valueProp) {
-    var unitProp = valueProp + 'Unit',
-        target = mounts.LaunchMountFields.includes(valueProp) ? mount : rocket,
-        u, v;
+    const unitProp = valueProp + 'Unit',
+        target = mounts.LaunchMountFields.includes(valueProp) ? mount : rocket;
 
     if (req.hasBodyProperty(valueProp)) {
-      v = parseFloat(req.body[valueProp]);
-      u = req.body[unitProp];
+      const v = parseFloat(req.body[valueProp]);
+      let u = req.body[unitProp];
 
       if (valueProp == 'weight')
         u = units.mass.get(u);
@@ -1261,10 +1257,9 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
   [ 'mmtCount',
     'cd',
   ].forEach(function(p) {
-    var target = mounts.LaunchMountFields.includes(p) ? mount : rocket,
-        v;
+    const target = mounts.LaunchMountFields.includes(p) ? mount : rocket;
     if (req.hasBodyProperty(p)) {
-      v = parseFloat(req.body[p]);
+      const v = parseFloat(req.body[p]);
       if (isNaN(v) || v <= 0)
         errors.push('Rocket ' + p + ' is required.');
       else if (target[p] != v) {
@@ -1278,6 +1273,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
     errors.push('The design file is no longer held (files wait a day for the form to be saved). ' +
                 'Drop it again, or save the rocket without it.');
 
+  let url;
   if (isNew)
     url = '/mystuff/rocket/new/edit.html';
   else
@@ -1322,7 +1318,7 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
 }
 
 router.post('/mystuff/rocket/:id/edit.html', authenticated, function(req, res, next) {
-  var id = req.params.id;
+  const id = req.params.id;
 
   if (req.db.isId(id)) {
     req.db.Rocket.findOne({ _contributor: req.user._id, _id: id }, req.success(function(rocket) {
@@ -1384,11 +1380,12 @@ router.get('/mystuff/rocket/:id/copy.html', authenticated, function(req, res, ne
  * Redirects to rocket edit page.
  */
 router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res, next) {
-  var id = req.params.id;
+  const id = req.params.id;
 
   if (req.db.isId(id)) {
     req.db.Rocket.findOne({ _contributor: req.user._id, _id: id }, req.success(function(rocket) {
-      var index, adapter, isNew, isChanged = false, errors = [];
+      let isChanged = false;
+      const errors = [];
 
       if (rocket == null) {
         res.redirect(303, rocketsLink);
@@ -1397,6 +1394,7 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
       const adapters = mounts.ensureLaunchMount(rocket).adapters;
 
       // get the existing adapter
+      let index, adapter;
       if (req.body.index) {
         index = parseInt(req.body.index);
         if (isNaN(index) || index < 0)
@@ -1404,6 +1402,7 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
         else
           adapter = adapters[index];
       }
+      let isNew;
       if (adapter == null) {
         adapter = {};
         isNew = true;
@@ -1415,12 +1414,11 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
         'mmtLength',
         'weight',
       ].forEach(function(valueProp) {
-        var unitProp = valueProp + 'Unit',
-            u, v;
+        const unitProp = valueProp + 'Unit';
 
         if (req.hasBodyProperty(valueProp)) {
-          v = parseFloat(req.body[valueProp]);
-          u = req.body[unitProp];
+          const v = parseFloat(req.body[valueProp]);
+          let u = req.body[unitProp];
 
           if (valueProp == 'weight')
             u = units.mass.get(u);
@@ -1468,7 +1466,7 @@ router.post('/mystuff/rocket/:id/adapter.html', authenticated, function(req, res
  * Redirects to rocket list.
  */
 router.get('/mystuff/rocket/:id/delete.html', authenticated, function(req, res, next) {
-  var id = req.params.id;
+  const id = req.params.id;
   if (req.db.isId(id)) {
     req.db.Rocket.deleteMany({ _contributor: req.user._id, _id: id }, req.success(function() {
       res.redirect(303, rocketsLink + '?result=deleted');
@@ -1487,8 +1485,8 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
   metadata.getAvailableMotors(req, function(cache) {
 
     // normalize preferences
-    var prefs = {},
-        unitSet;
+    const prefs = {};
+    let unitSet;
 
     // first get the default units
     if (req.user.preferences.defaultUnits)
@@ -1506,9 +1504,9 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
       'altitude',
       'temperature'
     ].forEach(function(unit) {
-      var prefName = unit + 'Unit',
-          prefValue = req.user.preferences[prefName],
-          value;
+      const prefName = unit + 'Unit';
+      const prefValue = req.user.preferences[prefName];
+      let value;
 
       if (prefValue)
         value = units[unit].get(prefValue);
@@ -1519,7 +1517,7 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
 
     // list available motor types
     prefs.ignoreTypes = req.user.preferences.ignoreTypes || [];
-    let chooseTypes = [];
+    const chooseTypes = [];
     cache.types.forEach(v => {
       chooseTypes.push({
         value: v,
@@ -1529,7 +1527,7 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
 
     // list available manufacturers
     prefs.ignoreManufacturers = req.user.preferences.ignoreManufacturers || [];
-    let chooseManufacturers = [];
+    const chooseManufacturers = [];
     cache.manufacturers.forEach(mfr => {
       chooseManufacturers.push({
         name: mfr.name,
@@ -1539,7 +1537,7 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
     });
 
     // list table page lengths
-    let tablePageLens = [
+    const tablePageLens = [
       { label: "auto (10 or 20)", value: null },
       { label: "10 rows", value: 10 },
       { label: "20 rows", value: 20 },
@@ -1564,7 +1562,7 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
 
 router.post(preferencesLink, authenticated, function(req, res, next) {
   metadata.getAvailableMotors(req, function(cache) {
-    var change = false;
+    let change = false;
 
     [ 'defaultUnits',
       'lengthUnit',
@@ -1575,7 +1573,7 @@ router.post(preferencesLink, authenticated, function(req, res, next) {
       'altitudeUnit',
       'temperatureUnit'
     ].forEach(function(pref) {
-      var value = req.body[pref];
+      const value = req.body[pref];
       if (value != null && value !== '' && value != req.user.preferences[pref]) {
         req.user.preferences[pref] = value;
         change = true;
@@ -1595,13 +1593,13 @@ router.post(preferencesLink, authenticated, function(req, res, next) {
       else if (typeof chosen === 'string')
         chosen = [chosen];
 
-      let ignored = [];
+      const ignored = [];
       all.forEach(opt => {
         if (chosen.indexOf(opt) < 0)
           ignored.push(opt);
       });
 
-      let prefName = 'ignore' + suffix;
+      const prefName = 'ignore' + suffix;
       if (req.user.preferences[prefName] == null || req.user.preferences[prefName].length < 1) {
         if (ignored.length > 0) {
           req.user.preferences[prefName] = ignored;
@@ -1643,12 +1641,11 @@ router.post(preferencesLink, authenticated, function(req, res, next) {
  * Renders with mystuff/profile.hbs template.
  */
 router.get(profileLink, authenticated, function(req, res, next) {
-  var perms = [],
-      key, i;
+  const perms = [];
 
   if (req.user && req.user.permissions) {
-    for (i = 0; i < schema.PermissionInfo.length; i++) {
-      key = schema.PermissionInfo[i].key;
+    for (let i = 0; i < schema.PermissionInfo.length; i++) {
+      const key = schema.PermissionInfo[i].key;
       if (req.user.permissions[key] === true)
 	perms.push(schema.PermissionInfo[i]);
     }
@@ -1666,12 +1663,13 @@ router.get(['/updatecontrib.jsp'], function(req, res, next) {
 
 router.post(profileLink, authenticated, function(req, res, next) {
   // collect parameters
-  var info = req.user, errors = [],
-      change = false, changeEmail = false,
-      v;
+  const info = req.user;
+  const errors = [];
+  let change = false;
+  let changeEmail = false;
 
   if (req.hasBodyProperty('name')) {
-    v = req.body.name.trim();
+    const v = req.body.name.trim();
     if (v === '') {
       errors.push('Please enter your name for public display.');
     } else {
@@ -1683,7 +1681,7 @@ router.post(profileLink, authenticated, function(req, res, next) {
   }
 
   if (req.hasBodyProperty('email')) {
-    v = req.body.email.trim();
+    let v = req.body.email.trim();
     if (v === '' || !schema.EmailRegex.test(v)) {
       errors.push('Please enter your email address as your login name.');
     } else if (contributors.isDeletedEmail(v)) {
@@ -1703,7 +1701,7 @@ router.post(profileLink, authenticated, function(req, res, next) {
   }
 
   if (req.hasBodyProperty('organization')) {
-    v = req.body.organization.trim();
+    const v = req.body.organization.trim();
     if (v == null || v === '' || v == '-') {
       if (info.organization != null) {
         info.organization = undefined;
@@ -1716,7 +1714,7 @@ router.post(profileLink, authenticated, function(req, res, next) {
   }
 
   if (req.hasBodyProperty('website')) {
-    v = req.body.website.trim();
+    const v = req.body.website.trim();
     if (v == null || v === '' || v == '-') {
       if (info.website != null) {
         info.website = undefined;
@@ -1733,7 +1731,7 @@ router.post(profileLink, authenticated, function(req, res, next) {
   }
 
   if (req.hasBodyProperty('password')) {
-    v = req.body.password;
+    let v = req.body.password;
     if (v == null || v === '') {
       errors.push('A password is required to protect your account.');
     } else {
@@ -1759,7 +1757,7 @@ router.post(profileLink, authenticated, function(req, res, next) {
   }
 
   // error handling and update
-  var submit = function() {
+  const submit = function() {
     if (errors.length > 0) {
       res.render('mystuff/profile', locals(req, defaults, {
         title: 'My Profile',

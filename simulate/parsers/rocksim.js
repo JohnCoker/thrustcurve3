@@ -12,40 +12,40 @@ const xmlparser = require("xml-parser"),
 const tEpsilon = 0.00005;
 
 function parse(data, error) {
-  var xml, engine, info, dataElt, points, point, lastTime, elt, attrs, attr, value, i, j, n;
-
   if (data == null || typeof data != 'string' || data === '') {
     error(errors.DATA_FILE_EMPTY, 'missing data');
     return;
   }
 
   // remove CDATA bracketing, which xml-parser can't handle
-  while ((i = data.indexOf("<![CDATA[")) >= 0) {
-    let end = data.indexOf("]]>");
-    if (end > i) {
-       data = data.substring(0, i) +
-              data.substring(i + 9, end) +
+  let start;
+  while ((start = data.indexOf("<![CDATA[")) >= 0) {
+    const end = data.indexOf("]]>");
+    if (end > start) {
+       data = data.substring(0, start) +
+              data.substring(start + 9, end) +
               data.substring(end + 3);
     } else
       break;
   }
 
   // parse as XML
-  xml = xmlparser(data);
+  const xml = xmlparser(data);
   if (xml == null || xml.root == null) {
     error(errors.ROCKSIM_BAD_XML, 'invalid XML for RockSim data file');
     return;
   }
 
   // find the engine element
+  let engine;
   if (xml.root.name == 'engine-database') {
     if (xml.root.children.length != 1 || xml.root.children[0].name != 'engine-list') {
       error(errors.ROCKSIM_WRONG_DOC, 'expected single engine-list element in engine-database');
       return;
     }
-    value = xml.root.children[0];
-    n = 0;
-    for (i = 0; i < value.children.length; i++) {
+    const value = xml.root.children[0];
+    let n = 0;
+    for (let i = 0; i < value.children.length; i++) {
       if (value.children[i].name == 'engine') {
 	if (engine == null)
 	  engine = value.children[i];
@@ -68,11 +68,11 @@ function parse(data, error) {
   }
 
   // read info from the attributes
-  info = {};
-  attrs = Object.keys(engine.attributes);
-  for (i = 0; i < attrs.length; i++) {
-    attr = attrs[i];
-    value = engine.attributes[attr];
+  const info = {};
+  let attrs = Object.keys(engine.attributes);
+  for (let i = 0; i < attrs.length; i++) {
+    const attr = attrs[i];
+    const value = engine.attributes[attr];
     if (attr == 'code') {
       info.name = value;
     } else if (attr == 'mfg') {
@@ -80,13 +80,13 @@ function parse(data, error) {
     } else if (attr == 'delays') {
       info.delays = value;
     } else if (attr == 'dia') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 1)
         error(errors.INVALID_INFO, 'invalid dia value "{1}"; expected millimeters', value);
       else
         info.diameter = n / 1000;
     } else if (attr == 'len') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 1)
         error(errors.INVALID_INFO, 'invalid len value "{1}"; expected millimeters', value);
       else
@@ -101,49 +101,49 @@ function parse(data, error) {
       else
         error(errors.INVALID_INFO, 'invalid Type value "{1}"; expected single-use, reloadable or hybrid', value);
     } else if (attr == 'initWt') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 1)
         error(errors.INVALID_INFO, 'invalid initWt value "{1}"; expected grams', value);
       else
         info.totalWeight = n / 1000;
     } else if (attr == 'propWt') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 0.1)
         error(errors.INVALID_INFO, 'invalid propWt value "{1}"; expected grams', value);
       else
         info.propellantWeight = n / 1000;
     } else if (attr == 'Itot') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 0.1)
         error(errors.INVALID_INFO, 'invalid Itot value "{1}"; expected Newton-seconds', value);
       else
         info.totalImpulse = n;
     } else if (attr == 'avgThrust') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 0.001)
         error(errors.INVALID_INFO, 'invalid avgThrust value "{1}"; expected Newtons', value);
       else
         info.avgThrust = n;
     } else if (attr == 'peakThrust') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 0.01)
         error(errors.INVALID_INFO, 'invalid peakThrust value "{1}"; expected Newtons', value);
       else
         info.maxThrust = n;
     } else if (attr == 'burn-time') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 0.01)
         error(errors.INVALID_INFO, 'invalid time value "{1}"; expected seconds', value);
       else
         info.burnTime = n;
     } else if (attr == 'massFrac') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 1)
         error(errors.INVALID_INFO, 'invalid massFrac value "{1}"; expected ratio', value);
       else
         info.massFraction = n;
     } else if (attr == 'Isp') {
-      n = parseNumber(value);
+      const n = parseNumber(value);
       if (isNaN(n) || n < 1)
         error(errors.INVALID_INFO, 'invalid Isp value "{1}"; expected seconds', value);
       else
@@ -152,14 +152,15 @@ function parse(data, error) {
   }
 
   // find single data element
-  n = 0;
-  for (i = 0; i < engine.children.length; i++) {
+  let n = 0;
+  let dataElt;
+  for (let i = 0; i < engine.children.length; i++) {
     if (engine.children[i].name == 'data') {
       if (dataElt == null)
 	dataElt = engine.children[i];
       n++;
     } else if (engine.children[i].name == 'comments') {
-      let c = engine.children[i].content.trim();
+      const c = engine.children[i].content.trim();
       if (c !== '')
         info.comment = c + '\n';
     } else {
@@ -174,16 +175,16 @@ function parse(data, error) {
     error(errors.ROCKSIM_WRONG_DOC, '{1} data elements in engine', n);
 
   // read data points
-  lastTime = 0;
-  points = [];
-  for (i = 0; i < dataElt.children.length; i++) {
-    elt = dataElt.children[i];
+  let lastTime = 0;
+  const points = [];
+  for (let i = 0; i < dataElt.children.length; i++) {
+    const elt = dataElt.children[i];
     if (elt.name == 'eng-data') {
-      point = {};
+      const point = {};
       attrs = Object.keys(elt.attributes);
-      for (j = 0; j < attrs.length; j++) {
-        attr = attrs[j];
-        value = elt.attributes[attr];
+      for (let j = 0; j < attrs.length; j++) {
+        const attr = attrs[j];
+        const value = elt.attributes[attr];
         if (attr == 't') {
           n = parseNumber(value);
           if (isNaN(n) || n < 0) {
@@ -335,7 +336,7 @@ function combine(data, error) {
       return;
     }
 
-    let xml = xmlparser(one);
+    const xml = xmlparser(one);
     if (xml == null || xml.root == null) {
       error(errors.ROCKSIM_BAD_XML, 'invalid XML for RockSim data file[' + i + ']');
       return;

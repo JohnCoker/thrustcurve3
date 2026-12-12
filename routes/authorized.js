@@ -18,15 +18,14 @@ const schema = require('../database/schema');
  * @return {function} middleware function to check those permissions
  */
 module.exports = function() {
-  var perms = [],
-      n, p, i;
+  const perms = [];
 
   // canonicalize the permissions
   if (arguments.length < 1)
     throw new Error('authorized: no permissions specified');
-  for (i = 0; i < arguments.length; i++) {
-    n = arguments[i];
-    p = schema.getPermissionKey(n);
+  for (let i = 0; i < arguments.length; i++) {
+    const n = arguments[i];
+    const p = schema.getPermissionKey(n);
     if (p == null)
       throw new Error('authorized: invalid permission "' + n + '"');
 
@@ -35,8 +34,6 @@ module.exports = function() {
 
   // build a middleware function that validates these permissions
   return function(req, res, next) {
-    var auth, i;
-
     // user must be authenticated
     if (!req.isAuthenticated()) {
       req.session.loginRedirect = req.originalUrl;
@@ -45,8 +42,8 @@ module.exports = function() {
     }
 
     // user must have all the specified permissions
-    auth = true;
-    for (i = 0; i < perms.length; i++) {
+    let auth = true;
+    for (let i = 0; i < perms.length; i++) {
       if (!req.user.hasPermission(perms[i]))
         auth = false;
     }

@@ -4,7 +4,7 @@ const xmlparser = require("xml-parser"),
       svg = require("..");
 
 function oneLine(image) {
-  var text = image.render(),
+  const text = image.render(),
       lines = text.split(/\n */);
   expect(lines.length).toBe(3);
   return xmlparser(lines[1]).root;
@@ -20,7 +20,7 @@ describe("svg", function() {
     });
   });
   describe("stroke", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.strokeStyle = 'orange';
       image.lineWidth = 3;
@@ -29,7 +29,7 @@ describe("svg", function() {
       image.stroke();
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('polyline');
       expect(xml.attributes.points).toBe('10,5 90,95');
       expect(xml.attributes.stroke).toBe('orange');
@@ -39,7 +39,7 @@ describe("svg", function() {
     });
   });
   describe("fill", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.fillStyle = 'lime';
       image.moveTo(10, 5);
@@ -49,7 +49,7 @@ describe("svg", function() {
       image.fill();
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('polyline');
       expect(xml.attributes.points).toBe('10,5 90,95 10,95 10,5');
       expect(xml.attributes.fill).toBe('lime');
@@ -58,14 +58,14 @@ describe("svg", function() {
     });
   });
   describe("strokeRect", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.strokeStyle = 'pink';
       image.lineWidth = 2;
       image.strokeRect(10, 5, 80, 90);
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('rect');
       expect(xml.attributes.x).toBe('10');
       expect(xml.attributes.width).toBe('80');
@@ -77,13 +77,13 @@ describe("svg", function() {
     });
   });
   describe("fillRect", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.fillStyle = 'blue';
       image.fillRect(10, 5, 80, 90);
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('rect');
       expect(xml.attributes.x).toBe('10');
       expect(xml.attributes.y).toBe('5');
@@ -95,14 +95,14 @@ describe("svg", function() {
     });
   });
   describe("strokeCircle", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.strokeStyle = 'green';
       image.lineWidth = 5;
       image.strokeCircle(50, 55, 40);
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('circle');
       expect(xml.attributes.cx).toBe('50');
       expect(xml.attributes.cy).toBe('55');
@@ -114,14 +114,14 @@ describe("svg", function() {
     });
   });
   describe("strokeCircle title", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.strokeStyle = 'green';
       image.lineWidth = 5;
       image.strokeCircle(50, 55, 40, 'hello, world');
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('circle');
       expect(xml.attributes.cx).toBe('50');
       expect(xml.attributes.cy).toBe('55');
@@ -135,13 +135,13 @@ describe("svg", function() {
     });
   });
   describe("fillCircle", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.fillStyle = 'green';
       image.fillCircle(50, 55, 40);
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('circle');
       expect(xml.attributes.cx).toBe('50');
       expect(xml.attributes.cy).toBe('55');
@@ -152,13 +152,13 @@ describe("svg", function() {
     });
   });
   describe("fillCircle title", function() {
-    var image = new svg.Image(100, 100);
+    const image = new svg.Image(100, 100);
     it("draw", function() {
       image.fillStyle = 'green';
       image.fillCircle(50, 55, 40, 'hello, world');
     });
     it("validate", function() {
-      var xml = oneLine(image);
+      const xml = oneLine(image);
       expect(xml.name).toBe('circle');
       expect(xml.attributes.cx).toBe('50');
       expect(xml.attributes.cy).toBe('55');
@@ -172,13 +172,13 @@ describe("svg", function() {
   });
   describe("fillText", function() {
     describe("default", function() {
-      var image = new svg.Image(100, 100);
+      const image = new svg.Image(100, 100);
       it("draw", function() {
 	expect(image.font).toBe('10pt Helvetica');
 	image.fillText('hello world', 10, 20);
       });
       it("validate", function() {
-	var xml = oneLine(image);
+	const xml = oneLine(image);
 	expect(xml.name).toBe('text');
 	expect(xml.attributes.x).toBe('10');
 	expect(xml.attributes.y).toBe('20');
@@ -192,7 +192,7 @@ describe("svg", function() {
       });
     });
     describe("outlined", function() {
-      var image = new svg.Image(100, 100);
+      const image = new svg.Image(100, 100);
       it("draw", function() {
 	expect(image.textOutline).toBeUndefined();
 	image.textOutline = 'white';
@@ -201,8 +201,8 @@ describe("svg", function() {
 	image.fillText('plain', 10, 40);
       });
       it("validate", function() {
-	var root = xmlparser(image.render()).root;
-	var t = root.children;
+	const root = xmlparser(image.render()).root;
+	const t = root.children;
 	expect(t[0].attributes.stroke).toBe('white');
 	expect(t[0].attributes['stroke-width']).toBe('3');
 	expect(t[0].attributes['stroke-linejoin']).toBe('round');
@@ -212,7 +212,7 @@ describe("svg", function() {
       });
     });
     describe("gray italic right", function() {
-      var image = new svg.Image(100, 100);
+      const image = new svg.Image(100, 100);
       it("draw", function() {
 	image.font = 'italic 12px Arial';
 	expect(image.font).toBe('italic 12px Arial');
@@ -221,7 +221,7 @@ describe("svg", function() {
 	image.fillText('hello world', 10, 20);
       });
       it("validate", function() {
-	var xml = oneLine(image);
+	const xml = oneLine(image);
 	expect(xml.name).toBe('text');
 	expect(xml.attributes.x).toBe('10');
 	expect(xml.attributes.y).toBe('20');
@@ -237,7 +237,7 @@ describe("svg", function() {
     });
   });
   describe("empty", function() {
-    var image;
+    let image;
     it("construct", function() {
       image = new svg.Image(200, 100);
       expect(image).toBeDefined();
@@ -245,9 +245,9 @@ describe("svg", function() {
       expect(image.height).toBe(100);
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
-      var lines = text.split(/\n\s*/);
+      const lines = text.split(/\n\s*/);
       expect(lines.length).toBe(2);
       expect(lines[0]).toMatch(/^<svg/);
       expect(lines[1]).toMatch(/<\/svg>\s*$/);
@@ -255,7 +255,7 @@ describe("svg", function() {
   });
   describe("example", function() {
     // https://en.wikipedia.org/wiki/Scalable_Vector_Graphics#Example
-    var image;
+    let image;
     it("construct", function() {
       image = new svg.Image(250, 250);
       expect(image).toBeDefined();
@@ -293,9 +293,9 @@ describe("svg", function() {
       image.stroke();
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
-      var xml = xmlparser(text).root;
+      const xml = xmlparser(text).root;
       expect(xml.name).toBe('svg');
       expect(xml.attributes.width).toBe('250');
       expect(xml.attributes.height).toBe('250');
@@ -309,7 +309,7 @@ describe("svg", function() {
     });
   });
   describe("text", function() {
-    var image;
+    let image;
     it("construct", function() {
       image = new svg.Image(300, 200);
       expect(image).toBeDefined();
@@ -335,21 +335,21 @@ describe("svg", function() {
       image.fillTextVert('left vert', 15, 100, 'middle');
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
-      var xml = xmlparser(text).root;
+      const xml = xmlparser(text).root;
       expect(xml.name).toBe('svg');
       expect(xml.attributes.width).toBe('300');
       expect(xml.attributes.height).toBe('200');
       expect(xml.attributes.viewBox).toBe('0 0 300 200');
       expect(xml.children.length).toBe(5);
       expect(xml.children[0].name).toBe('rect');
-      for (var i = 1; i < xml.children.length; i++)
+      for (let i = 1; i < xml.children.length; i++)
 	expect(xml.children[i].name).toBe('text');
     });
   });
   describe("group simple", function() {
-    var image;
+    let image;
     it("construct", function() {
       image = new svg.Image(300, 200);
       expect(image).toBeDefined();
@@ -367,15 +367,15 @@ describe("svg", function() {
       image.endG();
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
-      var xml = xmlparser(text).root;
+      const xml = xmlparser(text).root;
       expect(xml.name).toBe('svg');
       expect(xml.attributes.width).toBe('300');
       expect(xml.attributes.height).toBe('200');
       expect(xml.attributes.viewBox).toBe('0 0 300 200');
       expect(xml.children.length).toBe(1);
-      var child = xml.children[0];
+      const child = xml.children[0];
       expect(child.name).toBe('g');
       expect(child.attributes.id).toBe('g1');
       expect(child.attributes.title).toBe('group one');
@@ -385,7 +385,7 @@ describe("svg", function() {
     });
   });
   describe("group complete", function() {
-    var image;
+    let image;
     it("construct", function() {
       image = new svg.Image(300, 200);
       expect(image).toBeDefined();
@@ -408,15 +408,15 @@ describe("svg", function() {
       image.endG();
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
-      var xml = xmlparser(text).root;
+      const xml = xmlparser(text).root;
       expect(xml.name).toBe('svg');
       expect(xml.attributes.width).toBe('300');
       expect(xml.attributes.height).toBe('200');
       expect(xml.attributes.viewBox).toBe('0 0 300 200');
       expect(xml.children.length).toBe(1);
-      var child = xml.children[0];
+      const child = xml.children[0];
       expect(child.name).toBe('g');
       expect(child.attributes.id).toBe('g2');
       expect(child.attributes.title).toBe('group two');
@@ -428,7 +428,7 @@ describe("svg", function() {
     });
   });
   describe("link", function() {
-    var image;
+    let image;
     it("construct", function() {
       image = new svg.Image(300, 200);
       expect(image).toBeDefined();
@@ -446,11 +446,11 @@ describe("svg", function() {
       image.endA();
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
-      var xml = xmlparser(text).root;
+      const xml = xmlparser(text).root;
       expect(xml.name).toBe('svg');
-      var child = xml.children[0];
+      const child = xml.children[0];
       expect(child.name).toBe('a');
       expect(child.attributes.href).toBe('http://foo.com/');
       expect(child.children.length).toBe(2);

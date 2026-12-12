@@ -81,8 +81,10 @@ RESULT_STATS.forEach((stat, i) => {
   stat.index = i;
   Object.freeze(stat);
 });
+// name comes from the query string, so it may be missing or repeated; undefined if there is no such stat
 RESULT_STATS.byLabel = function(name) {
-  return this.filter(stat => stat.label.toLowerCase() === name.trim().toLowerCase())[0];
+  const label = String(name).trim().toLowerCase();
+  return this.find(stat => stat.label.toLowerCase() === label);
 };
 Object.freeze(RESULT_STATS);
 
@@ -107,13 +109,13 @@ function dfltStableVel(velUnit) {
 
 function doEntryPage(req, res, rockets) {
   metadata.getAvailableMotors(req, function(available) {
-    let q = { public: true };
+    const q = { public: true };
     if (req.user != null)
       q._contributor = { $ne: req.user._id };
     req.db.Rocket.find(q, schema.RocketListFields, { sort: { updatedAt: -1 } })
                  .limit(10)
                  .populate('_contributor').exec(req.success(function(pubRockets) {
-      let lengthUnit = units.getUnitPref('length').label,
+      const lengthUnit = units.getUnitPref('length').label,
           massUnit = units.getUnitPref('mass').label,
           tempUnit = units.getUnitPref('temperature').label,
           altUnit = units.getUnitPref('altitude').label,
@@ -162,9 +164,9 @@ function doEntryPage(req, res, rockets) {
 function doRocketPage(req, res, rockets, rocket) {
   const mount = mounts.launchMount(rocket);
   const { mmtDiameter, mmtLength } = mounts.mountMKS(mount);
-  let tempUnit = units.getUnitPref('temperature').label;
-  let altUnit = units.getUnitPref('altitude').label;
-  let velUnit = units.getUnitPref('velocity').label;
+  const tempUnit = units.getUnitPref('temperature').label;
+  const altUnit = units.getUnitPref('altitude').label;
+  const velUnit = units.getUnitPref('velocity').label;
   let ignoreTypes, ignoreManufacturers;
   if (req.user != null && req.user.preferences != null) {
     ignoreTypes = req.user.preferences.ignoreTypes || [];
@@ -276,7 +278,7 @@ router.get(['/guidepage.jsp', '/motorguide.jsp'], function(req, res, next) {
  * Search public rockets to run guide, renders with guide/publicrockets.hbs.
  */
 router.get('/motors/guiderockets.html', function(req, res) {
-  let q = { public: true };
+  const q = { public: true };
   if (req.user != null)
     q._contributor = { $ne: req.user._id };
 
@@ -286,12 +288,12 @@ router.get('/motors/guiderockets.html', function(req, res) {
     criteria++;
   }
   if (req.query.bodyDiameter > 0 && req.query.bodyDiameterUnit != null) {
-    let v = units.convertUnitToMKS(req.query.bodyDiameter, 'length', req.query.bodyDiameterUnit);
+    const v = units.convertUnitToMKS(req.query.bodyDiameter, 'length', req.query.bodyDiameterUnit);
     q.bodyDiameterMKS = { $gt: v * 0.95, $lt: v * 1.05 };
     criteria++;
   }
   if (req.query.mmtDiameter > 0 && req.query.mmtDiameterUnit != null) {
-    let v = units.convertUnitToMKS(req.query.mmtDiameter, 'length', req.query.mmtDiameterUnit);
+    const v = units.convertUnitToMKS(req.query.mmtDiameter, 'length', req.query.mmtDiameterUnit);
     Object.assign(q, metadata.launchMountDiameterQuery(v));
     criteria++;
   }
@@ -323,31 +325,31 @@ router.get('/motors/guiderockets.html', function(req, res) {
  * Motor guide execution page, redirects to /motors/guide/id/summary.html.
  */
 function getMMTs(rocket, adapters, errors) {
-  var mmts = [], main = true,
-      mount = mounts.launchMount(rocket),
-      d, l, w, n, a, i;
+  const mmts = [];
+  let main = true;
+  const mount = mounts.launchMount(rocket);
 
   // add chosen adapters
   if (adapters && adapters.length > 0) {
     main = false;
-    for (i = 0; i < adapters.length; i++) {
-      n = adapters[i];
+    for (let i = 0; i < adapters.length; i++) {
+      const n = adapters[i];
       if (n === '' || n == '-') {
         main = true;
       } else {
-        a = mount.adapters == null ? null : mount.adapters[parseInt(n)];
+        const a = mount.adapters == null ? null : mount.adapters[parseInt(n)];
         if (a == null)
           errors.push('Invalid motor adapter selected.');
         else {
-          d = units.convertUnitToMKS(a.mmtDiameter, 'length', a.mmtDiameterUnit);
+          const d = units.convertUnitToMKS(a.mmtDiameter, 'length', a.mmtDiameterUnit);
           if (isNaN(d) || d <= 0)
             errors.push('Motor adapter has no MMT diameter.');
 
-          l = units.convertUnitToMKS(a.mmtLength, 'length', a.mmtLengthUnit);
+          const l = units.convertUnitToMKS(a.mmtLength, 'length', a.mmtLengthUnit);
           if (isNaN(l) || l <= 0)
             errors.push('Motor adapter has no MMT length.');
 
-          w = units.convertUnitToMKS(a.weight, 'mass', a.weightUnit);
+          const w = units.convertUnitToMKS(a.weight, 'mass', a.weightUnit);
           if (isNaN(w) || w <= 0)
             errors.push('Motor adapter has no weight.');
 
@@ -365,10 +367,10 @@ function getMMTs(rocket, adapters, errors) {
 
   // add main MMT
   if (main) {
-    d = units.convertUnitToMKS(mount.mmtDiameter, 'length', mount.mmtDiameterUnit);
+    const d = units.convertUnitToMKS(mount.mmtDiameter, 'length', mount.mmtDiameterUnit);
     if (isNaN(d) || d <= 0)
       errors.push('Rocket has no MMT diameter.');
-    l = units.convertUnitToMKS(mount.mmtLength, 'length', mount.mmtLengthUnit);
+    const l = units.convertUnitToMKS(mount.mmtLength, 'length', mount.mmtLengthUnit);
     if (isNaN(l) || l <= 0)
       errors.push('Rocket has no MMT length.');
     mmts.push({
@@ -393,20 +395,19 @@ function getMMTs(rocket, adapters, errors) {
 function doRunGuide(req, res, rocket) {
   // get metadata on available motors
   metadata.getAvailableMotors(req, function(available) {
-    var errors = [], warnings = [],
-        inputs, cluster, conditions,
-        mmts, steps, results, totalFit, totalSim, totalFail, totalPass, i;
+    const errors = [],
+        warnings = [];
 
     // collect rocket inputs
-    var built = guiderun.rocketInputs(rocket);
-    inputs = built.inputs;
-    cluster = built.cluster;
+    const built = guiderun.rocketInputs(rocket);
+    const inputs = built.inputs;
+    const cluster = built.cluster;
     Array.prototype.push.apply(errors, built.errors);
     Array.prototype.push.apply(warnings, built.warnings);
     Object.freeze(inputs);
 
     // collect launch conditions
-    conditions = {
+    const conditions = {
       temp: units.convertUnitToMKS(req.body.temperature, 'temperature', req.body.temperatureUnit),
       baseAlt: units.convertUnitToMKS(req.body.altitude, 'altitude', req.body.altitudeUnit),
       stableVel: units.convertUnitToMKS(req.body.stableVel, 'velocity', req.body.stableVelUnit),
@@ -420,13 +421,14 @@ function doRunGuide(req, res, rocket) {
     Object.freeze(conditions);
 
     // collect selected MMT and adapters
-    mmts = getMMTs(rocket, req.body.adapters, errors);
+    const mmts = getMMTs(rocket, req.body.adapters, errors);
     if (mmts == null || mmts.length < 1)
       errors.push('No MMT dimensions and no adapters specified.');
 
     // build motor filter
     function buildFilter(cb) {
-      let filter = {}, filterCount = 0;
+      const filter = {};
+      let filterCount = 0;
 
       // add selected impulse class(es) to filter
       if (req.body.classes && req.body.classes.length > 0) {
@@ -506,40 +508,40 @@ function doRunGuide(req, res, rocket) {
         }
   
         // set up steps to run, each producing results
-        steps = [];
-        results = [];
-        totalFit = totalSim = totalFail = totalPass = 0;
+        const steps = [];
+        const results = [];
+        let totalFit = 0;
+        let totalSim = 0;
+        let totalFail = 0;
+        let totalPass = 0;
   
         // one step per motor mount
-        for (i = 0; i < mmts.length; i++) {
+        for (let i = 0; i < mmts.length; i++) {
           steps.push(function() {
-            var mmt = mmts[i];
+            const mmt = mmts[i];
             return function(cb) {
-              var query;
-  
               // query all motors that fit this MMT
-              query = _.extend({}, filter, {
+              const query = _.extend({}, filter, {
                 diameter: { $gt: mmt.diameter - metadata.MotorDiameterTolerance, $lt: mmt.diameter + metadata.MotorDiameterTolerance },
                 length: { $lt: mmt.length + metadata.MotorDiameterTolerance },
               });
               req.db.Motor.find(query)
                 .sort({ totalImpulse: 1 })
                 .exec(req.success(function(motors) {
-                  var simCount = 0, passCount = 0, failCount = 0;
+                  let simCount = 0, passCount = 0, failCount = 0;
   
                   // query all sim files for the motors that fit
                   req.db.SimFile.find({ _motor: { $in: _.pluck(motors, '_id') } })
                     .sort(guiderun.NewestFirst)
                     .exec(req.success(function(simfiles) {
-                      var motor, result, i;
-                      var filesFor = guiderun.simfilesByMotor(simfiles);
+                      const filesFor = guiderun.simfilesByMotor(simfiles);
 
                       // for each motor, get what info we can
-                      for (i = 0; i < motors.length; i++) {
-                        motor = motors[i];
+                      for (let i = 0; i < motors.length; i++) {
+                        const motor = motors[i];
 
                         // simulate and apply the shared pass/fail rules
-                        result = Object.assign({ _motor: motor._id, mmt: mmt.name },
+                        const result = Object.assign({ _motor: motor._id, mmt: mmt.name },
                                                guiderun.runMotor(inputs, cluster, mmt, motor, filesFor(motor), conditions));
                         if (result.simulation)
                           simCount++;
@@ -569,9 +571,7 @@ function doRunGuide(req, res, rocket) {
   
         // save and redirect to summary page
         steps.push(function(cb) {
-          var result;
-  
-          result = new req.db.GuideResult({
+          const result = new req.db.GuideResult({
             _rocket: rocket._id,
             _contributor: req.user ? req.user._id : undefined,
             public: req.user == null || !!rocket.public,
@@ -599,8 +599,6 @@ function doRunGuide(req, res, rocket) {
 }
 
 router.post(guidePage, function(req, res, next) {
-  var entered;
-
   if (req.db.isId(req.body.rocket)) {
     req.db.Rocket.findOne({ _id: req.body.rocket }, req.success(function(rocket) {
       if (rocket == null)
@@ -610,7 +608,7 @@ router.post(guidePage, function(req, res, next) {
     }));
   } else {
     // build a rocket from the entered values
-    entered = {
+    const entered = {
       bodyDiameter: parseFloat(req.body.bodyDiameter),
       bodyDiameterUnit: req.body.bodyDiameterUnit,
       weight: parseFloat(req.body.weight),
@@ -656,7 +654,7 @@ function loadGuideResult(req, res, cb) {
         // complete result elements
         result.results.forEach(r => {
           // set motor and manufacturer
-          let m = _.find(motors, function(v) { return sameId(v._id, r._motor); });
+          const m = _.find(motors, function(v) { return sameId(v._id, r._motor); });
           if (m) {
             r.motor = m;
             r.manufacturer = manufacturers.byId(m._manufacturer);
@@ -682,7 +680,7 @@ function loadGuideResult(req, res, cb) {
 
 function doSummaryPage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
-    var passResults = _.where(result.results, { pass: true });
+    const passResults = _.where(result.results, { pass: true });
     res.render('guide/summary', locals(req, defaults, {
       title: "Motor Guide Results",
       rockets: rockets,
@@ -716,12 +714,12 @@ router.get('/motors/guide/:id/summary.html', function(req, res, next) {
  */
 function doTopPage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
-    let tables = [];
+    const tables = [];
     if (result.sim > 1) {
-      let simmed = result.results.filter(r => r.pass && r.simulation != null);
+      const simmed = result.results.filter(r => r.pass && r.simulation != null);
       RESULT_STATS.forEach(stat => {
         const max = simmed.reduce((max, one) => {
-          let v = stat.get(one);
+          const v = stat.get(one);
           return v > max ? v : max;
         }, 0);
 
@@ -749,7 +747,7 @@ function doTopPage(req, res, rockets) {
             return 0;
           });
 
-          let rows = [];
+          const rows = [];
           sorted.forEach((one, i) => {
             if (simmed.length > 12 && i >= 10)
               return;
@@ -833,7 +831,7 @@ router.get('/motors/guide/:id/plot.svg', function(req, res) {
   const xStat = RESULT_STATS.byLabel(req.query.x);
   const yStat = RESULT_STATS.byLabel(req.query.y);
   if (xStat == null || yStat == null) {
-    req.status(400).send("invalid x,y statistics");
+    res.status(400).send("invalid x,y statistics");
     return;
   }
 
@@ -844,9 +842,9 @@ router.get('/motors/guide/:id/plot.svg', function(req, res) {
     else
       title = 'Motor Guide Plot';
 
-    let points = [];
+    const points = [];
     if (result.sim > 0) {
-      let simmed = result.results.filter(r => r.pass && r.simulation != null);
+      const simmed = result.results.filter(r => r.pass && r.simulation != null);
       simmed.forEach(one => {
         points.push({
           x: xStat.get(one),
@@ -874,10 +872,9 @@ router.get('/motors/guide/:id/plot.svg', function(req, res) {
  */
 function doCompletePage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
-    var adapters = false,
-        i;
+    let adapters = false;
 
-    for (i = 0; i < result.mmts.length; i++) {
+    for (let i = 0; i < result.mmts.length; i++) {
       if (result.mmts[i].adapter)
         adapters = true;
     }
@@ -953,8 +950,8 @@ router.get('/motors/guide/:id/details/:motorId', function(req, res, next) {
 });
 
 router.get('/motors/guide/:id/compare/:motorId/:file', function(req, res, next) {
-  let stat = req.params.file.replace(/\..*$/, '');
-  let units = stat.replace(/^.*([A-Z][a-z]+)$/, '$1').toLowerCase();
+  const stat = req.params.file.replace(/\..*$/, '');
+  const units = stat.replace(/^.*([A-Z][a-z]+)$/, '$1').toLowerCase();
   function get(r) {
     if (r.simulation) {
       if (Object.hasOwn(r.simulation, stat))
@@ -990,14 +987,13 @@ router.get('/motors/guide/:id/compare/:motorId/:file', function(req, res, next) 
  */
 router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
   loadGuideResult(req, res, function(result) {
-    var rocketSheet = new spreadsheet.Worksheet('rocket'),
-        motorsSheet = new spreadsheet.Worksheet('motors'),
-	workbook, row, widths, data, r, i;
+    const rocketSheet = new spreadsheet.Worksheet('rocket'),
+        motorsSheet = new spreadsheet.Worksheet('motors');
 
     // warnings
-    row = 0;
+    let row = 0;
     if (result.warnings && result.warnings.length > 0) {
-      for (i = 0; i < result.warnings.length; i++) {
+      for (let i = 0; i < result.warnings.length; i++) {
 	rocketSheet.setString(row, 0, 'warning: ' + result.warnings[i]);
 	row++;
       }
@@ -1067,7 +1063,7 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
     rocketSheet.setLabel(row, 5, 'Pass');
     rocketSheet.setLabel(row, 6, 'Fail');
     row++;
-    for (i = 0; i < result.mmts.length; i++) {
+    for (let i = 0; i < result.mmts.length; i++) {
       if (result.inputs.cluster > 1)
         rocketSheet.setString(row, 0, result.mmts[i].name + ' ×' + result.inputs.cluster.toFixed());
       else
@@ -1116,8 +1112,8 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
     motorsSheet.setLabel(row, 20, 'Result');
     row++;
 
-    for (i = 0; i < result.results.length; i++) {
-      r = result.results[i];
+    for (let i = 0; i < result.results.length; i++) {
+      const r = result.results[i];
       motorsSheet.setString(row,  0, r.motor.designation);
       motorsSheet.setString(row,  1, r.manufacturer.abbrev);
       motorsSheet.setUnit  (row,  2, r.motor.diameter, 'mmt');
@@ -1145,17 +1141,17 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
       row++;
     }
 
-    widths = [15, 15, 15];
-    for (i = 0; i < 11; i++)
+    const widths = [15, 15, 15];
+    for (let i = 0; i < 11; i++)
       widths.push(10);
     widths.push(20);
     motorsSheet.setColWidths(widths);
 
     // entire workbook
-    workbook = new spreadsheet.Workbook({
+    const workbook = new spreadsheet.Workbook({
       sheets: [rocketSheet, motorsSheet]
     });
-    data = workbook.produce();
+    const data = workbook.produce();
 
     res.type(workbook.mimeType)
        .append('Last-Modified', result.updatedAt)
@@ -1170,8 +1166,7 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
  */
 router.get('/motors/guide/:id/spreadsheet.csv', function(req, res, next) {
   loadGuideResult(req, res, function(result) {
-    var file = new csv.File(),
-	text, r, i;
+    const file = new csv.File();
 
     file.colLabel('Designation');
     file.colLabel('Manufacturer');
@@ -1196,8 +1191,8 @@ router.get('/motors/guide/:id/spreadsheet.csv', function(req, res, next) {
     file.colLabel('Result');
     file.row();
 
-    for (i = 0; i < result.results.length; i++) {
-      r = result.results[i];
+    for (let i = 0; i < result.results.length; i++) {
+      const r = result.results[i];
       file.col(r.motor.designation);
       file.col(r.manufacturer.abbrev);
       file.colUnit(r.motor.diameter, 'mmt');
@@ -1226,7 +1221,7 @@ router.get('/motors/guide/:id/spreadsheet.csv', function(req, res, next) {
       file.row();
     }
 
-    text = file.produce();
+    const text = file.produce();
     res.type(file.mimeType)
        .append('Last-Modified', result.updatedAt)
        .attachment('motorguide.csv')

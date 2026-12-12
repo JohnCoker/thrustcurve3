@@ -14,7 +14,7 @@ describe("graphs", function() {
           '   3.356 0.000\n',
         data = parsers.parseData('RASP', sample, errors.print);
   describe("thrustCurve", function() {
-    var image;
+    let image;
     it("call", function() {
       image = graphs.thrustCurve({
         data: data,
@@ -30,13 +30,13 @@ describe("graphs", function() {
       expect(image.height).toBe(300);
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
       //require('fs').writeFileSync('/tmp/thrustCurce.svg', text);
     });
   });
   describe("sendThrustCurve", function() {
-    var status, type, content;
+    let status, type, content;
     it("call", function() {
       graphs.sendThrustCurve({
         status: function(v) { status = v; return this; },
@@ -61,7 +61,7 @@ describe("graphs", function() {
     });
   });
 
-  var impulseMotors = [
+  const impulseMotors = [
     { _id: "580ee54e0002310000000004", burnTime: 0.25, totalImpulse:  0.59, avgThrust:  2.36, commonName: "1/4A3" },
     { _id: "580ee54e000231000000000c", burnTime: 0.85, totalImpulse:  2.00, avgThrust:  2.35, commonName: "A10" },
     { _id: "580ee54e0002310000000009", burnTime: 1.01, totalImpulse:  2.22, avgThrust:  2.20, commonName: "A3" },
@@ -74,7 +74,7 @@ describe("graphs", function() {
     { _id: "580ee54e0002310000000020", burnTime: 1.65, totalImpulse: 16.84, avgThrust: 10.21, commonName: "D12" },
   ];
   describe("impulseComparison", function() {
-    var image;
+    let image;
     it("call", function() {
       image = graphs.impulseComparison({
         motors: impulseMotors,
@@ -91,13 +91,13 @@ describe("graphs", function() {
       expect(image.height).toBe(300);
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
       require('fs').writeFileSync('/tmp/impulseBurnTime.svg', text);
     });
   });
   describe("sendImpulseComparison", function() {
-    var status, type, content;
+    let status, type, content;
     it("call", function() {
       graphs.sendImpulseComparison({
         status: function(v) { status = v; return this; },
@@ -123,7 +123,7 @@ describe("graphs", function() {
     });
   });
 
-  var thrustCurveMotors = [
+  const thrustCurveMotors = [
     { _id: "580ee54e000231000000000c", burnTime: 0.85, commonName: "A10",
       data: [
 	{ time: 0.026, thrust: 0.478 },
@@ -184,7 +184,7 @@ describe("graphs", function() {
     { _id: "580ee54e0002310000000020", burnTime: 1.65, commonName: "D12" },
   ];
   describe("thrustCurveComparison", function() {
-    var image;
+    let image;
     it("call", function() {
       image = graphs.thrustCurveComparison({
         motors: thrustCurveMotors,
@@ -200,13 +200,13 @@ describe("graphs", function() {
       expect(image.height).toBe(300);
     });
     it("render", function() {
-      var text = image.render();
+      const text = image.render();
       expect(text).toBeDefined();
       require('fs').writeFileSync('/tmp/thrustCurveCompare.svg', text);
     });
   });
   describe("sendThrustCurveComparison", function() {
-    var status, type, content;
+    let status, type, content;
     it("call", function() {
       graphs.sendThrustCurveComparison({
         status: function(v) { status = v; return this; },

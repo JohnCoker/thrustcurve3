@@ -1,0 +1,576 @@
+import { test, expect, APIRequestContext, Page } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+import { login } from './helpers';
+import { Temp, TempEmail, insertRecords, removeRecords } from './records';
+
+/**
+ * Requests every route on the site, pages, downloads, forms and API, and checks that each
+ * responds properly. The results themselves are left to more specific tests.
+ * The last test fails if a route is added without being listed here.
+ */
+
+/** Sample records in the test database. */
+const Motor = '56a409280002310000000064',
+      OtherMotor = '56a409280002310000000015',
+      SimFile = '56a409280002e90000000005',
+      MotorNote = '56a409280003e70000000008',
+      SimFileNote = '56a4092800049f0000000007',
+      Contributor = '56a409280004bb0000000001',
+      Fred = '5f70fe6be645437e11edd06a',
+      Rocket = '5f70ff46e645437e11edd06b',
+      RocketWithAdapters = '5f711cc28a854d83fee8efd9';
+
+/** Stand-ins for IDs that are only known once the test has run the guide or a merge. */
+const GuideId = 'GUIDE-ID',
+      MergeId = 'MERGE-ID';
+
+const CSV = /^text\/csv/,
+      HTML = /^text\/html/,
+      SVG = /^image\/svg\+xml/,
+      XML = /^(text|application)\/xml/,
+      JSON_TYPE = /^application\/json/,
+      ANY = /./;
+
+interface Load {
+  path: string;
+  /** form fields to post */
+  form?: Record<string, string>;
+  /** form fields and files to post as an upload */
+  multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }>;
+  /** API request to post */
+  data?: string | object;
+  /** expected content type, default an HTML page with a site title */
+  type?: RegExp;
+  /** path (without query) where redirects end up, default the path itself */
+  to?: string | RegExp;
+  /** text the page has to include */
+  contains?: string;
+  /** expected status, default 200 */
+  status?: number;
+}
+
+const redirect = (path: string, to: string): Load => ({ path, to });
+const download = (path: string, type: RegExp): Load => ({ path, type });
+const pages = (...paths: string[]): Load[] => paths.map(path => ({ path }));
+const fails = (status: number, ...paths: string[]): Load[] => paths.map(path => ({ path, status }));
+const post = (path: string, form: Record<string, string>, to?: string | RegExp): Load => ({ path, form, to });
+
+const isPost = (load: Load) => [load.form, load.multipart, load.data].some(body => body != null);
+
+const infoPages = ['background', 'certification', 'contribute', 'glossary', 'motorstats',
+                   'raspformat', 'simulation', 'simulators', 'tctracer'];
+
+const visitorLoads: Load[] = [
+  // first, since loading the merge page discards the merged motors
+  ...['curve.svg', 'merged.eng', 'merged.rse'].map(file => download(`/motors/merged/${MergeId}/${file}`, ANY)),
+
+  ...pages('/', '/info/api.html', '/info/apidemo.html', '/info/privacy.html'),
+  redirect('/index.html', '/'),
+  redirect('/index.shtml', '/'),
+  ...infoPages.flatMap(name => [
+    { path: `/info/${name}.html` },
+    redirect(`/${name}.shtml`, `/info/${name}.html`),
+  ]),
+  ...['/searchapi.html', '/searchapi.shtml'].map(path => redirect(path, '/info/api.html')),
+  ...['/apidemo.html', '/apidemo.shtml'].map(path => redirect(path, '/info/apidemo.html')),
+  ...['/info/mobile.html', '/mobile.shtml'].map(path => redirect(path, '/info/background.html')),
+  download('/health', JSON_TYPE),
+  download('/sitemap.xml', XML),
+
+  ...pages('/manufacturers/', '/manufacturers/list.html', '/manufacturers/Estes/details.html',
+           '/manufacturers/Estes/motors.html', '/manufacturers/Estes/motors.html?unavailable', '/manufacturers/Estes/motors.html?impulseClass=C&unavailable=true'),
+  redirect('/manufacturers.shtml', '/manufacturers/'),
+  redirect('/manufacturers.shtml?id=7', '/manufacturers/Estes/details.html'),
+  ...pages('/contributors/', `/contributors/${Contributor}/`, `/contributors/${Fred}/rockets/${Rocket}`),
+  redirect('/contribsearch.jsp', '/contributors/'),
+  redirect('/contribsearch.jsp?id=1', `/contributors/${Contributor}/`),
+
+  ...pages('/motors/AeroTech/G75J/', '/motors/Estes/C6/', '/motors/AeroTech/G75J/cert.html',
+           '/motors/search.html', '/motors/search.html?manufacturer=Estes&certOrg=NAR', '/motors/browser.html',
+           '/motors/missingdata.html', '/motors/missingstats.html', '/motors/recent.html', '/motors/updates.html',
+           `/motors/compare.html?motors=${Motor}&motors=${OtherMotor}`, '/motors/merge.html'),
+  ...['impulseBurnTime', 'impulseAvgThrust', 'thrustCurve'].map(name =>
+    download(`/motors/compare-${name}.svg?motors=${Motor}&motors=${OtherMotor}`, SVG)),
+  download('/motors/AeroTech/G75J/thrustcurve.svg', SVG),
+  download('/motors/AeroTech/G75J/compare.svg?stat=impulse', SVG),
+  redirect('/motorsearch.jsp?id=21', '/motors/Estes/C6/'),
+  redirect('/searchpage.jsp', '/motors/search.html'),
+  redirect('/cgi-bin/search.pl', '/motors/search.html'),
+  redirect('/missingdata.jsp', '/motors/missingdata.html'),
+  redirect('/missingstats.jsp', '/motors/missingstats.html'),
+  redirect('/updates.jsp', '/motors/updates.html'),
+  redirect('/browser.shtml', '/motors/browser.html'),
+  redirect('/browser.jsp', '/motors/browser.html'),
+  ...pages('/motors/guide.html', '/motors/guidehelp.html'),
+  ...['summary', 'top', 'plot', 'complete'].map(name => ({ path: `/motors/guide/${GuideId}/${name}.html` })),
+  ...pages(`/motors/guide/${GuideId}/details/${OtherMotor}`),
+  { path: `/motors/guide/${GuideId}/plot.svg`, status: 400 },
+  { path: `/motors/guide/${GuideId}/plot.svg?x=Altitude&y=Unknown`, status: 400 },
+  download(`/motors/guide/${GuideId}/plot.svg?x=Altitude&y=Velocity`, SVG),
+  download(`/motors/guide/${GuideId}/compare/${OtherMotor}/maxAltitude.svg`, SVG),
+  download(`/motors/guide/${GuideId}/spreadsheet.xlsx`, /spreadsheet/),
+  download(`/motors/guide/${GuideId}/spreadsheet.csv`, CSV),
+  download('/motors/guiderockets.html', ANY),
+  download('/motors/guiderockets.html?bodyDiameter=1&bodyDiameterUnit=in&mmtDiameter=18&mmtDiameterUnit=mm', ANY),
+  redirect('/guidehelp.shtml', '/motors/guidehelp.html'),
+  redirect('/guidepage.jsp', '/motors/guide.html'),
+  redirect('/motorguide.jsp', '/motors/guide.html'),
+
+  ...pages(`/simfiles/${SimFile}/`, `/simfiles/${SimFile}/dataerrors.html`),
+  download(`/simfiles/${SimFile}/graph.svg`, SVG),
+  download(`/simfiles/${SimFile}/download/data.eng`, ANY),
+  download(`/simfiles/${SimFile}/points/data.csv`, CSV),
+  redirect('/simfilesearch.jsp?id=5', `/simfiles/${SimFile}/`),
+  { path: '/graphs/simfile5_300x200lbf.png', type: SVG, to: `/simfiles/${SimFile}/graph.svg` },
+
+  redirect(`/outbox/add/${SimFile}/`, '/outbox/'),
+  ...pages('/outbox/', '/outbox.html', '/outbox/filesets/'),
+  redirect('/outbox.jsp', '/outbox/'),
+  redirect('/download.jsp', '/outbox/'),
+  download('/outbox/download/motors.eng', /^text\/plain/),
+  download('/outbox/download/motors.zip', /^application\/zip/),
+  download('/outbox/set/Estes.eng', /^text\/plain/),
+  download('/outbox/set/Estes.rse', XML),
+  redirect(`/outbox/remove/${SimFile}/`, '/outbox/'),
+  redirect('/outbox/clear', '/outbox/'),
+
+  ...pages('/admin/propellants/', '/admin/cases/'),
+  download('/admin/propellants/propellants.csv', CSV),
+  download('/admin/propellants/guess.csv', CSV),
+
+  ...pages('/mystuff/login.html', '/mystuff/register.html', '/mystuff/forgotpasswd.html',
+           '/mystuff/resetpasswd.html', '/mystuff/deleted.html'),
+  redirect('/login.jsp', '/mystuff/login.html'),
+  redirect('/register.jsp', '/mystuff/register.html'),
+  redirect('/forgotpasswd.jsp', '/mystuff/forgotpasswd.html'),
+  redirect('/.well-known/change-password', '/mystuff/login.html'),
+
+  // searches, by each kind of value
+  ...['mfr=AeroTech', 'cert=TRA', 'designation=G75J&availability=all', 'commonName=G75', 'name=C6', 'diameter=29',
+      'diameter=18&diameter=24', 'impulseClass=G', 'length=100', 'length=70&length=100', 'text=blackjack',
+      'availability=OOP&type=SU', 'sparky=sparky', 'sparky=regular', 'class1=true', 'class1=false', 'hazmatExempt=true',
+      'hazmatExempt=false', 'csfmApproved=true', 'csfmApproved=false', 'avgThrust=10', 'avgThrust=%3E10', 'avgThrust=%3C10',
+      'avgThrust=5&avgThrust=10', 'avgThrust=none', 'flameColor=blue', 'smokeColor=black', 'mfr=Unknown', 'cert=Unknown',
+      'diameter=&length=&unknown=1']
+    .map(query => ({ path: `/motors/search.html?${query}`, to: /^\/motors\// })),
+  ...['advanced', '1category=low', '1class=G', '1manufacturer=Estes', '1type=SU', '1diameter=0.029', '1burnTime=1',
+      '1propellant=Blackjack', '1case=RMS-29/180', '1class=G&2type=reload&3diameter=0.029', 'unknown=1']
+    .map(query => ({ path: `/motors/browser.html?${query}` })),
+  ...pages('/motors/compare.html', '/motors/compare.html?motors=21,100', `/motors/compare.html?motors=${Motor},21`,
+           `/motors/merge.html?motors=${Motor}`, `/motors/guide.html?rocket=${Rocket}`, `/simfiles/*/dataerrors.html`,
+           '/contributors/unknown/', `/contributors/${Motor}/`),
+  ...['thrust', 'burn'].map(stat => download(`/motors/AeroTech/G75J/compare.svg?stat=${stat}`, SVG)),
+  download('/motors/guiderockets.html?name=Alpha', ANY),
+  download(`/simfiles/${SimFile}/graph.svg?width=300&height=200&unit=lbf`, SVG),
+  redirect('/cgi-bin/search.pl?manufacturer=Estes&class=C&diameter=18', '/motors/search.html'),
+  redirect('/guidepage.jsp?id=1', '/motors/guide.html'),
+
+  // records that do not exist, and invalid requests
+  ...fails(404, '/unknown.html', `/simfiles/${Motor}/`, '/simfiles/unknown/', '/simfiles/unknown/graph.svg',
+           '/graphs/simfileunknown.png', '/motors/AeroTech/G75J/compare.svg', '/motors/AeroTech/G75J/compare.svg?stat=unknown',
+           // too few motors with a value
+           '/motors/AeroTech/G75J/compare.svg?stat=isp',
+           '/motors/cert/unknown/cert.pdf', `/motors/cert/${Motor}/cert.pdf`, '/motors/merged/unknown/curve.svg',
+           '/motors/AeroTech/G75J/rocket/unknown/design', `/motors/AeroTech/G75J/rocket/${Rocket}/design`,
+           '/mystuff/rocket/unknown/design/rocket.ork', `/mystuff/rocket/${Rocket}/design/rocket.ork`,
+           `/motors/guide/${Motor}/summary.html`, `/motors/guide/${GuideId}/details/${Contributor}`,
+           `/motors/guide/${GuideId}/compare/${OtherMotor}/unknown.svg`, '/outbox/download/motors.eng',
+           '/outbox/download/motors.unknown', '/outbox/set/Estes.unknown', '/outbox/set/Unknown.eng'),
+  ...fails(400, '/motors/compare-impulseBurnTime.svg', '/motors/compare-impulseAvgThrust.svg', '/motors/compare-thrustCurve.svg'),
+  redirect('/motors/Estes/Unknown/', '/motors/search.html'),
+  redirect('/motors/Unknown/C6/', '/motors/search.html'),
+  redirect('/manufacturers/Unknown/details.html', '/manufacturers/'),
+  redirect('/manufacturers/Unknown/motors.html', '/manufacturers/'),
+  redirect(`/contributors/${Fred}/rockets/${Motor}`, '/contributors/'),
+  redirect('/contributors/unknown/rockets/unknown', '/contributors/'),
+  redirect('/motors/guide/unknown/summary.html', '/motors/guide.html'),
+  redirect('/motorsearch.jsp', '/motors/search.html'),
+  redirect('/admin/certorgs/', '/mystuff/login.html'),
+  redirect('/mystuff/profile.html', '/mystuff/login.html'),
+  fails(404, '/simfilesearch.jsp')[0],
+
+  // forms
+  post('/motors/search.html', { manufacturer: 'Estes' }),
+  post('/motors/compare.html', { motors: `${Motor},${OtherMotor}` }),
+  post('/motors/merge.html', {}),
+  post('/motors/merge.html', { motor1: Motor, count1: '2', offset1: '0.5', motor2: OtherMotor }),
+  post('/motors/merge.html', { motors: Contributor }),
+  post('/motors/guide.html', {}),
+  post('/motors/guide.html', { rocket: Contributor }),
+  post('/motors/guide.html', { rocket: RocketWithAdapters, class: 'C', type: 'SU', manufacturer: '56a4092800050d0000000007' },
+       /^\/motors\/guide\/[0-9a-f]{24}\/summary\.html$/),
+  post('/mystuff/login.html', { username: 'nobody@example.com', password: 'wrong' }),
+  // stops short of the captcha, which another site checks
+  post('/mystuff/register.html', { name: '', email: '', password: '' }),
+  post('/mystuff/register.html', { name: 'Smoke Test', email: 'smoke@example.com', password: 'one', password2: 'two' }),
+  // an address without an account, so nothing is sent
+  post('/mystuff/forgotpasswd.html', { username: 'nobody@example.com' }),
+  post('/mystuff/resetpasswd.html', { token: 'unknown' }),
+];
+
+const guideRocket = {
+  name: 'Smoke', bodyDiameterM: 0.0248, weightKg: 0.085, mmtDiameterMm: 18, mmtLengthMm: 70, cd: 0.6, guideLengthM: 1,
+};
+
+const apiLoads: Load[] = [
+  ...['', '?pretty', '?canonical'].map(query => download(`/api/v1/swagger.json${query}`, JSON_TYPE)),
+  download('/api/v1/swagger.yml', ANY),
+  ...['json', 'xml'].flatMap(format => [
+    download(`/api/v1/metadata.${format}`, ANY),
+    download(`/api/v1/metadata.${format}?manufacturer=Estes`, ANY),
+    download(`/api/v1/search.${format}?manufacturer=Estes&maxResults=2`, ANY),
+    download(`/api/v1/download.${format}?motorId=${Motor}`, ANY),
+    download(`/api/v1/download.${format}?motorId=${Motor}&data=samples`, ANY),
+    download(`/api/v1/getrockets.${format}?username=flier.fred@gmail.com`, ANY),
+    { path: `/api/v1/getrockets.${format}`, status: 401 },
+    { path: `/api/v1/motorguide.${format}`, status: 400 },
+  ]),
+  ...[['metadata', { manufacturer: 'Estes' }],
+      ['search', { manufacturer: 'Estes', maxResults: 2 }],
+      ['download', { motorId: Motor, data: 'both' }],
+      ['getrockets', { username: 'flier.fred@gmail.com', password: 'secret' }],
+      ['motorguide', { rocket: guideRocket, maxResults: 2 }]]
+    .map(([name, data]) => ({ path: `/api/v1/${name}.json`, data, type: JSON_TYPE })),
+  ...[['metadata', '<manufacturer>Estes</manufacturer>'],
+      ['search', '<manufacturer>Estes</manufacturer>'],
+      ['download', '<motor-ids><id>100</id></motor-ids><data>samples</data>'],
+      ['getrockets', '<username>flier.fred@gmail.com</username><password>secret</password>']]
+    .flatMap(([name, content]) => ['/api/v1/NAME.xml', '/servlets/NAME'].map(path => (
+      { path: path.replace('NAME', name), data: `<${name}-request>${content}</${name}-request>`, type: XML }))),
+  ...['/api/v1/motorguide.xml', '/servlets/motorguide'].map(path => (
+    { path, data: '<motorguide-request><rocket><name>Empty</name></rocket></motorguide-request>', status: 400 })),
+  { path: '/api/v1/saverockets.json', data: { username: 'nobody@example.com', password: 'wrong', rockets: [] }, status: 401 },
+  { path: '/api/v1/saverockets.xml', data: '<saverockets-request></saverockets-request>', status: 401 },
+  { path: '/api/v1/search.json', data: '{ invalid', status: 400 },
+  { path: '/api/v1/search.xml', data: '<invalid', status: 400 },
+];
+
+const flierLoads: Load[] = [
+  ...pages('/mystuff/favorites.html', '/mystuff/rockets.html', '/mystuff/publicrockets.html',
+           '/mystuff/publicrockets.html?bodyDiameter=1&bodyDiameterUnit=in&mmtDiameter=18&mmtDiameterUnit=mm',
+           `/mystuff/rocket/${Rocket}/`, `/mystuff/rocket/${Rocket}/edit.html`, `/mystuff/rocket/${Rocket}/copy.html`,
+           `/motors/Estes/C6/rocket/${Rocket}`, '/mystuff/preferences.html', '/mystuff/prefs.html',
+           '/mystuff/profile.html', '/mystuff/delete.html',
+           `/notes/motor/${Motor}/add.html`, `/notes/simfile/${SimFile}/add.html`,
+           `/simfiles/${Motor}/create.html`),
+  redirect('/mystuff/removefavorite.html', '/mystuff/favorites.html'),
+  redirect('/updaterocket.jsp', '/mystuff/rockets.html'),
+  redirect('/updaterocket.jsp?id=999999', '/mystuff/rockets.html'),
+  ...pages('/motors/guide.html', `/motors/guide.html?rocket=${Rocket}`, '/mystuff/publicrockets.html?name=Alpha'),
+  download('/api/v1/getrockets.json', JSON_TYPE),
+  ...['unknown', Motor].flatMap(id => ['', 'edit.html', 'copy.html', 'delete.html'].map(file =>
+    redirect(`/mystuff/rocket/${id}/${file}`, file === 'edit.html' && id === 'unknown' ? `/mystuff/rocket/${id}/${file}` : '/mystuff/rockets.html'))),
+  ...fails(404, '/motors/Estes/C6/rocket/unknown', `/motors/Estes/C6/rocket/${Motor}`, '/mystuff/addfavorite.html',
+           '/notes/motor/unknown/add.html', '/notes/motor/unknown/edit.html', `/notes/motor/${Motor}/edit.html`,
+           '/notes/simfile/unknown/add.html', '/notes/simfile/unknown/edit.html', `/notes/simfile/${Motor}/edit.html`,
+           `/simfiles/${SimFile}/create.html`, `/simfiles/${Motor}/edit.html`, `/simfiles/${Motor}/delete.html`),
+  // someone else's records
+  ...fails(403, '/admin/certorgs/', `/simfiles/${SimFile}/delete.html`),
+  ...fails(401, `/notes/motor/${MotorNote}/delete.html`, `/notes/simfile/${SimFileNote}/delete.html`),
+  // the address has not been verified
+  post(`/notes/motor/${Motor}/add.html`, { subject: 'smoke', content: 'smoke' }, '/mystuff/profile.html'),
+  redirect('/updatecontrib.jsp', '/mystuff/profile.html'),
+  redirect('/mystuff/logout.html', '/'),
+];
+
+const adminLoads: Load[] = [
+  ...pages('/admin/certorgs/', '/admin/certorgs/new', '/admin/certorgs/56a409280002f60000000001',
+           '/admin/certdocs/', '/admin/notes/', '/admin/contributors/delete.html',
+           '/manufacturers/Estes/edit.html', '/motors/Estes/C6/edit.html', '/motors/Estes/C6/addcert.html',
+           `/notes/motor/${MotorNote}/edit.html`, `/notes/simfile/${SimFileNote}/edit.html`,
+           `/simfiles/${SimFile}/edit.html`, '/manufacturers/new/edit.html', '/motors/-/new/edit.html',
+           '/motors/Estes/new/edit.html'),
+  redirect('/motors/Unknown/new/edit.html', '/manufacturers/'),
+  redirect(`/admin/certorgs/${Motor}`, '/admin/certorgs/'),
+];
+
+const motorPage = '/motors/AeroTech/G75J/',
+      simFilePage = `/simfiles/${SimFile}/`,
+      rocketForm = { name: 'SmokeTest', bodyDiameter: '1', bodyDiameterUnit: 'in', weight: '3', weightUnit: 'oz',
+                     mmtDiameter: '18', mmtDiameterUnit: 'mm', mmtLength: '80', mmtLengthUnit: 'mm',
+                     guideLength: '3', guideLengthUnit: 'ft', cd: '0.6' },
+      adapterForm = { mmtDiameter: '13', mmtDiameterUnit: 'mm', mmtLength: '50', mmtLengthUnit: 'mm', weight: '5', weightUnit: 'g' },
+      motorForm = { _manufacturer: Temp.manufacturer, _certOrg: '56a409280002f60000000001', commonName: 'C6', type: 'SU',
+                    delays: '3,5', certDate: '2020-01-02', diameter: '18', length: '70', avgThrust: '6', maxThrust: '14',
+                    totalImpulse: '9', burnTime: '1.8', totalWeight: '24', propellantWeight: '11', nozzleExitDiameter: '3.5',
+                    isp: '', caseInfo: '', sparky: 'on', 'hazmatExempt-present': 'true', availability: 'OOP' },
+      pdf = { name: 'smoke.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 smoke') },
+      rocketEdit = `/mystuff/rocket/${Temp.rocket}/edit.html`,
+      manufacturerEdit = `/manufacturers/${Temp.manufacturer}/edit.html`,
+      certOrgEdit = `/admin/certorgs/${Temp.certOrg}`,
+      accountDelete = '/admin/contributors/delete.html';
+
+/** Every form that saves something, sent by a temporary account that has all permissions and is deleted at the end. */
+const accountLoads: Load[] = [
+  // records the sample database does not have
+  ...pages('/motors/AeroTech/G75J/cert.html', `/motors/AeroTech/G75J/cert.html?added=${Temp.cert}`),
+  download(`/motors/cert/${Temp.cert}/cert.pdf`, /^application\/pdf/),
+  ...pages(`/mystuff/rocket/${Temp.rocket}/`, rocketEdit, `/mystuff/rocket/${Temp.rocket}/copy.html`),
+  download(`/mystuff/rocket/${Temp.rocket}/design/rocket.ork`, ANY),
+  download(`/motors/Estes/C6/rocket/${Temp.rocket}/design`, ANY),
+
+  // profile and preferences
+  post('/mystuff/preferences.html', { defaultUnits: 'in/oz', lengthUnit: 'in', chooseTypes: 'SU', tablePageLen: '50' }),
+  post('/mystuff/preferences.html', { chooseTypes: 'SU', tablePageLen: '50' }),
+  post('/mystuff/preferences.html', { tablePageLen: 'all' }),
+  post('/mystuff/profile.html', { name: '', email: 'invalid', website: 'invalid', password: '' }),
+  post('/mystuff/profile.html', { password: 'one', password2: 'two' }),
+  post('/mystuff/profile.html', { name: 'Smoke Tester', organization: 'Smoke', website: 'http://example.com/', password: 'secret', password2: 'secret' }),
+  post('/mystuff/profile.html', { organization: '', website: '' }),
+  post('/mystuff/profile.html', {}),
+  post('/mystuff/profile.html', { email: 'flier.fred@gmail.com' }),
+  post('/mystuff/profile.html', { email: 'changed.' + TempEmail.account, showEmail: 'on' }),
+  // with the right token nothing is sent
+  redirect('/mystuff/verify.html?t=smoke-verify', '/mystuff/profile.html'),
+
+  // favorites
+  post('/mystuff/addfavorite.html', { motor: Motor }, '/mystuff/favorites.html'),
+  redirect(`/mystuff/addfavorite.html?motor=${Motor}`, '/mystuff/favorites.html'),
+  post('/motors/guide.html', { rocket: Temp.rocket, favoriteMotors: 'on' }, /^\/motors\/guide/),
+  post('/mystuff/removefavorite.html', { motor: Motor }, '/mystuff/favorites.html'),
+
+  // rockets
+  { path: '/mystuff/rockets.html', multipart: { other: '1' } },
+  { path: '/mystuff/rockets.html', multipart: { file: { name: 'bad.ork', mimeType: 'text/plain', buffer: Buffer.from('bad') } } },
+  post('/mystuff/rocket/new/edit.html', { name: '', website: 'invalid' }),
+  post('/mystuff/rocket/new/edit.html', rocketForm, /^\/mystuff\/rocket\/[0-9a-f]{24}\/$/),
+  post(rocketEdit, { ...rocketForm, name: 'SmokeTest changed', comments: 'changed' }, `/mystuff/rocket/${Temp.rocket}/`),
+  post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, { mmtDiameter: 'none' }, rocketEdit),
+  post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, adapterForm, rocketEdit),
+  post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, { ...adapterForm, index: '0', weight: '6' }, rocketEdit),
+  post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, { index: '0', remove: '1' }, rocketEdit),
+  post('/mystuff/rocket/unknown/adapter.html', adapterForm, '/mystuff/rockets.html'),
+  { path: '/api/v1/saverockets.json', type: JSON_TYPE, data: { username: 'changed.' + TempEmail.account, password: 'secret', rockets: [guideRocket] } },
+  redirect(`/mystuff/rocket/${Temp.rocket}/delete.html`, '/mystuff/rockets.html'),
+
+  // notes
+  ...[{ kind: 'motor', parent: Motor, note: Temp.motorNote, page: motorPage },
+      { kind: 'simfile', parent: SimFile, note: Temp.simFileNote, page: simFilePage }].flatMap(({ kind, parent, note, page }) => [
+    ...[`/notes/${kind}/${parent}/add.html`, `/notes/${kind}/${note}/edit.html`].flatMap(path => [
+      post(path, { subject: ' ', content: '' }),
+      post(path, { subject: 'smoke', content: 'smoke', preview: 'true' }),
+      post(path, { subject: 'smoke', content: 'smoke' }, page),
+    ]),
+    { path: page },
+    { path: '/admin/notes/' },
+    { path: `/admin/notes/${kind}/${note}/approve`, form: {}, type: ANY },
+    redirect(`/notes/${kind}/${note}/delete.html`, page),
+    ...['approve', 'spam'].flatMap(action => [
+      { path: `/admin/notes/${kind}/unknown/${action}`, form: {}, status: 400 },
+      { path: `/admin/notes/${kind}/${note}/${action}`, form: {}, status: 404 },
+    ]),
+  ]),
+  // the author has permissions
+  { path: `/admin/notes/simfile/${Temp.keptNote}/spam`, form: {}, status: 403 },
+  // the spammer's account goes, but the data file stays usable
+  { path: `/admin/notes/motor/${Temp.spamNote}/spam`, form: {}, type: ANY },
+  ...pages(`/simfiles/${Temp.spamFile}/`),
+  post(`/simfiles/${Temp.spamFile}/edit.html`, {}),
+
+  // data files
+  post('/simfiles/new/edit.html', { motorId: Motor, format: 'RASP', dataSource: 'user', license: 'PD', data: 'invalid' }),
+  { path: '/simfiles/new/edit.html', form: { motorId: SimFile }, status: 404 },
+  post(`/simfiles/${Temp.simFile}/edit.html`, {}),
+  post(`/simfiles/${Temp.simFile}/edit.html`, { license: 'free' }),
+  redirect(`/simfiles/${Temp.simFile}/delete.html`, '/motors/Estes/1%2F2A6/'),
+
+  // manufacturers, certification organizations and propellants
+  post(manufacturerEdit, { website: 'http://example.com/', aliases: 'SmokeOne, SmokeTwo' }),
+  post(manufacturerEdit, { active: 'on' }),
+  post(manufacturerEdit, {}),
+  post(manufacturerEdit, {}),
+  post('/manufacturers/new/edit.html', { name: 'SmokeTest New', abbrev: 'SmokeTestNew' }, /^\/manufacturers\/[0-9a-f]{24}\/edit\.html$/),
+  post(certOrgEdit, { website: 'http://example.com/', aliases: 'SmokeOne, SmokeTwo' }),
+  post(certOrgEdit, { active: 'on' }),
+  post(certOrgEdit, {}),
+  post('/admin/certorgs/new', { name: 'SmokeTest Org', abbrev: 'SmokeTestOrg' }, /^\/admin\/certorgs\/[0-9a-f]{24}$/),
+  post(`/admin/certorgs/${Motor}`, {}, '/admin/certorgs/'),
+  // what was just added can be chosen right away
+  { path: '/motors/AeroTech/G75J/addcert.html', contains: 'SmokeTest Org' },
+  { path: '/motors/-/new/edit.html', contains: 'SmokeTest New' },
+  { path: '/admin/propellants/', form: {}, status: 400 },
+  { path: '/admin/propellants/', form: { manufacturer: 'Unknown', name: 'Unknown' }, status: 400 },
+  post('/admin/propellants/', { manufacturer: 'SmokeTest', name: 'Unknown' }),
+
+  // motors
+  post('/motors/SmokeTest/new/edit.html', { ...motorForm, designation: 'C6-NEW', propellantInfo: 'SmokeTest Created' },
+       '/motors/SmokeTest/C6-NEW/edit.html'),
+  // what was just saved can be searched for right away
+  { path: '/motors/search.html', contains: 'SmokeTest Created' },
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { ...motorForm, _id: Temp.motor, propellantInfo: 'SmokeTest Saved' }),
+  { path: '/motors/search.html', contains: 'SmokeTest Saved' },
+  post('/admin/propellants/', { manufacturer: 'SmokeTest', name: 'SmokeTest Saved', flameColor: 'smoky-flame' }),
+  { path: '/motors/search.html', contains: 'smoky-flame' },
+  post('/admin/propellants/', { manufacturer: 'SmokeTest', name: 'SmokeTest Saved' }),
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, certDate: '', maxThrust: '', totalWeight: '', nozzleExitDiameter: '', sparky: 'false' }),
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor }),
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: SimFile }, '/motors/search.html'),
+  // now the only sparky motor, and a search with one result goes to it
+  ...['true', 'sparky'].map(value => redirect(`/motors/search.html?sparky=${value}&availability=all`, '/motors/SmokeTest/C6-NEW/')),
+  ...pages('/motors/SmokeTest/C6-SMOKE/', '/manufacturers/SmokeTest/details.html'),
+  { path: '/motors/SmokeTest/C6-SMOKE/addcert.html', multipart: { certOrg: 'unknown' } },
+  { path: '/motors/SmokeTest/C6-SMOKE/addcert.html', multipart: { certOrg: '56a409280002f60000000001', certDate: '2020-01-02', file: pdf },
+    to: '/motors/SmokeTest/C6-SMOKE/cert.html' },
+
+  // deleting other accounts
+  post(accountDelete, { email: 'invalid' }),
+  post(accountDelete, { email: 'changed.' + TempEmail.account }),
+  post(accountDelete, { email: TempEmail.closed }),
+  post(accountDelete, { email: TempEmail.closed, confirmEmail: 'wrong@example.com' }),
+  post(accountDelete, { email: TempEmail.closed, confirmEmail: TempEmail.closed }),
+
+  // password reset, which also logs in
+  redirect('/mystuff/logout.html', '/'),
+  ...pages('/mystuff/resetpasswd.html?t=smoke-reset'),
+  post('/mystuff/resetpasswd.html', { token: 'smoke-reset', password: '' }),
+  post('/mystuff/resetpasswd.html', { token: 'smoke-reset', password: 'one', password2: 'two' }),
+  post('/mystuff/resetpasswd.html', { token: 'smoke-reset', password: 'secret2', password2: 'secret2' }, '/mystuff/profile.html'),
+
+  // deleting this account
+  post('/mystuff/delete.html', { password: '' }),
+  post('/mystuff/delete.html', { password: 'wrong' }),
+  post('/mystuff/delete.html', { password: 'secret2' }, '/mystuff/deleted.html'),
+  redirect('/mystuff/profile.html', '/mystuff/login.html'),
+];
+
+const popularPage = '/motors/popular.html';
+
+/** Routes that are not loaded, with the reason. */
+const notLoaded: Record<string, string> = {
+  '/admin/certdocs/loadlinks.html': 'downloads from other sites and saves what it finds',
+};
+
+const exactly = (text: string) => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+
+/** Load in order, since some pages depend on the session, reporting every failure rather than just the first. */
+async function loadAll(request: APIRequestContext, loads: Load[], ids: Record<string, string> = {}) {
+  const resolve = (url: string) => Object.entries(ids).reduce((u, [name, id]) => u.replace(name, id), url);
+  for (const load of loads) {
+    const url = resolve(load.path);
+    await test.step(url, async () => {
+      const { form, multipart, data } = load;
+      const response = isPost(load) ? await request.post(url, { form, multipart, data }) : await request.get(url);
+      const status = load.status ?? 200;
+      expect.soft(response.status(), `status of ${url}`).toBe(status);
+      expect.soft(new URL(response.url()).pathname, `final path of ${url}`)
+        .toMatch(load.to instanceof RegExp ? load.to : exactly(resolve(load.to ?? load.path).replace(/\?.*$/, '')));
+      if (status !== 200)
+        return;
+      expect.soft(response.headers()['content-type'], `type of ${url}`).toMatch(load.type ?? HTML);
+      const body = await response.body();
+      expect.soft(body.length, `size of ${url}`).toBeGreaterThan(0);
+      if (load.contains != null)
+        expect.soft(body.toString(), `text of ${url}`).toContain(load.contains);
+      if (load.type == null)
+        expect.soft(body.toString(), `title of ${url}`).toMatch(/<title>[^<]*ThrustCurve[^<]*<\/title>/);
+    });
+  }
+}
+
+/** Run the guide with a form's values, which redirects to its saved results, and return their ID. */
+async function runGuide(request: APIRequestContext, form: Record<string, string>) {
+  const response = await request.post('/motors/guide.html', { form });
+  const id = /\/motors\/guide\/([0-9a-f]{24})\/summary\.html$/.exec(response.url())?.[1];
+  expect(id, 'guide results').toBeDefined();
+  return id!;
+}
+
+async function mergeMotors(request: APIRequestContext) {
+  const response = await request.get(`/motors/merge.html?submit=true&motors=${Motor}&motors=${OtherMotor}`);
+  const id = /\/motors\/merged\/([0-9a-f-]+)\/curve\.svg/.exec(await response.text())?.[1];
+  expect(id, 'merged motors').toBeDefined();
+  return id!;
+}
+
+/** Marking a note as spam says whose account goes, can be cancelled, and is not offered for an author with permissions. */
+async function checkSpamLinks(page: Page) {
+  await page.goto('/admin/notes/');
+  await expect(page.locator(`tr[data-id="${Temp.keptNote}"]`).getByRole('link')).toHaveText(['Approve']);
+
+  const row = page.locator(`tr[data-id="${Temp.spamNote}"]`);
+  let question = '';
+  page.once('dialog', dialog => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await row.getByRole('link', { name: 'Spam' }).click();
+  expect(question).toContain('the account of "Smoke Spammer"');
+  await page.reload();
+  await expect(row).toBeVisible();
+}
+
+test.describe('smoke', () => {
+  // these check only what the server sends, which is the same for every browser
+  test.skip(({ browserName }) => browserName !== 'chromium');
+
+  test('pages for visitors', async ({ request }) => {
+    const guideId = await runGuide(request, { rocket: RocketWithAdapters, adapters: '0' });
+    await loadAll(request, visitorLoads, { [GuideId]: guideId, [MergeId]: await mergeMotors(request) });
+  });
+
+  test('pages for a logged-in flier', async ({ page }) => {
+    await login(page, 'flier.fred@gmail.com');
+    await loadAll(page.request, flierLoads);
+  });
+
+  test('pages for an administrator', async ({ page }) => {
+    await login(page, 'admin.adam@gmail.com');
+    await loadAll(page.request, adminLoads);
+  });
+
+  test('API', async ({ request }) => {
+    await loadAll(request, apiLoads);
+  });
+
+  test('pages and forms that change data', async ({ page }) => {
+    // the site keeps some lists in memory, so have it read them before the temporary records exist
+    await page.request.get('/motors/search.html');
+    await insertRecords();
+    try {
+      await login(page, TempEmail.account);
+      await checkSpamLinks(page);
+      await loadAll(page.request, accountLoads);
+    } finally {
+      await removeRecords(async () => {
+        await login(page, 'admin.adam@gmail.com');
+        await loadAll(page.request, [post(certOrgEdit, { website: `http://example.com/${Date.now()}` })]);
+      });
+    }
+  });
+
+  test('popular motors', async ({ request, playwright, baseURL }) => {
+    // a new database has too few motor views to rank, so add enough, each from its own session
+    if (!(await request.get(popularPage)).ok()) {
+      const search = await request.post('/api/v1/search.json', { data: { manufacturer: 'Estes', maxResults: 12 } });
+      const motors: { designation: string }[] = (await search.json()).results;
+      await Promise.all(Array.from({ length: 10 }, async () => {
+        for (const { designation } of motors) {
+          const visitor = await playwright.request.newContext({ baseURL });
+          await visitor.get(`/motors/Estes/${encodeURIComponent(designation)}/`);
+          await visitor.dispose();
+        }
+      }));
+    }
+    await loadAll(request, pages(popularPage));
+  });
+
+  test('every route is loaded', () => {
+    const loads = [...visitorLoads, ...apiLoads, ...flierLoads, ...adminLoads, ...accountLoads, ...pages(popularPage)]
+      .map(load => ({ method: isPost(load) ? 'post' : 'get', path: load.path.replace(/\?.*$/, '') }));
+    const isLoaded = (method: string, route: string | RegExp, regexp: RegExp) => loads.some(load =>
+      load.method === method &&
+      (route instanceof RegExp || route.includes(':') ? regexp.test(load.path) : load.path === route));
+
+    const routesDir = path.join(__dirname, '../../routes');
+    const missing = fs.readdirSync(routesDir)
+      .flatMap(file => require(path.join(routesDir, file)).stack ?? [])
+      .filter(layer => layer.route != null)
+      .flatMap(({ route, regexp }) => ['get', 'post']
+        .filter(method => route.methods[method])
+        .flatMap(method => [route.path].flat()
+          .filter(path => !(path in notLoaded) && !isLoaded(method, path, regexp))
+          .map(path => `${method} ${path}`)));
+    expect(missing, 'routes to add to this file').toEqual([]);
+  });
+});

@@ -39,7 +39,7 @@ if (!process.argv || process.argv.length < 3) {
   console.log(USAGE);
   process.exit(0);
 }
-let files = [];
+const files = [];
 let fixyear = false;
 let badarg = false;
 process.argv.slice(2).forEach(arg => {
@@ -61,7 +61,7 @@ if (files.length < 1 || badarg) {
 }
 
 function parseDate(s) {
-  let parts = /^0?([0-9]+)\/([A-Z][a-z]+)\/([0-9]+):0?([0-9]+):0?([0-9]+):0?([0-9]+) /i.exec(s);
+  const parts = /^0?([0-9]+)\/([A-Z][a-z]+)\/([0-9]+):0?([0-9]+):0?([0-9]+):0?([0-9]+) /i.exec(s);
   if (parts == null || parts.length < 7)
     return;
 
@@ -69,7 +69,7 @@ function parseDate(s) {
   if (fixyear)
     y = new Date().getFullYear();
 
-  let m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(parts[2]);
+  const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(parts[2]);
   if (m < 0)
     return;
 
@@ -80,25 +80,25 @@ function parseDate(s) {
 const LogRegex = /^([0-9a-f.:]+) - - \[([0-9]{2}\/[a-z]{3}\/[0-9]{4}:[0-9]{2}:[0-9]{2}:[0-9]{2}[^\]]*)\] "((?:[^"\\]|\\.)*)" ([0-9]+) (-|[0-9]+) "((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)"/i;
 
 let Motor, MotorView;
-let motorCache = {};
+const motorCache = {};
 let total = 0;
 
 function load(fn, cb) {
-  let rl, entries, lineNum, bots, errors, badIds, inserted;
-
   console.log('* reading file ' + fn + ' ...');
-  rl = readline.createInterface({
+  const rl = readline.createInterface({
     input: fs.createReadStream(fn),
     output: null,
     terminal: false
   });
   rl.resume();
 
-  let addView = function(entry, motor) {
+  let badIds = 0;
+  let inserted = 0;
+  const addView = function(entry, motor) {
     if (motor == null) {
       badIds++;
     } else {
-      let mv = new MotorView({
+      const mv = new MotorView({
         createdAt: entry.date,
         updatedAt: entry.date,
         _motor: motor._id,
@@ -109,13 +109,13 @@ function load(fn, cb) {
     }
   };
 
-  entries = [];
-  lineNum = errors = bots = badIds = inserted = 0;
+  const entries = [];
+  let lineNum = 0;
+  let errors = 0;
+  let bots = 0;
   rl.on('line', function(line) {
-    let parsed, entry;
-
     lineNum++;
-    parsed = LogRegex.exec(line);
+    const parsed = LogRegex.exec(line);
     if (parsed == null || parsed.length < 5) {
       errors++;
       if (errors > 10) {
@@ -131,7 +131,7 @@ function load(fn, cb) {
       return;
 
     // parse date
-    let date = parseDate(parsed[2]);
+    const date = parseDate(parsed[2]);
     if (date == null) {
       errors++;
       if (errors > 10) {
@@ -143,26 +143,26 @@ function load(fn, cb) {
     }
 
     // make sure this is a motor display page
-    let get = /^GET \/motorsearch\.jsp\?id=([0-9]+)/.exec(parsed[3]);
+    const get = /^GET \/motorsearch\.jsp\?id=([0-9]+)/.exec(parsed[3]);
     if (get == null)
       return;
 
     // check the user agent
-    let agent = parsed[7];
+    const agent = parsed[7];
     if (agent === '' || agent === '-' || crawlers.match(agent)) {
       bots++;
       return;
     }
 
     // we have a view entry
-    entry = {
+    const entry = {
       date: date,
       oldId: get[1],
     };
     entries.push(entry);
 
     // guess source from referer
-    let referer = parsed[6];
+    const referer = parsed[6];
     if (referer && referer != '-') {
       if (/thrustcurve\.org/.test(referer)) {
         if (/motorguide\.jsp/.test(referer))
@@ -208,7 +208,7 @@ function load(fn, cb) {
 }
 
 // open DB
-let steps = [
+const steps = [
   function(cb) {
     mongoose.Promise = global.Promise;
     mongoose.connect('mongodb://localhost/thrustcurve', {

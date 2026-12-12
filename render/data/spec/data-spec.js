@@ -20,7 +20,7 @@ describe("data", function() {
     });
 
     describe("empty", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "empty" });
       });
@@ -31,12 +31,12 @@ describe("data", function() {
 	expect(fmt.type()).toBe('text/xml');
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/\n\s*/g, '');
 	expect(s).toBe('<?xml version="1.0" encoding="UTF-8"?><empty></empty>');
       });
     });
     describe("element", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "element" });
       });
@@ -47,12 +47,12 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<element><place abbrev="Where">Somewhere</place></element>');
       });
     });
     describe("elementFull", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "element" });
       });
@@ -63,12 +63,12 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<element><place><name>Somewhere</name><abbrev>Where</abbrev></place></element>');
       });
     });
     describe("elementList", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "element-list" });
       });
@@ -79,7 +79,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<element-list>' +
                         '<the-things>' +
                          '<the-thing>one</the-thing>' +
@@ -90,7 +90,7 @@ describe("data", function() {
       });
     });
     describe("elementListFull", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "element-list" });
       });
@@ -103,7 +103,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<element-list>' +
                         '<the-things>' +
                          '<the-thing><the-name>one</the-name><x>1</x></the-thing>' +
@@ -114,7 +114,7 @@ describe("data", function() {
       });
     });
     describe("elementListFull extra", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "element-list" });
       });
@@ -127,7 +127,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<element-list>' +
                         '<the-things>' +
                          '<the-thing><the-name>one</the-name><x>1</x></the-thing>' +
@@ -139,7 +139,7 @@ describe("data", function() {
       });
     });
     describe("elementListFull child name", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "element-list" });
       });
@@ -152,7 +152,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<element-list>' +
                         '<the-things>' +
                          '<thang><the-name>one</the-name><x>1</x></thang>' +
@@ -164,7 +164,7 @@ describe("data", function() {
       });
     });
     describe("lengthList", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new XMLFormat({ root: "length-list" });
       });
@@ -175,7 +175,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/^<\?[^>]+>/, '').replace(/\n\s*/g, '');
 	expect(s).toBe('<length-list><lengths><length>6</length><length>10.5</length><length>18</length><length>24</length></lengths></length-list>');
       });
     });
@@ -237,7 +237,7 @@ describe("data", function() {
     });
 
     describe("empty", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat();
       });
@@ -248,12 +248,12 @@ describe("data", function() {
 	expect(fmt.type()).toBe('application/json');
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/\n\s*/g, '');
 	expect(s).toBe('{}');
       });
     });
     describe("element", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat();
       });
@@ -264,12 +264,12 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
+	const s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
 	expect(s).toBe('{"place":{"name":"Somewhere","abbrev":"Where"}}');
       });
     });
     describe("elementFull", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat();
       });
@@ -280,12 +280,12 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
+	const s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
 	expect(s).toBe('{"place":{"name":"Somewhere","abbrev":"Where"}}');
       });
     });
     describe("elementList", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat();
       });
@@ -296,12 +296,12 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
+	const s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
 	expect(s).toBe('{"theThings":["one","two","three"]}');
       });
     });
     describe("elementListFull", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat({ root: "element-list" });
       });
@@ -314,7 +314,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/\n\s*/g, '');
 	expect(s).toBe('{"theThings": [' +
                        '{"theName": "one","x": 1},' +
                        '{"theName": "two","x": 2},' +
@@ -323,7 +323,7 @@ describe("data", function() {
       });
     });
     describe("elementListFull extra", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat({ root: "element-list" });
       });
@@ -336,7 +336,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '');
+	const s = fmt.toString().replace(/\n\s*/g, '');
 	expect(s).toBe('{' +
                        '"theThings": [' +
                        '{"theName": "one","x": 1},' +
@@ -348,7 +348,7 @@ describe("data", function() {
       });
     });
     describe("lengthList", function() {
-      var fmt;
+      let fmt;
       it("construct", function() {
 	fmt = new JSONFormat();
       });
@@ -359,7 +359,7 @@ describe("data", function() {
 	fmt.close();
       });
       it("toString", function() {
-	var s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
+	const s = fmt.toString().replace(/\n\s*/g, '').replace(/ *: +/g, ':');
 	expect(s).toBe('{"lengths":[6,10.5,18,24]}');
       });
     });

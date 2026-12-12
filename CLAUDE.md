@@ -1,6 +1,6 @@
 # ThrustCurve
 
-This is a "MEHN" stack web site, hosted on Heroku. See README.md for more details.
+This is a "MEHN" stack web site, hosted on Heroku. See README.md for more details. The base branch in this repo is `master`.
 
 ## Tests
 

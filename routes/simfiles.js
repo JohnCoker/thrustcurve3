@@ -17,12 +17,12 @@ const express = require('express'),
       locals = require('./locals.js'),
       { sameId } = require('../lib/ids');
 
-var defaults = {
+const defaults = {
   layout: 'simfiles',
 };
 
 function getSimFile(req, res, cb) {
-  var id = req.params.id || req.query.id;
+  const id = req.params.id || req.query.id;
   if (req.db.isId(id)) {
     req.db.SimFile.findOne({ _id: id }).populate('_motor').exec(req.success(function(simfile) {
       if (simfile == null) {
@@ -39,7 +39,7 @@ function getSimFile(req, res, cb) {
 }
 
 function simFileName(simfile, ext) {
-  var file, info;
+  let file;
 
   // make the most descriptive name we can
   if (!simfile._motor.designation) {
@@ -60,7 +60,7 @@ function simFileName(simfile, ext) {
   if (ext)
     file += ext;
   else {
-    info = parsers.formatInfo(simfile.format);
+    const info = parsers.formatInfo(simfile.format);
     if (info != null)
       file += info.extension;
   }
@@ -108,11 +108,10 @@ router.get('/simfiles/:id/', function(req, res, next) {
     req.db.SimFileNote.find({ _simFile: simfile._id }, undefined, { sort: { updatedAt: -1 } })
                       .populate('_contributor')
                       .exec(req.success(function(notes) {
-      var errs, parsed, stats;
-
       // parse the file
-      errs = new errors.Collector();
-      parsed = parsers.parseData(simfile.format, simfile.data, errs);
+      const errs = new errors.Collector();
+      const parsed = parsers.parseData(simfile.format, simfile.data, errs);
+      let stats;
       if (parsed != null)
         stats = analyze.stats(parsed, errs);
 
@@ -142,7 +141,7 @@ router.get('/simfiles/:id/', function(req, res, next) {
   });
 });
 router.get('/simfilesearch.jsp', function(req, res, next) {
-  var id = req.query.id;
+  const id = req.query.id;
   if (id && /^[1-9][0-9]*$/.test(id)) {
     // old-style MySQL row ID; go to file details
     req.db.SimFile.findOne({ migratedId: parseInt(id) }, req.success(function(result) {
@@ -162,7 +161,7 @@ router.get('/simfilesearch.jsp', function(req, res, next) {
  */
 router.get('/simfiles/:id/graph.svg', function(req, res, next) {
   getSimFile(req, res, function(simfile) {
-    var width, height, unit, errs, parsed;
+    let width, height;
 
     // get width and height to layout
     if (req.query.width && req.query.height) {
@@ -175,6 +174,7 @@ router.get('/simfiles/:id/graph.svg', function(req, res, next) {
     }
 
     // get force units to use
+    let unit;
     if (req.query.unit) {
       if (/^lb/i.test(req.query.unit))
         unit = 'lbf';
@@ -185,8 +185,8 @@ router.get('/simfiles/:id/graph.svg', function(req, res, next) {
     }
 
     // get simulator file data
-    errs = new errors.Collector();
-    parsed = parsers.parseData(simfile.format, simfile.data, errs);
+    const errs = new errors.Collector();
+    const parsed = parsers.parseData(simfile.format, simfile.data, errs);
 
     // render the graph
     graphs.sendThrustCurve(res, {
@@ -199,10 +199,9 @@ router.get('/simfiles/:id/graph.svg', function(req, res, next) {
   });
 });
 router.get(/\/graphs\/simfile.*\.png/, function(req, res, next) {
-  var spec, parts, id, query;
-
   // extract old graph specs
-  spec = req.path.replace(/^.graphs.simfile/, '').replace(/\.[a-z]*$/, '');
+  const spec = req.path.replace(/^.graphs.simfile/, '').replace(/\.[a-z]*$/, '');
+  let parts, id, query;
   if ((parts = /^(\d+)_(\d+)x(\d+)([a-z]+)$/.exec(spec))) {
     id = parseInt(parts[1]);
     query = '?width=' + parts[2] + '&height=' + parts[3] + '&unit=' + parts[4];
@@ -230,9 +229,8 @@ router.get(/\/graphs\/simfile.*\.png/, function(req, res, next) {
  */
 router.get('/simfiles/:id/download/:file', function(req, res, next) {
   getSimFile(req, res, function(simfile) {
-    var info, contentType;
-
-    info = parsers.formatInfo(simfile.format);
+    const info = parsers.formatInfo(simfile.format);
+    let contentType;
     if (info != null)
       contentType = info.mimeType;
     if (!contentType)
@@ -251,13 +249,13 @@ router.get('/simfiles/:id/download/:file', function(req, res, next) {
  */
 router.get('/simfiles/:id/points/:file', function(req, res, next) {
   getSimFile(req, res, function(simfile) {
-    let motor = simfile._motor;
+    const motor = simfile._motor;
     let csv = `"motor:","${motor._manufacturer.abbrev} ${motor.designation}"\n` +
               `"contributor:","${simfile._contributor.name}"\n` +
               `"details:","https://www.thrustcurve.org/simfiles/${simfile._id}/"\n`;
 
-    let errs = new errors.Collector();
-    let parsed = parsers.parseData(simfile.format, simfile.data, errs);
+    const errs = new errors.Collector();
+    const parsed = parsers.parseData(simfile.format, simfile.data, errs);
     if (parsed != null && parsed.points != null) {
       csv += '\n"Time (s)","Thrust (N)"\n';
       parsed.points.forEach(point => csv += `${point.time},${point.thrust}\n`);
@@ -301,7 +299,7 @@ router.get('/simfiles/:id/create.html', authenticated, function(req, res, next) 
  * Create or edit a data file; renders with simfiles/edit.hbs template.
  */
 router.get('/simfiles/:id/edit.html', authenticated, function(req, res, next) {
-  var q = simFileQuery(req);
+  const q = simFileQuery(req);
   if (q == null) {
     noSimFile(req, res);
     return;
@@ -313,7 +311,7 @@ router.get('/simfiles/:id/edit.html', authenticated, function(req, res, next) {
     }
     simfile._motor.populate('_manufacturer', req.success(function() {
       // parse the file to find errors and warnings
-      let errs = new errors.Collector();
+      const errs = new errors.Collector();
       parsers.parseData(simfile.format, simfile.data, errs);
 
       res.render('simfiles/edit', locals(req, defaults, {
@@ -352,16 +350,16 @@ function noUpdatePerm(req, res) {
 }
 
 function updateFile(req, res, simfile) {
-  let isNew = simfile._id == null, isChanged = false;
+  const isNew = simfile._id == null;
+  let isChanged = false;
 
   // attributes
   [ 'format',
     'dataSource',
     'license',
   ].forEach(function(p) {
-    let s;
     if (req.hasBodyProperty(p)) {
-      s = req.body[p].trim();
+      const s = req.body[p].trim();
       if (s !== '') {
         if (simfile[p] == null || req.body[p] != simfile[p].toString()) {
           simfile[p] = req.body[p];
@@ -373,14 +371,14 @@ function updateFile(req, res, simfile) {
 
   // data
   if (req.hasBodyProperty('data')) {
-    let data = req.body.data.trim();
+    const data = req.body.data.trim();
     if (data !== simfile.data) {
       simfile.data = data;
       isChanged = true;
     }
 
-    let errs = new errors.Collector();
-    let parsed = parsers.parseData(simfile.format, data, errs);
+    const errs = new errors.Collector();
+    const parsed = parsers.parseData(simfile.format, data, errs);
     if (parsed == null || errs.hasErrors()) {
       res.render('simfiles/edit', locals(req, defaults, {
         title: isNew ? 'Contribute Data File' : 'Edit Data File',
@@ -397,11 +395,11 @@ function updateFile(req, res, simfile) {
 
   if (isNew) {
     req.db.SimFile.create(new req.db.SimFile(simfile), req.success(function(updated) {
-      let url = req.helpers.simfileLink(updated._id) + "edit.html";
+      const url = req.helpers.simfileLink(updated._id) + "edit.html";
       res.redirect(303, url + '?result=created');
     }));
   } else {
-    let url = req.helpers.simfileLink(simfile._id) + "edit.html";
+    const url = req.helpers.simfileLink(simfile._id) + "edit.html";
     if (isChanged) {
       simfile.save(req.success(function(updated) {
         res.redirect(303, url + '?result=saved');
@@ -413,7 +411,7 @@ function updateFile(req, res, simfile) {
 }
 
 router.post('/simfiles/:id/edit.html', authenticated, function(req, res, next) {
-  var q = simFileQuery(req);
+  const q = simFileQuery(req);
   if (q == null) {
     // create new file for specified motor
     req.db.Motor.findOne({ _id: req.body.motorId }).populate('_manufacturer').exec(req.success(function(motor) {
@@ -445,7 +443,7 @@ router.post('/simfiles/:id/edit.html', authenticated, function(req, res, next) {
  * Delete a data file.
  */
 router.get('/simfiles/:id/delete.html', authenticated, function(req, res, next) {
-  var q = simFileQuery(req);
+  const q = simFileQuery(req);
   if (q == null) {
     noSimFile(req, res);
     return;
@@ -459,7 +457,7 @@ router.get('/simfiles/:id/delete.html', authenticated, function(req, res, next) 
       simfile._motor.populate('_manufacturer', req.success(function(motor) {
         simfile.deleteOne(req.success(function() {
           // return to motor page
-          res.redirect(302, '/motors/' + motor._manufacturer.abbrev + '/' + motor.designation);
+          res.redirect(302, req.helpers.motorLink(motor));
         }));
       }));
     }
@@ -472,21 +470,21 @@ router.get('/simfiles/:id/delete.html', authenticated, function(req, res, next) 
  */
 router.get('/simfiles/:id/dataerrors.html', function(req, res, next) {
   metadata.getManufacturers(req, function(manufacturers) {
-    let errfiles = [];
+    const errfiles = [];
     let failCount = 0, totalCount = 0;
     let q = {};
     if (req.body.id !== '*' && req.body.id !== '-')
       q = simFileQuery(req);
-    let cursor = req.db.SimFile.find(q).populate('_motor').cursor();
+    const cursor = req.db.SimFile.find(q).populate('_motor').cursor();
     cursor.on('data', simfile => {
-      let errs = new errors.Collector();
-      let parsed = parsers.parseData(simfile.format, simfile.data, errs);
+      const errs = new errors.Collector();
+      const parsed = parsers.parseData(simfile.format, simfile.data, errs);
       if (parsed == null) {
         simfile.failed = true;
         failCount++;
       }
       if (parsed == null || errs.errors.length > 0) {
-        let mfr = manufacturers.byId(simfile._motor._manufacturer);
+        const mfr = manufacturers.byId(simfile._motor._manufacturer);
         simfile.mfr_abbrev = mfr == null ? '?' : mfr.abbrev;
         simfile.errorCount = errs.errorCount();
         simfile.warningCount = errs.warningCount();
@@ -507,7 +505,7 @@ router.get('/simfiles/:id/dataerrors.html', function(req, res, next) {
         if (a.errorCount < b.errorCount)
           return 1;
 
-        let comp = a.mfr_abbrev.localeCompare(b.mfr_abbrev);
+        const comp = a.mfr_abbrev.localeCompare(b.mfr_abbrev);
         if (comp !== 0)
           return comp;
         a._motor.designation.localeCompare(b._motor.designation);

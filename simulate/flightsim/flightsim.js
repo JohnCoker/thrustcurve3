@@ -28,14 +28,12 @@ Object.freeze(DefaultConditions);
 const DragRiseMach = 0.8;
 
 function simulateRocket(rocket, motor, data, conditions, error) {
-  var inputs;
-
   if (arguments.length == 4 && typeof conditions == 'function') {
     error = conditions;
     conditions = undefined;
   }
 
-  inputs = {
+  const inputs = {
     rocketMass: units.convertUnitToMKS(rocket.weight, 'mass', rocket.weightUnit),
     bodyDiameter: units.convertUnitToMKS(rocket.bodyDiameter, 'length', rocket.bodyDiameterUnit),
     cd: rocket.cd,
@@ -48,11 +46,6 @@ function simulateRocket(rocket, motor, data, conditions, error) {
 }
 
 function simulate(inputs, data, conditions, error) {
-  var stats, curve,
-      tLiftoff, tBurnout, tApogee, velGuide, stableDist,
-      accMax, velMax, altBurnout, altMax, impulse,
-      t, dt, mass, dm, acc, vel, alt, liftoff, fDrag, fThrust;
-
   if (arguments.length == 3 && typeof conditions == 'function') {
     error = conditions;
     conditions = undefined;
@@ -89,8 +82,8 @@ function simulate(inputs, data, conditions, error) {
   }
 
   // get thrust curve function
-  stats = analyze.stats(data, error);
-  curve = analyze.fit(data, error);
+  const stats = analyze.stats(data, error);
+  const curve = analyze.fit(data, error);
   if (stats == null || curve == null) {
     error(errors.BAD_MOTOR_DATA, 'invalid thrust curve in simulator data file');
     return;
@@ -98,11 +91,12 @@ function simulate(inputs, data, conditions, error) {
   inputs.motorTotalImpulse = stats.totalImpulse;
 
   // sample at a higher frequency (at least 100Hz)
-  tBurnout = stats.maxTime;
-  dt = Math.min(0.01, tBurnout / 100.0);
+  const tBurnout = stats.maxTime;
+  let dt = Math.min(0.01, tBurnout / 100.0);
 
   // start with the liftoff mass and delta
-  mass = inputs.rocketMass + inputs.motorInitialMass;
+  let mass = inputs.rocketMass + inputs.motorInitialMass;
+  let dm;
   if (inputs.motorBurnoutMass < inputs.motorInitialMass) {
     // mass delta (positive) is propellant weight over the number of steps during motor burn
     dm = (inputs.motorInitialMass - inputs.motorBurnoutMass) / (tBurnout / dt);
@@ -120,11 +114,15 @@ function simulate(inputs, data, conditions, error) {
   inputs.standardDrag = standardDrag(inputs.bodyDiameter, inputs.cd, params);
 
   // simulate through motor burn
-  // eslint-disable-next-line no-useless-assignment -- reset all state together
-  acc = vel = alt = 0;
-  liftoff = false;
-  accMax = velGuide = velMax = altMax = 0;
-  impulse = 0;
+  let acc;
+  let vel = 0;
+  let alt = 0;
+  let liftoff = false;
+  let accMax = 0;
+  let velGuide = 0;
+  let velMax = 0;
+  let altMax = 0;
+  let impulse = 0;
 
   // energy lost to drag, overall and above the drag-rise Mach number,
   // and the highest Mach number (against the speed of sound where the rocket is)
@@ -139,16 +137,17 @@ function simulate(inputs, data, conditions, error) {
         machMax = mach;
     }
   }
+  let tLiftoff, tApogee, stableDist, t;
   for (t = dt; t <= tBurnout; t += dt) {
     // drag force is proportional to velocity squared and opposes motion
     // (the rocket can descend before burnout if a weak tail can't hold it up)
     if (alt > 0)
       params = airParams(baseAlt + alt, conditions.temp, baseAlt);
-    fDrag = (vel * Math.abs(vel)) * params.rho * dragArea;
+    const fDrag = (vel * Math.abs(vel)) * params.rho * dragArea;
     addDragWork(fDrag, vel, dt, params.a);
 
     // get instantaneous thrust
-    fThrust = curve(t);
+    const fThrust = curve(t);
     impulse += fThrust * dt;
 
     // calculate acceleration, velocity and altitude
@@ -194,7 +193,7 @@ function simulate(inputs, data, conditions, error) {
     // reduce mass by delta
     mass -= dm;
   }
-  altBurnout = alt;
+  const altBurnout = alt;
   if (tApogee == null)
     tApogee = t;
 
@@ -206,7 +205,7 @@ function simulate(inputs, data, conditions, error) {
 
     // drag force is proportional to velocity squared
     params = airParams(baseAlt + alt, conditions.temp, baseAlt);
-    fDrag = (vel * vel) * params.rho * dragArea;
+    const fDrag = (vel * vel) * params.rho * dragArea;
     addDragWork(fDrag, vel, dt, params.a);
 
     // calculate acceleration, velocity and altitude
@@ -260,22 +259,20 @@ const MinAirTemperature = -60;
 // temperature is measured at groundAlt (default: altitude itself, so no lapse);
 // air above the ground is colder by LapseRate.
 function airParams(altitude, temperature, groundAlt) {
-  var G, rho, Pd, T;
-
   altitude = boundAltitude(altitude);
   groundAlt = groundAlt == null ? altitude : boundAltitude(groundAlt);
 
-  T = boundTemperature(temperature) - LapseRate * (altitude - groundAlt);
+  let T = boundTemperature(temperature) - LapseRate * (altitude - groundAlt);
   if (T < MinAirTemperature)
     T = MinAirTemperature;
   T += 273.15;
 
   // G is calculated from just altitude
-  G = GravityMSL * (sqr(EarthRadius) / sqr(EarthRadius + altitude));
+  const G = GravityMSL * (sqr(EarthRadius) / sqr(EarthRadius + altitude));
 
   // https://en.wikipedia.org/wiki/Barometric_formula
-  Pd = 101325 * Math.pow(1 - 2.25577e-5 * altitude, 5.25588);
-  rho = (Pd * 0.0289644) / (8.31447 * T);
+  const Pd = 101325 * Math.pow(1 - 2.25577e-5 * altitude, 5.25588);
+  const rho = (Pd * 0.0289644) / (8.31447 * T);
 
   // speed of sound in dry air
   // https://en.wikipedia.org/wiki/Speed_of_sound#Speed_of_sound_in_ideal_gases_and_air
@@ -319,7 +316,7 @@ function motorBurnoutMass(motor) {
 function standardDrag(diameter, cd, params) {
   // drag multiplier:
   // 1/2 * air-density * area (sq. m) * Cd
-  var radius = diameter / 2.0;
+  const radius = diameter / 2.0;
   return (0.5 *
           params.rho *
           Math.PI * (radius * radius) *

@@ -33,7 +33,7 @@ This table lists all pages of the old site and the corresponding pages of the ne
 | mfrsearch.jsp       | manufacturers/               | ✓ | manufacturers |
 | missingdata.jsp     | motors/missingdata.html      | ✓ | admin |
 | missingstats.jsp    | motors/missingstats.html     | ✓ | admin |
-| mobile.shtml        | info/mobile.html             | ✓ | general info |
+| mobile.shtml        | info/background.html         | ✓ | general info |
 | motorguide.jsp      | motors/guide.html            | ✓ | motor guide |
 | motorsearch.jsp     | motors/search.html           | ✓ | attribute search |
 | motorstats.shtml    | info/motorstats.html         | ✓ | general info |

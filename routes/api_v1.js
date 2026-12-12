@@ -79,7 +79,7 @@ function sendError(req, res, error, status) {
       root = req.path.replace(/^([a-z1]*\/)*([a-z]*).*$/, "$2-response");
     else
       root = "response";
-    let format = new data.XMLFormat();
+    const format = new data.XMLFormat();
     format.root(root);
     format.element('error', msg);
     format.send(res, true);
@@ -153,10 +153,10 @@ router.get(APIPrefix + 'swagger.yml', function(req, res, _next) {
      .sendFile(specFile);
 });
 router.get(APIPrefix + 'swagger.json', function(req, res, _next) {
-  let spec = yamljs.load(specFile),
-      text;
+  const spec = yamljs.load(specFile);
   if (process.env.NODE_ENV == 'production' || req.hasQueryProperty('canonical'))
     spec.host = 'www.thrustcurve.org';
+  let text;
   if (req.hasQueryProperty('pretty'))
     text = JSON.stringify(spec, undefined, 2);
   else
@@ -197,9 +197,9 @@ function doMetadata(req, res, format) {
   const request = api1.getRequest(req, 'metadata-request');
 
   metadata.get(req, function(cache) {
-    let errs = new errors.Collector();
-    let query = api1.searchQuery(request, cache, errs);
-    let keys = Object.keys(query);
+    const errs = new errors.Collector();
+    const query = api1.searchQuery(request, cache, errs);
+    const keys = Object.keys(query);
     if (keys.length == 1 && query.availability == 'available') {
       // available motors
       sendMetadata(req, res, format, cache.availableMotors, errs);
@@ -235,15 +235,15 @@ router.post([APIPrefix + 'metadata.xml', LegacyPrefix + 'metadata'], xmlParser, 
  */
 function criteriaQueries(req, cache, criteria, criteriaInfo, queries) {
   Object.keys(criteria).map(crit => {
-    let info = {
+    const info = {
       name: crit,
       value: criteria[crit],
     };
 
-    let critErrs = new errors.Collector();
-    let one = {};
+    const critErrs = new errors.Collector();
+    const one = {};
     one[crit] = criteria[crit];
-    let query = api1.searchQuery(one, cache, critErrs);
+    const query = api1.searchQuery(one, cache, critErrs);
     if (critErrs.errorCount() > 0) {
       info.error = critErrs.lastError().message;
       info.matches = 0;
@@ -276,12 +276,12 @@ function doSearch(req, res, format) {
   let resultMatches = 0;
 
   metadata.get(req, function(cache) {
-    let strict = req.isLegacy ? false : ['max-results', 'data-fields'];
-    let query = api1.searchQuery(request, cache, errs, strict);
-    let criteria = api1.searchCriteria(request);
+    const strict = req.isLegacy ? false : ['max-results', 'data-fields'];
+    const query = api1.searchQuery(request, cache, errs, strict);
+    const criteria = api1.searchCriteria(request);
 
-    let criteriaInfo = [];
-    let queries = [];
+    const criteriaInfo = [];
+    const queries = [];
     criteriaQueries(req, cache, criteria, criteriaInfo, queries);
 
     let results = [];
@@ -309,7 +309,7 @@ function doSearch(req, res, format) {
               results.splice(maxResults, results.length - maxResults);
 
             // count the number of simfiles
-            let sfq = { _motor : { $in: motors.map(m => m._id) } };
+            const sfq = { _motor : { $in: motors.map(m => m._id) } };
             req.db.SimFile.find(sfq, '_id _motor').exec(function(err, simfiles) {
               if (err)
                 return cb(err);
@@ -348,8 +348,8 @@ function doSearch(req, res, format) {
     function send() {
       format.elementListFull('criteria', criteriaInfo, { matches: resultMatches });
       format.elementListFull('results', results.map(motor => {
-        let mfr = cache.manufacturers.byId(motor._manufacturer, true);
-        let org = cache.certOrgs.byId(motor._certOrg, true);
+        const mfr = cache.manufacturers.byId(motor._manufacturer, true);
+        const org = cache.certOrgs.byId(motor._certOrg, true);
         const info = {
           "motor-id": motor.externalId,
           'manufacturer': mfr.name,
@@ -419,7 +419,7 @@ function doDownload(req, res, format) {
 
   let wantData = true;
   let wantSamples = false;
-  let data = api1.getElement(request, "data");
+  const data = api1.getElement(request, "data");
   if (data != null && data !== 'file') {
     if (data === 'samples') {
       wantData = false;
@@ -435,13 +435,13 @@ function doDownload(req, res, format) {
   const maxResults = api1.getMaxResults(request, errs, -1);
 
   metadata.get(req, function(cache) {
-    let query = api1.downloadQuery(request, cache, errs);
+    const query = api1.downloadQuery(request, cache, errs);
 
     format.root('download-response', (req.isLegacy ? '2014' : '2020') + '/DownloadResponse');
 
     function send(results) {
       format.elementListFull('results', results.map(simfile => {
-        let result = {
+        const result = {
           "motor-id": simfile.externalMotorId,
           "simfile-id": simfile.externalId,
           format: simfile.format,
@@ -451,7 +451,7 @@ function doDownload(req, res, format) {
         if (wantData)
           result.data = Buffer.from(simfile.data).toString('base64');
         if (wantSamples) {
-          let parsed = parsers.parseData(simfile.format, simfile.data, errors.ignore);
+          const parsed = parsers.parseData(simfile.format, simfile.data, errors.ignore);
           if (parsed != null) {
             result.samples = parsed.points.map(pt => {
               return {
@@ -491,7 +491,7 @@ function doDownload(req, res, format) {
           if (req.isLegacy) {
             async.parallel([
               function(cb) {
-                let motors = simfiles.map(s => s._motor);
+                const motors = simfiles.map(s => s._motor);
                 req.db.IntIdMap.map(motors, cb);
               },
               function(cb) {
@@ -516,7 +516,7 @@ function doDownload(req, res, format) {
 
     // map input motor IDs
     if (req.isLegacy) {
-      let ints = [];
+      const ints = [];
       if (query._motor.$in) {
         query._motor.$in.forEach(id => {
           id = api1.intValue(id);
@@ -535,7 +535,7 @@ function doDownload(req, res, format) {
       } else
         send([]);
     } else {
-      let ids = [];
+      const ids = [];
       if (query._motor.$in) {
         query._motor.$in.forEach(id => {
           try {
@@ -575,7 +575,7 @@ router.post([APIPrefix + 'download.xml', LegacyPrefix + 'download'], xmlParser, 
  */
 function sendUnauthorized(req, res, format) {
   res.status(401);
-  let errs = new errors.Collector();
+  const errs = new errors.Collector();
   errs(errors.INVALID_LOGIN, 'Invalid username/password specified.');
   format.error(errs);
   format.send(res);
@@ -588,13 +588,13 @@ function doGetRockets(req, res, format) {
   format.root('getrockets-response', (req.isLegacy ? '2015' : '2020') + '/GetRocketsResponse');
 
   function query(user, publicOnly) {
-    let q = { _contributor: user._id };
+    const q = { _contributor: user._id };
     if (publicOnly)
       q.public = true;
     req.db.Rocket.find(q, schema.RocketListFields).exec(success(req, res, function(rockets) {
       function send(rockets) {
         format.elementListFull('results', 'rocket', rockets.map(rocket => {
-          let info = {
+          const info = {
             id: rocket.externalId,
             name: rocket.name,
           };
@@ -605,7 +605,7 @@ function doGetRockets(req, res, format) {
             return units.convertUnitToMKS(n, 'length', unit);
           }
           function mm(n, unit) {
-            let m = units.convertUnitToMKS(n, 'length', unit);
+            const m = units.convertUnitToMKS(n, 'length', unit);
             if (m == null)
               return;
             return Math.round(m * 1000000) / 1000;
@@ -657,8 +657,8 @@ function doGetRockets(req, res, format) {
     }));
   }
 
-  let username = api1.getElement(request, "username");
-  let password = api1.getElement(request, "password");
+  const username = api1.getElement(request, "username");
+  const password = api1.getElement(request, "password");
   if (req.method == 'GET' && username == null) {
     // expect user to be logged in
     if (req.user != null)
@@ -710,7 +710,7 @@ function doSaveRockets(req, res, format) {
 
   format.root('saverockets-response', '2020/SaveRocketsResponse');
 
-  let results = [];
+  const results = [];
   function send() {
     format.elementListFull('results', results);
     format.error(errs);
@@ -720,14 +720,14 @@ function doSaveRockets(req, res, format) {
   function query(user) {
     req.db.Rocket.find({ _contributor: user._id }).exec(success(req, res, function(existing) {
       req.user = user;
-      let upserts = api1.rocketModels(req, request, errs, existing, results);
+      const upserts = api1.rocketModels(req, request, errs, existing, results);
       if (upserts != null && upserts.length > 0) {
-        let saves = [];
+        const saves = [];
         upserts.forEach(upsert => {
           saves.push(function(cb) {
             const wasNew = upsert.isNew;
             upsert.save(function(err, updated) {
-              let result = {
+              const result = {
                 'client-id': upsert.clientId,
                 id: upsert.id,
                 name: upsert.name,
@@ -755,8 +755,8 @@ function doSaveRockets(req, res, format) {
   }
 
   // check credentials
-  let username = api1.getElement(request, "username");
-  let password = api1.getElement(request, "password");
+  const username = api1.getElement(request, "username");
+  const password = api1.getElement(request, "password");
   if (req.method == 'GET' && username == null) {
     // expect user to be logged in
     if (req.user != null)
@@ -798,7 +798,7 @@ function doMotorGuide(req, res, format) {
 
   format.root('motorguide-response', (req.isLegacy ? '2014' : '2020') + '/MotorGuideResponse');
 
-  let criteriaInfo = [];
+  const criteriaInfo = [];
   let criteriaMatches = 0;
   let results = [];
   let okCount = 0, failedCount = 0;
@@ -814,15 +814,15 @@ function doMotorGuide(req, res, format) {
   const maxResults = api1.getMaxResults(request, errs);
 
   metadata.get(req, function(cache) {
-    let rocket = api1.guideRocket(req, request, errs);
-    let search = api1.searchQuery(request, cache, errs);
+    const rocket = api1.guideRocket(req, request, errs);
+    const search = api1.searchQuery(request, cache, errs);
     if (rocket == null || errs.hasErrors()) {
       send();
       return;
     }
 
-    let criteria = api1.searchCriteria(request);
-    let queries = [];
+    const criteria = api1.searchCriteria(request);
+    const queries = [];
     criteriaQueries(req, cache, criteria, criteriaInfo, queries);
     async.parallel(queries, success(req, res, _results => {
       req.db.Motor.countDocuments(search).exec(success(req, res, function(matchCount) {
@@ -847,10 +847,10 @@ function doMotorGuide(req, res, format) {
               // simulate the newest usable sim file (files are sorted newest first per motor)
               // and apply the same pass/fail rules as the site guide, at the default
               // launch conditions (sea level, 20°C, 15m/s off the guide)
-              let judged = guiderun.runMotor(rocket, 1, null, motor, filesFor(motor));
-              let simulation = judged.simulation;
-              let ttw = judged.thrustWeight;
-              let result = {};
+              const judged = guiderun.runMotor(rocket, 1, null, motor, filesFor(motor));
+              const simulation = judged.simulation;
+              const ttw = judged.thrustWeight;
+              const result = {};
               if (judged.reason === 'slow off guide')
                 result.status = 'guide-vel';
               else if (judged.reason === 'apogee too low')
@@ -909,7 +909,7 @@ function doMotorGuide(req, res, format) {
               // map motor IDs
               req.db.IntIdMap.map(motors, success(req, res, function(ints) {
                 results.forEach(result => {
-                  let index = motors.indexOf(motors.find(m => sameId(m._id, result['motor-id'])));
+                  const index = motors.indexOf(motors.find(m => sameId(m._id, result['motor-id'])));
                   result['motor-id'] = ints[index];
                 });
                 send();

@@ -44,7 +44,7 @@ mongoose.connect(config.mongoUrl, {
 
   // clean up old motor guide results (older than 60 days)
   if (db && db.GuideResult) {
-    let before = new Date();
+    const before = new Date();
     before.setDate(before.getDate() - 60);
     before.setHours(0);
     before.setMinutes(0);
@@ -57,7 +57,7 @@ mongoose.connect(config.mongoUrl, {
 
   // clean up old motor view records (older than a year)
   if (db && db.MotorView) {
-    let before = new Date();
+    const before = new Date();
     before.setDate(before.getDate() - 365);
     before.setDate(1);
     before.setHours(0);
@@ -122,7 +122,7 @@ if (config.originVerifySecret) {
 if (process.env.NODE_ENV === 'production' && process.env.DOMAIN) {
   // force SSL and canonical domain in production (except for API)
   app.use((req, res, next) => {
-    let host = req.header('host');
+    const host = req.header('host');
     if (!/^\/(servlets|api)\//.test(req.url) &&
         (host != null && host != process.env.DOMAIN || req.header('x-forwarded-proto') !== 'https'))
       res.redirect(301, `https://${process.env.DOMAIN}${req.url}`);

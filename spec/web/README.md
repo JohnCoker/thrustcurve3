@@ -8,6 +8,14 @@ Start the server using the `bin/www-test` script (to run with a known database).
 The primary E2E tests are in `thrustcurve.spec.ts`, translated from the original Selenium IDE
 project (`ThrustCurve.side`).
 
+`smoke.spec.ts` requests every route, including forms and the API, and checks the status, final
+address and content type, but not the results. It reads the list of routes from `routes/`, so adding
+one fails the "every route is loaded" test until it is listed there, or excused with a reason.
+
+Forms that save or delete things are sent by a temporary account, with its own rockets, notes and so
+on from `records.ts`. These are written directly to the `test` DB on the local MongoDB server and
+removed afterward.
+
 **First-time setup:** Install browsers (one-time):
 ```bash
 npx playwright install chromium webkit

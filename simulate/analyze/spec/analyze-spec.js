@@ -8,21 +8,21 @@ describe("analyze", function() {
   describe("normalize", function() {
     describe("invalid", function() {
       it("empty array", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats([]);
 	}).not.toThrow();
 	expect(stats).toBeUndefined();
       });
       it("props w/ empty array", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats({ name: 'None', points: [] });
 	}).not.toThrow();
 	expect(stats).toBeUndefined();
       });
       it("array with zero thrust", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats([
 	    { time: 0, thrust: 0 },
@@ -32,7 +32,7 @@ describe("analyze", function() {
 	expect(stats).toBeUndefined();
       });
       it("array with missing values", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats([
 	    { time: 0, thrust: NaN },
@@ -46,7 +46,7 @@ describe("analyze", function() {
 
     describe("fake curve", function() {
       it("reorder", function() {
-	var output, lastTime, i;
+	let output;
 	expect(function() {
 	  output = analyze.normalize([
 	    { time: 0.1, thrust: 75 },
@@ -61,14 +61,14 @@ describe("analyze", function() {
 	  ]);
 	}).not.toThrow();
 	expect(output.length).toBe(9);
-	lastTime = 0;
-	for (i = 0; i < output.length; i++) {
+	let lastTime = 0;
+	for (let i = 0; i < output.length; i++) {
 	  expect(output[i].time).toBeGreaterThan(lastTime + 0.09);
 	  lastTime = output[i].time;
 	}
       });
       it("zero", function() {
-	var output;
+	let output;
 	expect(function() {
 	  output = analyze.normalize([
 	    { time: 0.0, thrust: 0 },
@@ -87,7 +87,7 @@ describe("analyze", function() {
 	expect(output[0].thrust).toBeGreaterThan(0);
       });
       it("merge", function() {
-	var output, lastTime, i;
+	let output;
 	expect(function() {
 	  output = analyze.normalize([
 	    { time: 0.1, thrust: 75 },
@@ -105,8 +105,8 @@ describe("analyze", function() {
 	  ]);
 	}).not.toThrow();
 	expect(output.length).toBe(9);
-	lastTime = 0;
-	for (i = 0; i < output.length; i++) {
+	let lastTime = 0;
+	for (let i = 0; i < output.length; i++) {
 	  expect(output[i].time).toBeGreaterThan(lastTime + 0.09);
 	  lastTime = output[i].time;
 	}
@@ -116,7 +116,7 @@ describe("analyze", function() {
     });
 
     describe("AT K550", function() {
-      var orig = [
+      const orig = [
 	    { time: 0.065, thrust: 604.264 },
 	    { time: 0.196, thrust: 642.625 },
 	    { time: 0.327, thrust: 682.197 },
@@ -143,11 +143,10 @@ describe("analyze", function() {
 	    { time: 3.092, thrust: 26.814 },
 	    { time: 3.224, thrust: 15.203 },
 	    { time: 3.356, thrust: 0.000 },
-          ], output;
+          ];
+      let output;
       it("call", function() {
-	var i;
-
-	for (i = 0; i < orig.length; i++)
+	for (let i = 0; i < orig.length; i++)
 	  Object.freeze(orig[i]);
 	Object.freeze(orig);
 
@@ -158,10 +157,8 @@ describe("analyze", function() {
 	expect(typeof output).toBe('object');
       });
       it("same", function() {
-	var i;
-
 	expect(output.length).toBe(orig.length);
-	for (i = 0; i < orig.length; i++) {
+	for (let i = 0; i < orig.length; i++) {
 	  expect(output[i].time).toBe(orig[i].time);
 	  expect(output[i].thrust).toBe(orig[i].thrust);
 	}
@@ -171,7 +168,7 @@ describe("analyze", function() {
 
   describe("scale", function() {
     describe("AT K550", function() {
-      var orig = [
+      const orig = [
 	    { time: 0.065, thrust: 604.264 },
 	    { time: 0.196, thrust: 642.625 },
 	    { time: 0.327, thrust: 682.197 },
@@ -198,11 +195,10 @@ describe("analyze", function() {
 	    { time: 3.092, thrust: 26.814 },
 	    { time: 3.224, thrust: 15.203 },
 	    { time: 3.356, thrust: 0.000 },
-          ], output;
+          ];
+      let output;
       it("call", function() {
-	var i;
-
-	for (i = 0; i < orig.length; i++)
+	for (let i = 0; i < orig.length; i++)
 	  Object.freeze(orig[i]);
 	Object.freeze(orig);
 
@@ -213,10 +209,8 @@ describe("analyze", function() {
 	expect(typeof output).toBe('object');
       });
       it("scaled", function() {
-	var i;
-
 	expect(output.length).toBe(orig.length);
-	for (i = 0; i < orig.length; i++) {
+	for (let i = 0; i < orig.length; i++) {
 	  expect(output[i].time).toBe(orig[i].time);
 	  expect(output[i].thrust).toBe(orig[i].thrust * 3);
 	}
@@ -227,21 +221,21 @@ describe("analyze", function() {
   describe("stats", function() {
     describe("invalid", function() {
       it("empty array", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats([]);
 	}).not.toThrow();
 	expect(stats).toBeUndefined();
       });
       it("props w/ empty array", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats({ name: 'None', points: [] });
 	}).not.toThrow();
 	expect(stats).toBeUndefined();
       });
       it("array with zero thrust", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats([
 	    { time: 0, thrust: 0 },
@@ -251,7 +245,7 @@ describe("analyze", function() {
 	expect(stats).toBeUndefined();
       });
       it("array with missing values", function() {
-	var stats;
+	let stats;
 	expect(function() {
 	  stats = analyze.stats([
 	    { time: 0, thrust: NaN },
@@ -264,7 +258,7 @@ describe("analyze", function() {
     });
 
     describe("AT K550", function() {
-      var stats;
+      let stats;
       it("call", function() {
 	expect(function() {
 	  stats = analyze.stats([
@@ -335,21 +329,21 @@ describe("analyze", function() {
   describe("fit", function() {
     describe("invalid", function() {
       it("empty array", function() {
-	var func;
+	let func;
 	expect(function() {
 	  func = analyze.fit([]);
 	}).not.toThrow();
 	expect(func).toBeUndefined();
       });
       it("props w/ empty array", function() {
-	var func;
+	let func;
 	expect(function() {
 	  func = analyze.fit({ name: 'None', points: [] });
 	}).not.toThrow();
 	expect(func).toBeUndefined();
       });
       it("array with zero thrust", function() {
-	var func;
+	let func;
 	expect(function() {
 	  func = analyze.fit([
 	    { time: 0, thrust: 0 },
@@ -359,7 +353,7 @@ describe("analyze", function() {
 	expect(func).toBeUndefined();
       });
       it("array with missing values", function() {
-	var func;
+	let func;
 	expect(function() {
 	  func = analyze.fit([
 	    { time: 0, thrust: NaN },
@@ -372,7 +366,7 @@ describe("analyze", function() {
     });
 
     describe("AT K550", function() {
-      var data = [
+      const data = [
             { time: 0.065, thrust: 604.264 },
             { time: 0.196, thrust: 642.625 },
             { time: 0.327, thrust: 682.197 },
@@ -402,23 +396,23 @@ describe("analyze", function() {
           ];
 
       function graph(func, type) {
-        var body = '', file, i;
+        let body = '';
 
         body += 'set title "' + type + ' interpolation"\n';
         body += 'plot "-" with lines title "fit", "-" with points\n';
-	for (i = 0; i <= 360; i++)
+	for (let i = 0; i <= 360; i++)
 	  body += i / 100 + ' ' + func(i / 100) + '\n';
         body += 'e\n';
-	for (i = 0; i < data.length; i++)
+	for (let i = 0; i < data.length; i++)
 	  body += data[i].time + ' ' + data[i].thrust + '\n';
         body += 'e\n';
 
-        file = '/tmp/fit-' + type + '.plot';
+        const file = '/tmp/fit-' + type + '.plot';
         fs.writeFileSync(file, body);
       }
 
       describe('default', function() {
-        var func;
+        let func;
         it("create", function() {
           expect(function() {
             func = analyze.fit(data);
@@ -441,22 +435,20 @@ describe("analyze", function() {
           expect(func(3.356)).toBe(0);
         });
         it("rising", function() {
-          var lastThrust, nextThrust, i, t;
-          lastThrust = 0;
-          for (i = 1; i < 99; i++) {
-            t = i / 100;
-            nextThrust = func(t);
+          let lastThrust = 0;
+          for (let i = 1; i < 99; i++) {
+            const t = i / 100;
+            const nextThrust = func(t);
             expect(nextThrust).toBeGreaterThan(lastThrust);
             lastThrust = nextThrust;
           }
           expect(lastThrust).toBeCloseTo(797.8, 1);
         });
         it("falling", function() {
-          var lastThrust, nextThrust, i, t;
-          lastThrust = func(0.985);
-          for (i = 99; i <= 336; i++) {
-            t = i / 100;
-            nextThrust = func(t);
+          let lastThrust = func(0.985);
+          for (let i = 99; i <= 336; i++) {
+            const t = i / 100;
+            const nextThrust = func(t);
             expect(nextThrust).toBeLessThan(lastThrust);
             lastThrust = nextThrust;
           }
@@ -465,10 +457,10 @@ describe("analyze", function() {
       });
 
       describe('smooth', function() {
-        var func;
+        let func;
         it("create", function() {
           expect(function() {
-            var params = _.extend({},
+            const params = _.extend({},
                                   analyze.StdParams,
                                   {
                                     interpolation: 'smooth'
@@ -493,22 +485,20 @@ describe("analyze", function() {
           expect(func(3.356)).toBe(0);
         });
         it("rising", function() {
-          var lastThrust, nextThrust, i, t;
-          lastThrust = 0;
-          for (i = 1; i < 99; i++) {
-            t = i / 100;
-            nextThrust = func(t);
+          let lastThrust = 0;
+          for (let i = 1; i < 99; i++) {
+            const t = i / 100;
+            const nextThrust = func(t);
             expect(nextThrust).toBeGreaterThan(lastThrust - 2);
             lastThrust = nextThrust;
           }
           expect(lastThrust).toBeCloseTo(797.8, 0);
         });
         it("falling", function() {
-          var lastThrust, nextThrust, i, t;
-          lastThrust = func(0.985);
-          for (i = 99; i <= 336; i++) {
-            t = i / 100;
-            nextThrust = func(t);
+          let lastThrust = func(0.985);
+          for (let i = 99; i <= 336; i++) {
+            const t = i / 100;
+            const nextThrust = func(t);
             expect(nextThrust).toBeLessThan(lastThrust + 2);
             lastThrust = nextThrust;
           }

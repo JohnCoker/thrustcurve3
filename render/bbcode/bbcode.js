@@ -62,8 +62,7 @@ function expandTags(s) {
 }
 
 function buildList(block) {
-  var tag, body, items,
-      t, i;
+  let tag;
 
   // determine which style list and remove [list] markup
   if (/^\[list=\d/.test(block))
@@ -72,12 +71,12 @@ function buildList(block) {
     tag = 'ul';
   block = block.replace(/\[\/?list[^\]]*\]/gi, '');
 
-  body = '<' + tag + '>';
+  let body = '<' + tag + '>';
 
   // split the list into items and process each one
-  items = block.trim().split(/\[\*\]/);
-  for (i = 0; i < items.length; i++) {
-    t = items[i].trim();
+  const items = block.trim().split(/\[\*\]/);
+  for (let i = 0; i < items.length; i++) {
+    const t = items[i].trim();
     if (t === '')
       continue;
     body += '\n  <li>' + expandTags(t) + '</li>'; 
@@ -93,15 +92,13 @@ function buildPar(block) {
 }
 
 function render(input) {
-  var blocks, output, block, i;
-
   if (input == null)
     return '';
   input = input.trim();
   if (input === '')
     return '';
 
-  output = '';
+  let output = '';
 
   /*
    * Break the input into blocks, separated by blank lines.
@@ -109,9 +106,9 @@ function render(input) {
    */
   input = input.replace(/\[list/gi, "\n\n$&")
                .replace(/\[\/list\]/gi, "$&\n\n");
-  blocks = input.split(/([ \t\r]*\n){2,}/);
-  for (i = 0; i < blocks.length; i++) {
-    block = blocks[i].trim();
+  const blocks = input.split(/([ \t\r]*\n){2,}/);
+  for (let i = 0; i < blocks.length; i++) {
+    let block = blocks[i].trim();
     if (block === '')
       continue;
 

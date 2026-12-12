@@ -14,7 +14,7 @@ const express = require('express'),
       guiderun = require('../simulate/guiderun'),
       locals = require('./locals.js');
 
-var defaults = {
+const defaults = {
   layout: 'simfiles',
   title: 'Simulator File Outbox',
 };
@@ -31,7 +31,7 @@ const setLink = '/outbox/set/';
 function doList(req, res) {
   function empty() {
     metadata.getManufacturers(req, function(manufacturers) {
-      let sets = [];
+      const sets = [];
       manufacturers.forEach(mfr => {
         if (mfr.active) {
           sets.push({
@@ -69,9 +69,10 @@ function doList(req, res) {
             rocksimCount++;
         });
 
-        let raspLink, rocksimLink;
+        let raspLink;
         if (raspCount > 0)
           raspLink = downloadLink + downloadBasename + '.eng';
+        let rocksimLink;
         if (rocksimCount > 0)
           rocksimLink = downloadLink + downloadBasename + '.rse';
           
@@ -108,7 +109,7 @@ router.get('/outbox/add/:id/', function(req, res, next) {
   if (req.session.outbox == null)
     req.session.outbox = [];
   if (req.params.id != null && /^[0-9a-f]{24}$/i.test(req.params.id)) {
-    let i = req.session.outbox.indexOf(req.params.id);
+    const i = req.session.outbox.indexOf(req.params.id);
     if (i < 0) {
       req.session.outbox.push(req.params.id);
       req.session.touch();
@@ -123,7 +124,7 @@ router.get('/outbox/add/:id/', function(req, res, next) {
  */
 router.get('/outbox/remove/:id/', function(req, res, next) {
   if (req.session.outbox && req.session.outbox.length > 0) {
-    let i = req.session.outbox.indexOf(req.params.id);
+    const i = req.session.outbox.indexOf(req.params.id);
     if (i >= 0) {
       req.session.outbox.splice(i, 1);
       req.session.touch();
@@ -161,13 +162,13 @@ function noFiles(req, res) {
 
 function parserCombiner(contentType, format, combine) {
   function send(req, res, next, simfiles) {
-    let data = [];
+    const data = [];
     simfiles.forEach(simfile => {
       if (simfile.format === format)
         data.push(simfile.data);
     });
-    let errs = new errors.Collector();
-    let combined = combine(data, errs);
+    const errs = new errors.Collector();
+    const combined = combine(data, errs);
     if (combined == null || combined === '')
       noFiles(req, res);
     else
@@ -184,13 +185,13 @@ function parserCombiner(contentType, format, combine) {
 function zipCombiner() {
   function send(req, res, next, simfiles) {
     metadata.getManufacturers(req, function(manufacturers) {
-      let zip = new JSZip();
+      const zip = new JSZip();
       simfiles.forEach(simfile => {
-        let mfr = manufacturers.byId(simfile._motor._manufacturer);
+        const mfr = manufacturers.byId(simfile._motor._manufacturer);
         let file = mfr.abbrev + '_' + simfile._motor.designation;
         file = file.replace(/[/:&<>()_]+/g, '_')
                    .replace(/_+$/, '');
-        let info = parsers.formatInfo(simfile.format);
+        const info = parsers.formatInfo(simfile.format);
         if (info != null)
           file += info.extension;
         zip.file(file, simfile.data);
@@ -222,7 +223,7 @@ function getCombiner(file) {
 
 router.get(downloadLink + ':file', function(req, res, next) {
   const file = req.params.file;
-  let combiner = getCombiner(file);
+  const combiner = getCombiner(file);
   if (combiner == null) {
     res.status(404);
     res.render('notfound', locals(req, defaults, {
@@ -254,7 +255,7 @@ router.get(downloadLink + ':file', function(req, res, next) {
 
 router.get(setLink + ':file', function(req, res, next) {
   const file = req.params.file;
-  let combiner = getCombiner(file);
+  const combiner = getCombiner(file);
   if (combiner == null || combiner.format == null) {
     res.status(404);
     res.render('notfound', locals(req, defaults, {
@@ -266,7 +267,7 @@ router.get(setLink + ':file', function(req, res, next) {
     return;
   }
   metadata.get(req, function(metadata) {
-    let mfr = metadata.manufacturers.byName(req.params.file.replace(/\.\w+$/, ''));
+    const mfr = metadata.manufacturers.byName(req.params.file.replace(/\.\w+$/, ''));
     if (mfr == null) {
       noFiles(req, res);
       return;
@@ -274,7 +275,7 @@ router.get(setLink + ':file', function(req, res, next) {
 
     req.db.Motor.find({ _manufacturer: mfr._id, availability: { $in: schema.MotorAvailableEnum } })
                 .exec(req.success(function(motors) {
-      let ids = motors.map(m => m._id);
+      const ids = motors.map(m => m._id);
       req.db.SimFile.find({ _motor: { $in: ids }, format: combiner.format })
                     .populate('_motor')
                     .sort(guiderun.NewestFirst)
@@ -283,7 +284,7 @@ router.get(setLink + ':file', function(req, res, next) {
         // newest first); not parsed, since a whole manufacturer's line is too
         // many to parse per request
         const seenMotors = new Set();
-        let uniqueFiles = simfiles.filter(simfile => {
+        const uniqueFiles = simfiles.filter(simfile => {
           const id = simfile._motor._id.toString();
           if (seenMotors.has(id))
             return false;
@@ -308,7 +309,7 @@ router.get(setLink + ':file', function(req, res, next) {
  */
 router.get('/outbox/filesets/', function(req, res, next) {
   metadata.getManufacturers(req, function(manufacturers) {
-    let sets = [];
+    const sets = [];
     manufacturers.forEach(mfr => {
       if (mfr.active) {
         sets.push({

@@ -4,7 +4,7 @@
  */
 'use strict';
 
-var mongoose = require('mongoose'),
+const mongoose = require('mongoose'),
     schema = require('../schema');
 
 function motorUpdates(motors) {
@@ -22,8 +22,8 @@ function motorUpdates(motors) {
         delays = null;
       else {
         parts.sort((l, r) => {
-          let li = parseInt(l);
-          let ri = parseInt(r);
+          const li = parseInt(l);
+          const ri = parseInt(r);
           if (li >= 0 && ri >= 0)
             return li - ri;
           if (li >= 0)

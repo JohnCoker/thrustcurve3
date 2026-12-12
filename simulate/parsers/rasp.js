@@ -11,22 +11,21 @@ const tEpsilon = 0.00001;
 const NL = '\n';
 
 function parse(data, error) {
-  var lines, fields, info, points, pointErrors, line, point, lastTime, i;
-
   // fatal of header can't be read
   if (data == null || typeof data != 'string' || data === '') {
     error(errors.DATA_FILE_EMPTY, 'missing data');
     return;
   }
-  lines = data.trim().split(/\r?\n/);
+  const lines = data.trim().split(/\r?\n/);
 
   // skip comments and blank lines
   let comment;
+  let line, i;
   for (i = 0; i < lines.length; i++) {
     line = lines[i].trim();
     if (line !== '' && line.charAt(0) != ';')
       break;
-    let c = line.replace(/^;+ ?/, '');
+    const c = line.replace(/^;+ ?/, '');
     if (c === '' && comment == null)
       continue;
     if (comment == null)
@@ -39,7 +38,7 @@ function parse(data, error) {
   }
 
   // parse motor info
-  fields = line.split(/\s+/);
+  let fields = line.split(/\s+/);
   if (fields.length < 7) {
     error(errors.RASP_INFO_LINE, 'invalid motor info line; expected seven fields');
     return;
@@ -47,7 +46,7 @@ function parse(data, error) {
   if (fields.length > 7)
     error(errors.RASP_INFO_LINE, 'extra stuff after motor info line; expected seven fields');
 
-  info = {
+  const info = {
     name: fields[0],
     diameter: parseNumber(fields[1]),
     length: parseNumber(fields[2]),
@@ -75,9 +74,9 @@ function parse(data, error) {
     error(errors.INVALID_INFO, 'invalid motor totalWeight "{1}"; expected kilograms', fields[5]);
 
   // parse data points
-  points = [];
-  lastTime = 0;
-  pointErrors = 0;
+  const points = [];
+  let lastTime = 0;
+  let pointErrors = 0;
   for (++i; i < lines.length; i++) {
     line = lines[i].trim();
     if (line === '' || line.charAt(0) == ';')
@@ -88,7 +87,7 @@ function parse(data, error) {
       pointErrors++;
       continue;
     }
-    point = {
+    const point = {
       time: parseNumber(fields[0]),
       thrust: parseNumber(fields[1])
     };
@@ -132,7 +131,7 @@ function parse(data, error) {
   }
 
   // additional data warnings; the curve is still usable
-  for (i = 0; i < points.length - 1; i++) {
+  for (let i = 0; i < points.length - 1; i++) {
     if (points[i].thrust < 0.0001) {
       errors.warn(error, errors.INVALID_POINTS, 'zero thrust data point at {1}s before final point', points[i].time);
       break;
@@ -191,8 +190,8 @@ function print(parsed, error) {
 
   // data points
   {
-    let timeScale = scale(parsed.points, 'time');
-    let thrustScale = scale(parsed.points, 'thrust');
+    const timeScale = scale(parsed.points, 'time');
+    const thrustScale = scale(parsed.points, 'thrust');
     let sawZero = false;
     let tLast = 0;
     parsed.points.forEach((point, i) => {
@@ -219,12 +218,12 @@ function scale(points, field) {
 }
 
 function nToStr(v, scale, prec, trailingZeros) {
-  let s, l;
+  let s;
   if (prec < 0)
     s = String(v);
   else
     s = v.toFixed(prec);
-  l = s.indexOf('.');
+  let l = s.indexOf('.');
   if (l < 1)
     l = s.length;
   while (l < scale) {

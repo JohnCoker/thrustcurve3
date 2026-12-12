@@ -24,13 +24,13 @@ describe("parsers", function() {
       expect(parsers.formatInfo('Unknown')).toBeUndefined('');
     });
     it("RASP", function() {
-      var info = parsers.formatInfo('Rasp');
+      const info = parsers.formatInfo('Rasp');
       expect(info).toBeDefined();
       expect(info.format).toBe('RASP');
       expect(info.extension).toBe('.eng');
     });
     it("RockSim", function() {
-      var info = parsers.formatInfo('rocksim');
+      const info = parsers.formatInfo('rocksim');
       expect(info).toBeDefined();
       expect(info.format).toBe('RockSim');
       expect(info.extension).toBe('.rse');
@@ -51,7 +51,7 @@ describe("parsers", function() {
       expect(parsers.guessFormat('#*(#@)$*@)$*)*$)(*@@!)#*!@#)@')).toBeUndefined();
     });
     it("RASP", function() {
-      var data =
+      const data =
           '; AT K550W\n' +
           'K550W 54 410 0 0.919744 1.48736 AT\n' +
           '   0.065 604.264\n' +
@@ -59,7 +59,7 @@ describe("parsers", function() {
       expect(parsers.guessFormat(data)).toBe('RASP');
     });
     it("RockSim", function() {
-      var data =
+      const data =
           '<engine-database>\n' +
           ' <engine-list>\n' +
           '  <engine code="K550W">\n' +
@@ -80,12 +80,12 @@ describe("parsers", function() {
     });
 
     it("RASP", function() {
-      var data =
+      const data =
           '; AT K550W\n' +
           'K550W 54 410 0 0.919744 1.48736 AT\n' +
           '   0.065 604.264\n' +
-          '   3.356 0.000\n',
-          parsed;
+          '   3.356 0.000\n';
+      let parsed;
       expect(function() {
         parsed = parsers.parseData('RASP', data, errors.print);
       }).not.toThrow();
@@ -95,7 +95,7 @@ describe("parsers", function() {
     });
 
     it("RockSim", function() {
-      var data =
+      const data =
           '<engine-database>\n' +
           ' <engine-list>\n' +
           '  <engine code="K550W" mfg="Aerotech" delays="6,10,14,18" dia="54." len="410." Type="reloadable" ' +
@@ -107,8 +107,8 @@ describe("parsers", function() {
           '   </data>\n' +
           '  </engine>\n' +
           ' </engine-list>\n' +
-          '</engine-database>\n',
-          parsed;
+          '</engine-database>\n';
+      let parsed;
       expect(function() {
         parsed = parsers.parseData('RockSim', data, errors.print);
       }).not.toThrow();
@@ -118,7 +118,7 @@ describe("parsers", function() {
     });
 
     it("invalid", function() {
-      var parsed;
+      let parsed;
       expect(function() {
         parsed = parsers.parseData('invalid', 'lsdkjflsdjflasjflasdjfkladsjfdalkfa', function(msg) {});
       }).not.toThrow();
@@ -156,9 +156,9 @@ describe("parsers", function() {
       expect(typeof parsers.parseRASP).toBe('function');
     });
 
-    var parsed;
+    let parsed;
     it("call", function() {
-      var data =
+      const data =
           '' +
           ';' +
           '' +
@@ -255,9 +255,9 @@ describe("parsers", function() {
       expect(typeof parsers.parseRockSim).toBe('function');
     });
 
-    var parsed;
+    let parsed;
     it("call", function() {
-      var data =
+      const data =
           '<engine-database>\n' +
           ' <engine-list>\n' +
           '  <engine code="K550W" mfg="Aerotech" delays="6,10,14,18" dia="54." len="410." Type="reloadable" ' +
@@ -437,9 +437,9 @@ describe("parsers", function() {
       expect(typeof parsers.combineRASP).toBe('function');
     });
 
-    var combined;
+    let combined;
     it("call", function() {
-      var data = [
+      const data = [
         ('; AeroTech K550W\n' +
          '; converted from TMT test stand data 1998 (www.tripoli.org)\n' +
          '; provided by ThrustCurve.org (www.thrustcurve.org)\n' +
@@ -471,9 +471,9 @@ describe("parsers", function() {
       expect(typeof parsers.combineRockSim).toBe('function');
     });
 
-    var combined;
+    let combined;
     it("call", function() {
-      var data = [
+      const data = [
         ('<engine-database>\n' +
          ' <engine-list>\n' +
          '  <engine code="K550W" mfg="Aerotech" delays="6,10,14,18" dia="54." len="410." Type="reloadable" ' +
@@ -510,19 +510,19 @@ describe("parsers", function() {
       expect(combined.match(/<\/engine-list[^>]*>/g).length).toBe(1);
     });
     it("engines", function() {
-      let engines = combined.match(/<engine [^>]*>/g) || [];
+      const engines = combined.match(/<engine [^>]*>/g) || [];
       expect(engines.length).toBe(2);
       expect(engines[0].replace(/^.* code="([^"]*)".*$/, "$1")).toBe('K550W');
       expect(engines[1].replace(/^.* code="([^"]*)".*$/, "$1")).toBe('G54');
     });
     it("structure", function() {
-      let xml = xmlparser(combined);
+      const xml = xmlparser(combined);
       expect(xml).toBeDefined();
       expect(xml.root).toBeDefined();
       expect(xml.root.name).toBe('engine-database');
       expect(xml.root.children.length).toBe(1);
       expect(xml.root.children[0].name).toBe('engine-list');
-      let list = xml.root.children[0];
+      const list = xml.root.children[0];
       expect(list.children.length).toBe(2);
       for (let i = 0; i < list.children.length; i++) {
         expect(list.children[i].name).toBe('engine');

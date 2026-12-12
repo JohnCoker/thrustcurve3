@@ -6,10 +6,10 @@ const schema = require('../../schema/schema');
 const ranking = require('../ranking');
 
 describe("ranking", function() {
-  let db;
-  let mongoServer;
   let manufacturer = null;
 
+  let db;
+  let mongoServer;
   beforeAll(async () => {
     // WiredTiger is the MongoDB 7 storage engine. mongodb-memory-server defaults to ephemeralForTest.
     mongoServer = await MongoMemoryServer.create({
@@ -32,7 +32,7 @@ describe("ranking", function() {
     };
     Object.freeze(db);
 
-    var mfr = new db.Manufacturer({
+    const mfr = new db.Manufacturer({
       name: 'Rockets R Us',
       abbrev: 'RRU',
       aliases: ['RocketsRUs', 'RRUS'],
@@ -54,15 +54,15 @@ describe("ranking", function() {
   it("build", function( done) {
     expect(manufacturer).toBeDefined();
 
-    var motorIds = [];
-    var promises = [];
+    const motorIds = [];
+    let promises = [];
     const impulseClassCount = 15;
-    var avg = 1.5;
+    let avg = 1.5;
     // Impulse numbers here match NAR motor code impulse limits:
     //   http://www.nar.org/standards-and-testing-committee/standard-motor-codes/
-    for (var i = 0; i < impulseClassCount; i++) {
-      var cls = String.fromCharCode('A'.charCodeAt(0) + i).toUpperCase();
-      var desig = cls + Math.round(avg).toFixed();
+    for (let i = 0; i < impulseClassCount; i++) {
+      const cls = String.fromCharCode('A'.charCodeAt(0) + i).toUpperCase();
+      const desig = cls + Math.round(avg).toFixed();
 
       promises.push( db.Motor.create({
         _manufacturer: manufacturer,
@@ -90,12 +90,12 @@ describe("ranking", function() {
     })
     .then( function(){
       // this needs to be >= 101, or else the ranker will reject.
-      let sampleSize = 200;
-      let sequentialViews = 50;
+      const sampleSize = 200;
+      const sequentialViews = 50;
 
-      let loopStartTime = new Date().getTime(); // magic numbers #2,3
-      for (var index = 0; index < sampleSize; index++) {
-        let viewTime = new Date(loopStartTime + Math.random() * 500);
+      const loopStartTime = new Date().getTime(); // magic numbers #2,3
+      for (let index = 0; index < sampleSize; index++) {
+        const viewTime = new Date(loopStartTime + Math.random() * 500);
 
         let currentMotor;
         if (index < sequentialViews){
@@ -128,8 +128,6 @@ describe("ranking", function() {
     })
     .then( function(){
       ranking.build(db, function(err, result) {
-        let index;
-
         expect( err).toBeFalsy();
         if( err){
           console.log(err);
@@ -143,8 +141,8 @@ describe("ranking", function() {
 
         expect( result.categories).toBeTruthy();
         expect( result.categories.length).toBe(5);
-        for (index = 0; index < result.categories.length; index++) {
-          let category = result.categories[index];
+        for (let index = 0; index < result.categories.length; index++) {
+          const category = result.categories[index];
 
           expect( category).toBeTruthy();
           expect( category.label).toBeDefined();
@@ -162,5 +160,33 @@ describe("ranking", function() {
       fail(err);
       done();
     });
+  });
+
+  it("calculate includes views up to and at maxDate", async function() {
+    const motors = await db.Motor.insertMany(Array.from({ length: 12 }, (_, i) => ({
+      _manufacturer: manufacturer,
+      designation: 'C' + (i + 1),
+      commonName: 'C' + (i + 1),
+      delays: 'P',
+      type: 'SU',
+      impulseClass: 'C',
+      diameter: 18,
+      length: 100,
+      avgThrust: i + 1,
+      totalImpulse: 9,
+      availability: 'regular'
+    })));
+    const maxDate = new Date('2024-03-31T00:00:00Z');
+    const viewsOn = day => motors.map(motor => ({
+      _motor: motor._id,
+      createdAt: new Date(maxDate.getTime() + day * 24 * 60 * 60 * 1000)
+    }));
+    // ten views of each motor in range, the last at the limit, and one after it
+    await db.MotorView.insertMany([-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1].flatMap(viewsOn));
+
+    const doc = await new Promise((resolve, reject) =>
+      ranking.calculate({ ...db, maxDate }, (err, result) => err ? reject(err) : resolve(result)));
+    expect(doc.overall.motors.length).toBe(12);
+    expect(doc.overall.motors.map(m => m.views)).toEqual(Array(12).fill(10));
   });
 });

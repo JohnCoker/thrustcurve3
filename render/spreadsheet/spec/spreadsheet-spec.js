@@ -6,10 +6,10 @@ const xlsx = require('xlsx-style'),
 
 describe("spreadsheet", function() {
   describe("Worksheet", function() {
-    var sheet;
     it("is defined", function() {
       expect(typeof spreadsheet.Worksheet).toBe('function');
     });
+    let sheet;
     it("new", function() {
       sheet = new spreadsheet.Worksheet('sheet1');
       expect(typeof sheet).toBe('object');
@@ -46,19 +46,18 @@ describe("spreadsheet", function() {
   });
 
   describe("Workbook", function() {
-    var book;
     it("is defined", function() {
       expect(typeof spreadsheet.Workbook).toBe('function');
     });
     it("new, empty", function() {
-      book = new spreadsheet.Workbook();
+      const book = new spreadsheet.Workbook();
       expect(typeof book).toBe('object');
       expect(book.sheets).toEqual([]);
       expect(book.mimeType).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     });
     it("new, options", function() {
-      var sheet = new spreadsheet.Worksheet('sheet1');
-      book = new spreadsheet.Workbook({
+      const sheet = new spreadsheet.Worksheet('sheet1');
+      const book = new spreadsheet.Workbook({
         sheets: [sheet]
       });
       expect(typeof book).toBe('object');

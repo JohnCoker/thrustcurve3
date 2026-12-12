@@ -20,13 +20,12 @@ class File {
   }
 
   row(cols) {
-    var i;
     if (cols && cols.length > 0) {
       if (this._col > 0) {
 	this._data += '\r\n';
 	this._col = 0;
       }
-      for (i = 0; i < cols.length; i++)
+      for (let i = 0; i < cols.length; i++)
 	this.col(cols[i]);
     }
     this._data += "\r\n";

@@ -109,9 +109,9 @@ class XMLFormat extends Format {
     if (schema) {
       this._w.writeAttribute("xmlns", "http://www.thrustcurve.org/" + schema);
       this._w.writeAttribute("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance");
-      let m = /^(\d+)\/([a-z]+)Response$/i.exec(schema);
+      const m = /^(\d+)\/([a-z]+)Response$/i.exec(schema);
       if (m != null) {
-        let file = m[1] + "/" + m[2].toLowerCase() + "-response.xsd";
+        const file = m[1] + "/" + m[2].toLowerCase() + "-response.xsd";
         this._w.writeAttribute("xsi:schemaLocation", "http://www.thrustcurve.org/" + schema +
                                " http://www.thrustcurve.org/" + file);
       }
@@ -130,18 +130,18 @@ class XMLFormat extends Format {
 
     // an object is the element's text and attributes; a Date is just a value
     if (typeof value == 'object' && !(value instanceof Date)) {
-      let keys = Object.keys(value);
+      const keys = Object.keys(value);
       for (let i = 1; i < keys.length; i++) {
-	let k = keys[i];
-        let v = XMLFormat.value(value[k]);
+	const k = keys[i];
+        const v = XMLFormat.value(value[k]);
         if (v == null || v === '')
           continue;
 	this._w.writeAttribute(k, v);
       }
-      let k0 = keys[0];
+      const k0 = keys[0];
       this._w.text(XMLFormat.value(value[k0]));
     } else {
-      let v = XMLFormat.value(value);
+      const v = XMLFormat.value(value);
       if (v != null)
         this._w.text(v);
     }
@@ -171,7 +171,7 @@ class XMLFormat extends Format {
 
     this._w.startElement(listName);
 
-    let eltName = Format.singular(listName);
+    const eltName = Format.singular(listName);
     for (let i = 0; i < values.length; i++)
       this.element(eltName, values[i]);
 
@@ -196,7 +196,7 @@ class XMLFormat extends Format {
 
     if (extra != null && attrs) {
       Object.keys(extra).forEach(name => {
-        let value = extra[name];
+        const value = extra[name];
         if (value != null)
           this._w.writeAttribute(name, String(value));
       });
@@ -226,9 +226,9 @@ class XMLFormat extends Format {
 
   _children(value, full) {
     if (typeof value == 'object') {
-      let keys = Object.keys(value);
+      const keys = Object.keys(value);
       for (let i = 0; i < keys.length; i++) {
-	let k = keys[i];
+	const k = keys[i];
         let v;
         if (Array.isArray(value[k])) {
           v = value[k];
@@ -245,7 +245,7 @@ class XMLFormat extends Format {
         }
         this._w.startElement(k);
         if (Array.isArray(v)) {
-          let innerName = XMLFormat.singular(k);
+          const innerName = XMLFormat.singular(k);
           v.forEach(e => {
             this._w.startElement(innerName);
             this._children(e, full);
@@ -257,7 +257,7 @@ class XMLFormat extends Format {
         this._w.endElement(k);
       }
     } else {
-      let v = XMLFormat.value(value);
+      const v = XMLFormat.value(value);
       if (v != null)
         this._w.text(v);
     }
@@ -334,11 +334,11 @@ class JSONFormat extends Format {
     if (values == null || values.length < 1)
       values = [];
 
-    let r = this.elementList(listName, values, true);
+    const r = this.elementList(listName, values, true);
     if (extra != null) {
-      let top = this._obj;
+      const top = this._obj;
       Object.keys(extra).forEach(k => {
-        let v = JSONFormat.value(extra[k]);
+        const v = JSONFormat.value(extra[k]);
         if (v != null)
           top[JSONFormat.camelCase(k)] = v;
       });
@@ -382,9 +382,9 @@ class JSONFormat extends Format {
     if (Array.isArray(value))
       return _.map(value, JSONFormat.value);
     else if (typeof value === 'object') {
-      let mapped = {};
+      const mapped = {};
       Object.keys(value).forEach(k => {
-        let v = JSONFormat.value(value[k]);
+        const v = JSONFormat.value(value[k]);
         if (v == null || v === '')
           return;
         mapped[JSONFormat.camelCase(k)] = v;

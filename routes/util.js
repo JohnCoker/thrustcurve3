@@ -126,9 +126,9 @@ const StaticMap = [
 ];
 
 function sitemapLastMod(updated) {
-  var y = updated.getFullYear().toFixed(),
-      m = (updated.getMonth() + 1).toFixed(),
-      d = updated.getDate().toFixed();
+  const y = updated.getFullYear().toFixed();
+  let m = (updated.getMonth() + 1).toFixed();
+  let d = updated.getDate().toFixed();
 
   if (m.length < 2)
     m = '0' + m;
@@ -138,7 +138,7 @@ function sitemapLastMod(updated) {
 }
 
 function sitemapURL(info) {
-  var s = '<url>\n';
+  let s = '<url>\n';
 
   s += '  <loc>' + 'https://www.thrustcurve.org' + info.path + '</loc>\n';
 
@@ -156,23 +156,23 @@ function sitemapURL(info) {
 
 router.get('/sitemap.xml', function(req, res, next) {
   metadata.getManufacturers(req, function(manufacturers) {
-    var q = { availability: { $in: req.db.schema.MotorAvailableEnum } };
+    const q = { availability: { $in: req.db.schema.MotorAvailableEnum } };
     req.db.Motor.find(q, undefined, { sort: { _manufacturer: 1, designation: 1 } })
                 .select('_manufacturer designation updatedAt')
                 .exec(req.success(function(motors) {
-      var s = '', i;
+      let s = '';
 
       s += '<?xml version="1.0" encoding="UTF-8"?>\n';
       s += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 
       // static pages
-      for (i = 0; i < StaticMap.length; i++) {
+      for (let i = 0; i < StaticMap.length; i++) {
         StaticMap[i].updated = StaticUpdated;
         s += sitemapURL(StaticMap[i]);
       }
 
       // manufacturers
-      for (i = 0; i < manufacturers.length; i++) {
+      for (let i = 0; i < manufacturers.length; i++) {
         s += sitemapURL({
           path: '/manufacturers/' + encodeURIComponent(manufacturers[i].abbrev) + '/details.html',
           updated: manufacturers[i].updatedAt,
@@ -181,7 +181,7 @@ router.get('/sitemap.xml', function(req, res, next) {
       }
 
       // motors
-      for (i = 0; i < motors.length; i++) {
+      for (let i = 0; i < motors.length; i++) {
         s += sitemapURL({
           path: '/motors/' +
                 encodeURIComponent(manufacturers.byId(motors[i]._manufacturer).abbrev) +

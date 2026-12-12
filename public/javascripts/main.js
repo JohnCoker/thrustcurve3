@@ -16,16 +16,15 @@ function prefs() {
 function setupTable(selector, options, next) {
   $(document).ready(function() {
     if (!options) options = {};
-    var table = $(selector),
-        pageLength = (options.expand && $(window).height() > 900) ? 20 : 10,
-        numRows = table.find('tbody tr').length,
-        gadgets = options.bPaginate === false ? false : numRows > pageLength,
-        dt;
+    const table = $(selector);
+    let pageLength = (options.expand && $(window).height() > 900) ? 20 : 10;
+    const numRows = table.find('tbody tr').length;
+    const gadgets = options.bPaginate === false ? false : numRows > pageLength;
 
     if (typeof prefs().tablePageLen === 'number')
       pageLength = prefs().tablePageLen;
 
-    var opts = _.extend({
+    const opts = _.extend({
       columnDefs: [{targets: 'no-sort', orderable: false}],
 
       bPaginate: true,
@@ -40,7 +39,7 @@ function setupTable(selector, options, next) {
       paging: gadgets,
     }, options);
 
-    dt = table.DataTable(opts);
+    const dt = table.DataTable(opts);
 
     if (next)
       next(dt);
@@ -69,14 +68,14 @@ function setupTable(selector, options, next) {
 function inlineSVG(selector, loaded) {
   $(document).ready(function() {
     $(selector).each(function() {
-      var img = $(this),
+      const img = $(this),
           imgID = img.attr('id'),
           imgClass = img.attr('class'),
           imgURL = img.attr('src');
 
       $.get(imgURL, function(data) {
         // get the SVG root element
-        var svg = $(data).find('svg');
+        let svg = $(data).find('svg');
         if (svg.length > 0) {
           if (typeof imgID == 'string')
             svg = svg.attr('id', imgID);
@@ -100,7 +99,7 @@ function inlineSVG(selector, loaded) {
  * @param {string} form CSS selector for the multipart form that posts the file
  */
 function setupDesignDrop(zone, form) {
-  var box = $(zone),
+  const box = $(zone),
       upload = $(form);
 
   if (box.length !== 1 || upload.length !== 1)
@@ -110,14 +109,13 @@ function setupDesignDrop(zone, form) {
   document.addEventListener('drop', function(e) { e.preventDefault(); }, true);
 
   $(document).ready(function() {
-    var input = upload.find('input[type=file]'),
-        sending = false,
-        id;
+    let input = upload.find('input[type=file]'),
+        sending = false;
 
     // The edit form shows the input as its first field, associated with this
     // upload form by the form attribute.
     if (input.length !== 1) {
-      id = upload.attr('id');
+      const id = upload.attr('id');
       if (id)
         input = $('input[type=file][form="' + id + '"]');
     }
@@ -136,11 +134,10 @@ function setupDesignDrop(zone, form) {
     }
 
     function submitFile(file) {
-      var transfer;
       if (file == null)
         return;
       try {
-        transfer = new DataTransfer();
+        const transfer = new DataTransfer();
         sending = true;
         transfer.items.add(file);
         input[0].files = transfer.files;
@@ -152,14 +149,14 @@ function setupDesignDrop(zone, form) {
     }
 
     $(document).on('dragenter dragover', function(e) {
-      var dt = e.originalEvent && e.originalEvent.dataTransfer;
+      const dt = e.originalEvent && e.originalEvent.dataTransfer;
       e.preventDefault();
       box.toggleClass('dragover', inside(e.target));
       if (dt)
         dt.dropEffect = inside(e.target) ? 'copy' : 'none';
     });
     $(document).on('drop', function(e) {
-      var dt = e.originalEvent && e.originalEvent.dataTransfer,
+      const dt = e.originalEvent && e.originalEvent.dataTransfer,
           files = dt && dt.files;
       e.preventDefault();
       box.removeClass('dragover');
@@ -186,7 +183,7 @@ function thrustCurve(div) {
   $(document).ready(function() {
     const img = div.find('img');
     const origUrl = img.attr('src');
-    let toolbar = $('<div class="btn-toolbar pull-right" role="toolbar" aria-label="force units">' +
+    const toolbar = $('<div class="btn-toolbar pull-right" role="toolbar" aria-label="force units">' +
                     '<div class="btn-group btn-group-sm" role="group">' +
                     '<button type="button" class="btn btn-default" title="Newtons">N</button>' +
                     '<button type="button" class="btn btn-default" title="pounds force">lbf</button>' +

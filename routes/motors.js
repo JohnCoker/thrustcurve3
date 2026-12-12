@@ -40,7 +40,16 @@ const searchLink = '/motors/search.html';
  * /motors/:mfr/:desig/
  * Specific motor details, renders with motors/details.hbs template.
  */
-var classCounts = {};
+let classCounts = {}, classHistograms = {};
+
+/*
+ * Forget everything kept in memory about motors, after one is saved.
+ */
+function flushMotors() {
+  metadata.flush();
+  classCounts = {};
+  classHistograms = {};
+}
 
 function getClassCount(req, cls, cb) {
   if (Object.hasOwn(classCounts, cls)) {
@@ -63,7 +72,7 @@ function getMotor(req, res, parents, redirect, cb) {
         res.status(404).send('unknown manufacturer abbreviation ' + req.params.mfr);
     }
     else {
-      var q = req.db.Motor.findOne({ _manufacturer: manufacturer._id,
+      let q = req.db.Motor.findOne({ _manufacturer: manufacturer._id,
                                      $or: [
                                        { designation: req.params.desig },
                                        { altDesignation: req.params.desig },
@@ -96,11 +105,11 @@ function recordView(req, motor, source) {
     return;
 
   // don't record multiple views in quick succession
-  var seen = false, i;
+  let seen = false;
   if (req.session.motorsViewed == null)
     req.session.motorsViewed = [];
   else {
-    i = req.session.motorsViewed.indexOf(motor._id.toString());
+    const i = req.session.motorsViewed.indexOf(motor._id.toString());
     if (i >= 0) {
       req.session.motorsViewed.splice(i, 1);
       seen = i < LastViewed;
@@ -120,7 +129,7 @@ function recordView(req, motor, source) {
       source = req.query.source;
     else {
       // check referring page to determine source
-      var ref = req.header('Referer');
+      const ref = req.header('Referer');
       if (ref) {
         if (/manufacturers\/.*motors\.html/.test(ref))
           source = 'manufacturer';
@@ -141,7 +150,7 @@ function recordView(req, motor, source) {
   }
 
   // record this view
-  var view = new req.db.MotorView({
+  const view = new req.db.MotorView({
     _motor: motor._id,
     _contributor: req.user ? req.user._id : undefined,
     source: source
@@ -155,19 +164,18 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
   getMotor(req, res, true, true, function(motor, manufacturer, info) {
     req.db.SimFile.find({ _motor: motor._id }, undefined, { sort: guiderun.NewestFirst }).populate('_contributor').exec(req.success(function(simfiles) {
       req.db.MotorNote.find({ _motor: motor._id }, undefined, { sort: { updatedAt: -1 } }).populate('_contributor').exec(req.success(function(notes) {
-        var initialThrust, parsed, stats, n, i;
-
         // record the motor view
         recordView(req, motor);
 
         // calculate initial thrust
+        let initialThrust;
         if (simfiles.length > 0) {
           initialThrust = 0;
-          n = 0;
-          for (i = 0; i < simfiles.length; i++) {
-            parsed = parsers.parseData(simfiles[i].format, simfiles[i].data, new errors.Collector());
+          let n = 0;
+          for (let i = 0; i < simfiles.length; i++) {
+            const parsed = parsers.parseData(simfiles[i].format, simfiles[i].data, new errors.Collector());
             if (parsed != null) {
-              stats = analyze.stats(parsed, null);
+              const stats = analyze.stats(parsed, null);
               if (stats != null && stats.initialThrust > 0) {
                 initialThrust += stats.initialThrust;
                 n++;
@@ -183,7 +191,7 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
           n.editNoteLink = '/notes/motor/' + n._id + '/edit.html';
         });
 
-        var details = locals(req, defaults, {
+        const details = locals(req, defaults, {
           title: req.helpers.motorFullName(manufacturer, motor),
           manufacturer: manufacturer,
           motor: motor,
@@ -250,7 +258,7 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
           }
 
           // get MESS status
-          let url = (MOTORCATO + '/api/1/motor?manufacturer=' + encodeURIComponent(manufacturer.name) +
+          const url = (MOTORCATO + '/api/1/motor?manufacturer=' + encodeURIComponent(manufacturer.name) +
                      '&motor=' + motor.commonName);
           const get = https.get(url, res => {
             if (res.statusCode != 200)
@@ -259,7 +267,7 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
             res.on('data', chunk => data += chunk);
             res.on('end', () => {
               try {
-                let json = JSON.parse(data);
+                const json = JSON.parse(data);
                 if (json != null && json.result != null) {
                   details.mess = {
                     failureCount: json.result.failureCount,
@@ -286,7 +294,7 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
   });
 });
 router.get('/motorsearch.jsp', function(req, res, next) {
-  var id = req.query.id;
+  const id = req.query.id;
   if (id && /^[1-9][0-9]*$/.test(id)) {
     // old-style MySQL row ID; go to motor details
     req.db.Motor.findOne({ migratedId: parseInt(id) }).populate('_manufacturer').exec(req.success(function(result) {
@@ -405,16 +413,14 @@ router.get('/motors/:mfr/:desig/thrustcurve.svg', function(req, res, next) {
   });
 });
 
-var classHistograms = {};
-
 function getHistogram(req, cls, stat, cb) {
-  var key = cls + ':' + stat;
+  const key = cls + ':' + stat;
   if (Object.hasOwn(classHistograms, key)) {
     cb(classHistograms[key]);
     return;
   }
 
-  var q = { impulseClass: cls };
+  const q = { impulseClass: cls };
   q[stat] = { $gt: 0 };
   req.db.Motor.find(q, '_id ' + stat, req.success(function(all) {
     // too few motors to compare against
@@ -488,20 +494,18 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
 function doSearch(req, res, params) {
   metadata.getPropellantInfo(req, function(propInfo) {
     metadata.getMotors(req, function(all, available) {
-      var query = {},
-          sort = { totalImpulse: 1, designation: 1 },
-          hasParams, failed, isFresh, paramNames,
-          keys, m, i;
+      const query = {},
+          sort = { totalImpulse: 1, designation: 1 };
 
       params = _.extend({}, params);
-      hasParams = false;
-      failed = false;
-      isFresh = true;
-      keys = Object.keys(params);
+      let hasParams = false;
+      let failed = false;
+      let isFresh = true;
+      let keys = Object.keys(params);
       if (keys.length > 0)
         isFresh = false;
-      for (i = 0; i < keys.length; i++) {
-        let k = keys[i];
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
         let v = params[k];
         if (v == null) {
           delete params[k];
@@ -526,14 +530,14 @@ function doSearch(req, res, params) {
         }
 
         if (k == 'manufacturer' || k == 'mfr') {
-          m = all.manufacturers.byName(v);
+          const m = all.manufacturers.byName(v);
           if (m != null)
             query._manufacturer = m._id;
           else
             failed = true;
 
         } else if (k == 'certOrg' || k == 'cert') {
-          m = all.certOrgs.byName(v);
+          const m = all.certOrgs.byName(v);
           if (m != null)
             query._certOrg = m._id;
           else
@@ -608,7 +612,7 @@ function doSearch(req, res, params) {
             query.length = { $lt: max + metadata.MotorDiameterTolerance };
 
         } else if (k == 'text') {
-          let cn = v.toUpperCase();
+          const cn = v.toUpperCase();
           if (metadata.isCommonName(cn))
             query.$or = [ { commonName: cn }, { altName: cn } ];
           else
@@ -625,7 +629,7 @@ function doSearch(req, res, params) {
         } else if (k == 'sparky') {
           if (v == 'regular' || v == 'false')
             query.sparky = false;
-          else if (v == 'sparky' || v == 'false')
+          else if (v == 'sparky' || v == 'true')
             query.sparky = true;
 
         } else if (k == 'class1') {
@@ -690,7 +694,7 @@ function doSearch(req, res, params) {
 
       // apply flame and/or smoke color
       if (query.propellantInfo == null && (params.flameColor || params.smokeColor)) {
-        let matches = [];
+        const matches = [];
         propInfo.forEach(info => {
           let match = true;
           if (params.flameColor != null && params.flameColor != info.flameColor)
@@ -725,8 +729,8 @@ function doSearch(req, res, params) {
 
       // collect query parameter names
       keys = Object.keys(params);
-      paramNames = '';
-      for (i = 0; i < keys.length; i++) {
+      let paramNames = '';
+      for (let i = 0; i < keys.length; i++) {
         if (i > 0)
           paramNames += ", ";
         paramNames += keys[i].replace(/[A-Z]/, function(l) { return ' ' + l; })
@@ -736,9 +740,9 @@ function doSearch(req, res, params) {
       // set up propellant flame and smoke colors
       function colors(dest, which) {
         const key = which + 'Color';
-        let map = new Map();
+        const map = new Map();
         propInfo.forEach(info => {
-          let v = info[key];
+          const v = info[key];
           if (v == null || v === '')
             return;
           let e = map.get(v);
@@ -749,14 +753,14 @@ function doSearch(req, res, params) {
             };
             map.set(v, e);
           }
-          let mfr = all.manufacturers.byId(info._manufacturer);
+          const mfr = all.manufacturers.byId(info._manufacturer);
           if (mfr && e.manufacturers.indexOf(mfr.abbrev) < 0)
             e.manufacturers.push(mfr.abbrev);
         });
         map.forEach(e => dest.push(e));
         dest.sort((a, b) => a.name.localeCompare(b.name));
       }
-      let flameColors = [], smokeColors = [];
+      const flameColors = [], smokeColors = [];
       colors(flameColors, 'flame');
       colors(smokeColors, 'smoke');
 
@@ -857,7 +861,7 @@ router.get('/motors/missingdata.html', function(req, res, next) {
   // get the motor IDs that have data files
   req.db.SimFile.distinct('_motor', req.success(function(ids) {
     // now query all available motors with IDs not in this set
-    var query = {
+    const query = {
       _id: { $nin: ids },
       availability: { $in: req.db.schema.MotorAvailableEnum }
     };
@@ -883,16 +887,16 @@ router.get(['/missingdata.jsp'], function(req, res, next) {
 const ignoreStats = ['isp'];
 
 router.get('/motors/missingstats.html', function(req, res, next) {
-  var or = [], stats = [],
-      query, keys, info, c, i;
+  const or = [],
+      stats = [];
 
   // find all numeric statistic elements of motors for which we have a minimum valid value
-  keys = Object.keys(req.db.Motor.schema.paths);
-  for (i = 0; i < keys.length; i++) {
+  const keys = Object.keys(req.db.Motor.schema.paths);
+  for (let i = 0; i < keys.length; i++) {
     if (ignoreStats.indexOf(keys[i]) >= 0)
       continue;
 
-    info = req.db.Motor.schema.paths[keys[i]];
+    const info = req.db.Motor.schema.paths[keys[i]];
     if (info.instance == 'Number' && info.options.min != null) {
       stats.push({
         field: keys[i],
@@ -902,29 +906,29 @@ router.get('/motors/missingstats.html', function(req, res, next) {
       });
 
       if (!info.isRequired) {
-        c = {};
+        const c = {};
         c[info.path] = null;
         or.push(c);
       }
 
-      c = {};
+      const c = {};
       c[info.path] = { $lt: info.options.min };
       or.push(c);
     }
   }
-  let classStat = {
+  const classStat = {
     field: 'impulseClass',
     label: 'Impulse Class',
     missing: 0,
   };
   stats.push(classStat);
-  let caseStat = {
+  const caseStat = {
     field: 'caseInfo',
     label: 'Motor Case',
     missing: 0,
   };
   stats.push(caseStat);
-  let propellantStat = {
+  const propellantStat = {
     field: 'propellantInfo',
     label: 'Propellant Type',
     missing: 0,
@@ -935,7 +939,7 @@ router.get('/motors/missingstats.html', function(req, res, next) {
   or.push({ impulseClass: { $not: { $regex: /^[A-O]$/ } } });
 
   // search for all available motors with a missing or invalid value for any of those stats
-  query = {
+  const query = {
     $or: or,
     availability: { $in: req.db.schema.MotorAvailableEnum }
   };
@@ -943,8 +947,8 @@ router.get('/motors/missingstats.html', function(req, res, next) {
               .populate('_manufacturer')
               .exec(req.success(function(results) {
     for (let i = 0; i < results.length; i++) {
-      let motor = results[i];
-      let missing = [];
+      const motor = results[i];
+      const missing = [];
       let names = '';
 
       const addMissing = function(stat) {
@@ -958,8 +962,8 @@ router.get('/motors/missingstats.html', function(req, res, next) {
 
       // numeric stats
       for (let j = 0; j < stats.length; j++) {
-        let stat = stats[j];
-        let v = motor[stat.field];
+        const stat = stats[j];
+        const v = motor[stat.field];
         if (stat.min > 0 && (v == null || v < stat.min))
           addMissing(stat);
       }
@@ -996,17 +1000,16 @@ router.get(['/missingstats.jsp'], function(req, res, next) {
  */
 router.get('/motors/popular.html', function(req, res, next) {
   ranking.build(req.db, req.success(function(ranking) {
-    var motorIds = [],
-        p, i;
+    const motorIds = [];
 
     // collect all motors needed
-    p = ranking.overall;
-    for (i = 0; i < p.motors.length; i++) {
+    let p = ranking.overall;
+    for (let i = 0; i < p.motors.length; i++) {
       if (motorIds.indexOf(p.motors[i]._motor) < 0)
         motorIds.push(p.motors[i]._motor);
     }
     ranking.categories.forEach(function(p) {
-      for (i = 0; i < p.motors.length; i++) {
+      for (let i = 0; i < p.motors.length; i++) {
         if (motorIds.indexOf(p.motors[i]._motor) < 0)
           motorIds.push(p.motors[i]._motor);
       }
@@ -1018,18 +1021,18 @@ router.get('/motors/popular.html', function(req, res, next) {
       function get(id) {
         if (id == null)
           return;
-        for (var k = 0; k < motors.length; k++) {
+        for (let k = 0; k < motors.length; k++) {
           if (sameId(motors[k]._id, id))
             return motors[k];
         }
       }
       p = ranking.overall;
-      for (i = 0; i < p.motors.length; i++) {
+      for (let i = 0; i < p.motors.length; i++) {
         p.motors[i].motor = get(p.motors[i]._motor);
         p.motors[i].rank = i + 1;
       }
       ranking.categories.forEach(function(p) {
-        for (i = 0; i < p.motors.length; i++) {
+        for (let i = 0; i < p.motors.length; i++) {
           p.motors[i].motor = get(p.motors[i]._motor);
           p.motors[i].rank = i + 1;
         }
@@ -1051,28 +1054,7 @@ router.get('/motors/popular.html', function(req, res, next) {
  * Most recently viewed motors, renders with motors/recent.hbs template.
  */
 function extractClasses(motors) {
-  var counts = {}, classes = [],
-      cls, i;
-
-  // group motors by impulse class
-  for (i = 0; i < motors.length; i++) {
-    cls = motors[i].impulseClass;
-    if (Object.hasOwn(counts, cls))
-      counts[cls]++;
-    else
-      counts[cls] = 1;
-  }
-  for (i = 'A'.charCodeAt(0); i < 'Z'.charCodeAt(0); i++) {
-    cls = String.fromCharCode(i);
-    if (Object.hasOwn(counts, cls)) {
-      classes.push({
-        letter: cls,
-        count: counts[cls],
-        multi: counts[cls] > 1,
-      });
-    }
-  }
-  return classes;
+  return metadata.countClasses(motors).map(cls => ({ ...cls, multi: cls.count > 1 }));
 }
 
 router.get('/motors/recent.html', function(req, res, next) {
@@ -1080,10 +1062,8 @@ router.get('/motors/recent.html', function(req, res, next) {
     req.db.Motor.find({ _id: { $in: req.session.motorsViewed } })
                 .populate('_manufacturer')
                 .exec(req.success(function(motors) {
-      var classes, suggestions, i;
-
       // sort and limit length
-      for (i = 0; i < motors.length; i++)
+      for (let i = 0; i < motors.length; i++)
         motors[i].recentOrder = req.session.motorsViewed.indexOf(motors[i]._id.toString());
       motors.sort(function(a, b) {
         return a.recentOrder - b.recentOrder;
@@ -1092,10 +1072,10 @@ router.get('/motors/recent.html', function(req, res, next) {
         motors.length = LastViewed;
 
       // suggest classes to compare
-      classes = extractClasses(motors);
-      suggestions = [];
+      const classes = extractClasses(motors);
+      const suggestions = [];
       if (classes.length > 1) {
-        for (i = 0; i < classes.length; i++) {
+        for (let i = 0; i < classes.length; i++) {
           if (classes[i].count > 2)
             suggestions.push(classes[i]);
         }
@@ -1139,8 +1119,8 @@ function compare(req, res, ids) {
     ids = ids.trim().split(/ *, */);
   }
   if (Array.isArray(ids) && ids.length > 0) {
-    let oids = [];
-    let mids = [];
+    const oids = [];
+    const mids = [];
     ids.forEach(id => {
       if (req.db.isId(id))
         oids.push(id);
@@ -1156,10 +1136,10 @@ function compare(req, res, ids) {
       q = { _id: { $in: ids } };
     }
     req.db.Motor.find(q).populate('_manufacturer').exec(req.success(function(motors) {
-      var classes = extractClasses(motors),
-          query = '?', i;
+      const classes = extractClasses(motors);
+      let query = '?';
 
-      for (i = 0; i < motors.length; i++) {
+      for (let i = 0; i < motors.length; i++) {
         if (i > 0)
           query += '&';
         query += 'motors=' + motors[i]._id;
@@ -1195,7 +1175,7 @@ router.post('/motors/compare.html', function(req, res, next) {
 });
 
 router.get(comp_impulseBurnTimeImg, function(req, res, next) {
-  var ids = req.query.motors;
+  const ids = req.query.motors;
   if (ids && ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName impulseClass totalImpulse burnTime').exec(req.success(function(motors) {
       graphs.sendImpulseComparison(res, {
@@ -1209,7 +1189,7 @@ router.get(comp_impulseBurnTimeImg, function(req, res, next) {
 });
 
 router.get(comp_impulseAvgThrustImg, function(req, res, next) {
-  var ids = req.query.motors;
+  const ids = req.query.motors;
   if (ids && ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName impulseClass totalImpulse avgThrust').exec(req.success(function(motors) {
       graphs.sendImpulseComparison(res, {
@@ -1223,13 +1203,11 @@ router.get(comp_impulseAvgThrustImg, function(req, res, next) {
 });
 
 router.get(comp_thrustCurveImg, function(req, res, next) {
-  var ids = req.query.motors;
+  const ids = req.query.motors;
   if (ids && ids.length > 0) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName burnTime').exec(req.success(function(motors) {
       req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: guiderun.NewestFirst }).exec(req.success(function(simfiles) {
-        var i;
-
-        for (i = 0; i < motors.length; i++) {
+        for (let i = 0; i < motors.length; i++) {
           const chosen = guiderun.representativeDataFile(motors[i], simfiles);
           motors[i].data = chosen && chosen.data;
         }
@@ -1255,7 +1233,7 @@ function merge(req, res, params, submit) {
   delete req.session.graphData;
 
   // collect the inputs
-  let inputs = [];
+  const inputs = [];
   if (params.motors != null && params.motors.length > 0) {
     if (Array.isArray(params.motors)) {
       params.motors.forEach(id => {
@@ -1266,12 +1244,12 @@ function merge(req, res, params, submit) {
       inputs.push({ motorId: params.motors, count: 1, offset: 0 });
     }
   } else {
-    let count = parseInt(params.count) || 100;
+    const count = parseInt(params.count) || 100;
     for (let i = 0; i <= count; i++) {
-      let id = params['motor' + i.toFixed()];
+      const id = params['motor' + i.toFixed()];
       if (req.db.isId(id)) {
-        let count = parseInt(params['count' + i.toFixed()]) || 1;
-        let offset = parseFloat(params['offset' + i.toFixed()]) || 0;
+        const count = parseInt(params['count' + i.toFixed()]) || 1;
+        const offset = parseFloat(params['offset' + i.toFixed()]) || 0;
         inputs.push({ motorId: id, count, offset });
       }
     }
@@ -1279,7 +1257,7 @@ function merge(req, res, params, submit) {
   inputs.forEach((input, i) => input.n = i + 1);
 
   // query the motors
-  let q = { _id: { $in: inputs.map(i => i.motorId) } };
+  const q = { _id: { $in: inputs.map(i => i.motorId) } };
   req.db.Motor.find(q).populate('_manufacturer').exec(req.success(function(found) {
     const allErrors = [];
     const outputs = {
@@ -1292,7 +1270,7 @@ function merge(req, res, params, submit) {
     if (inputs.length < 1 && submit) {
       allErrors.push('No motors selected for merge.');
     }
-    let ids = [];
+    const ids = [];
     inputs.forEach(input => {
       input.motor = found.find(m => sameId(m._id, input.motorId));
       if (input.motor == null)
@@ -1304,8 +1282,8 @@ function merge(req, res, params, submit) {
       req.db.SimFile.find({ _motor: { $in: ids } }, undefined, { sort: guiderun.NewestFirst })
                     .exec(req.success(function(simfiles) {
         inputs.forEach(input => {
-          let e = new errors.Collector();
-          let chosen = guiderun.representativeDataFile(input.motor, simfiles, e);
+          const e = new errors.Collector();
+          const chosen = guiderun.representativeDataFile(input.motor, simfiles, e);
           if (chosen) {
             input.file = chosen.file;
             input.info = chosen.data.info;
@@ -1322,7 +1300,7 @@ function merge(req, res, params, submit) {
           };
           outputs.merged = parsers.mergeData(inputs, e);
           if (outputs.merged) {
-            let graph = graphs.thrustCurve({
+            const graph = graphs.thrustCurve({
               data: outputs.merged,
               width: 750,
               height: 450,
@@ -1334,7 +1312,7 @@ function merge(req, res, params, submit) {
             }
             outputs.simfiles = [];
             parsers.AllFormats.forEach(fmt => {
-              let file = fmt.print(outputs.merged);
+              const file = fmt.print(outputs.merged);
               if (file) {
                 req.session['merged' + fmt.format] = file;
                 outputs.simfiles.push({
@@ -1366,7 +1344,7 @@ router.get('/motors/merged/:id/:file', function(req, res, next) {
     return;
   }
 
-  let file = req.params.file;
+  const file = req.params.file;
   if (/^[a-z0-9_-]+\.svg$/.test(file) && req.session.mergedGraph) {
     res.type(graphs.SVG)
        .end(req.session.mergedGraph);
@@ -1398,14 +1376,12 @@ router.get('/motors/updates.html', function(req, res, next) {
                     .limit(20)
                     .populate('_motor _contributor')
                     .exec(req.success(function(simfiles) {
-        var i;
-
         // populate the manufacturers
-        for (i = 0; i < motors.length; i++) {
+        for (let i = 0; i < motors.length; i++) {
           if (!motors[i].populated('_manufacturer'))
             motors[i]._manufacturer = manufacturers.byId(motors[i]._manufacturer);
         }
-        for (i = 0; i < simfiles.length; i++) {
+        for (let i = 0; i < simfiles.length; i++) {
           if (!simfiles[i]._motor.populated('_manufacturer'))
             simfiles[i]._motor._manufacturer = manufacturers.byId(simfiles[i]._motor._manufacturer);
         }
@@ -1516,14 +1492,13 @@ router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, 
 });
 
 function parseValue(s) {
-  var n;
   if (s == null)
     return;
   s = s.trim();
   if (s === '')
     return;
 
-  n = parseFloat(s);
+  const n = parseFloat(s);
   if (isNaN(n) || n <= 0)
     return;
   else
@@ -1531,14 +1506,13 @@ function parseValue(s) {
 }
 
 function parseMMGS(s) {
-  var n;
   if (s == null)
     return;
   s = s.trim();
   if (s === '')
     return;
 
-  n = parseFloat(s);
+  const n = parseFloat(s);
   if (isNaN(n) || n <= 0)
     return;
   else
@@ -1572,7 +1546,7 @@ function doSubmit(req, res, motor) {
     'availability',
   ].forEach(function(p) {
     if (req.hasBodyProperty(p)) {
-      let s = req.body[p].trim();
+      const s = req.body[p].trim();
       if (s === '') {
         if (motor[p] != null) {
           motor[p] = undefined;
@@ -1587,7 +1561,7 @@ function doSubmit(req, res, motor) {
     }
   });
   if (!req.hasBodyProperty('impulseClass') && motor.commonName != null) {
-    let cls = motor.commonName.replace(/^(1\/[248])?([A-O]).*$/, '$2');
+    const cls = motor.commonName.replace(/^(1\/[248])?([A-O]).*$/, '$2');
     if (cls.length == 1 && motor.impulseClass != cls) {
       motor.impulseClass = cls;
       isChanged = true;
@@ -1598,14 +1572,14 @@ function doSubmit(req, res, motor) {
   [ 'certDate',
   ].forEach(function(p) {
     if (req.hasBodyProperty(p)) {
-      let s = req.body[p].trim();
+      const s = req.body[p].trim();
       if (s === '') {
         if (motor[p] != null) {
           motor[p] = undefined;
           isChanged = true;
         }
       } else {
-        let d = new Date(s + 'Z');
+        const d = new Date(s + 'Z');
         if (motor[p] == null || motor[p].toISOString() != d.toISOString().replace(/T.*$/, '')) {
           motor[p] = d;
           isChanged = true;
@@ -1622,14 +1596,14 @@ function doSubmit(req, res, motor) {
     'isp',
   ].forEach(function(p) {
     if (req.hasBodyProperty(p)) {
-      let s = req.body[p].trim();
+      const s = req.body[p].trim();
       if (s === '') {
         if (motor[p] != null) {
           motor[p] = undefined;
           isChanged = true;
         }
       } else {
-        let n = parseValue(s);
+        const n = parseValue(s);
         if (n != motor[p]) {
           motor[p] = n;
           isChanged = true;
@@ -1645,14 +1619,14 @@ function doSubmit(req, res, motor) {
     'propellantWeight',
   ].forEach(function(p) {
     if (req.hasBodyProperty(p)) {
-      let s = req.body[p].trim();
+      const s = req.body[p].trim();
       if (s === '') {
         if (motor[p] != null) {
           motor[p] = undefined;
           isChanged = true;
         }
       } else {
-        let n = parseMMGS(s);
+        const n = parseMMGS(s);
         if (n != motor[p]) {
           motor[p] = n;
           isChanged = true;
@@ -1685,8 +1659,8 @@ function doSubmit(req, res, motor) {
     'csfmApproved',
   ].forEach(function(p) {
     if (req.hasBodyProperty(p)) {
-      let s = req.body[p].trim();
-      let b = s > 0 || s == 'true' || s == 'on';
+      const s = req.body[p].trim();
+      const b = s > 0 || s == 'true' || s == 'on';
       if (b !== motor[p]) {
         motor[p] = b;
         isChanged = true;
@@ -1707,11 +1681,13 @@ function doSubmit(req, res, motor) {
       url = '/motors/-/' + encodeURIComponent(motor.designation) + '/edit.html';
     if (isNew) {
       req.db.Motor.create(new req.db.Motor(motor), req.success(function(updated) {
+        flushMotors();
         res.redirect(303, url + '?result=created');
       }));
     } else {
       if (isChanged) {
         motor.save(req.success(function(updated) {
+          flushMotors();
           res.redirect(303, url + '?result=saved');
         }));
       } else {
@@ -1795,11 +1771,13 @@ function upload() {
 router.post('/motors/:mfr/:desig/addcert.html', authorized('motors'), upload(), function(req, res, next) {
   metadata.get(req, function(caches) {
     getMotor(req, res, false, false, function(motor, manufacturer) {
-      let certOrg, certDate, file, isErrors = false;
+      let certOrg, isErrors = false;
       if (!req.hasBodyProperty("certOrg") || (certOrg = caches.certOrgs.byId(req.body.certOrg)) == null)
         isErrors = true;
+      let certDate;
       if (!req.hasBodyProperty("certDate") || (certDate = new Date(req.body.certDate)) == 'Invalid Date')
         isErrors = true;
+      let file;
       if (req.files == null || req.files.file == null)
         isErrors = true;
       else
@@ -1814,7 +1792,7 @@ router.post('/motors/:mfr/:desig/addcert.html', authorized('motors'), upload(), 
           submitLink: req.helpers.motorLink(manufacturer, motor) + 'addcert.html',
         }));
       } else {
-        let cert = new req.db.MotorCert({
+        const cert = new req.db.MotorCert({
           _motor: motor,
           _contributor: req.user,
           _certOrg: certOrg,
@@ -1832,7 +1810,7 @@ router.post('/motors/:mfr/:desig/addcert.html', authorized('motors'), upload(), 
 });
 
 router.get("/motors/cert/:id/:file", function(req, res, next) {
-  let id = req.params.id;
+  const id = req.params.id;
   if (!req.db.isId(id)) {
     res.status(404).send('missing certification ID');
     return;

@@ -22,7 +22,13 @@ function setup(table, kind) {
     let id = tr.data('id');
     tr.find('a.spam').click(function(e) {
       e.preventDefault();
-      send(tr, kind, id, 'spam');
+      let author = tr.data('author');
+      let question = 'Delete this note?';
+      if (author)
+        question = 'Delete this note and the account of "' + author + '"?\n\n' +
+                   'All their notes, rockets, favorites and guide results are deleted too.';
+      if (window.confirm(question + '\n\nThis cannot be undone.'))
+        send(tr, kind, id, 'spam');
     });
     tr.find('a.approve').click(function(e) {
       e.preventDefault();
@@ -42,6 +48,7 @@ function setup(table, kind) {
 <table id="motornote-list" class="table table-bordered">
   <thead>
     <tr>
+     <th>Author</th>
      <th>Subject</th>
      <th>Content</th>
      <th>Actions</th>
@@ -49,11 +56,12 @@ function setup(table, kind) {
   </thead>
   <tbody>
   {{#each motorNotes}}
-    <tr data-id="{{_id}}">
+    <tr data-id="{{_id}}" data-author="{{author}}">
+      <td>{{author}}</td>
       <td>{{subject}}</td>
       <td>{{content}}</td>
       <td>
-        <a class="spam" href="#">Spam</a>
+        {{#if canBeSpam}}<a class="spam" href="#">Spam</a>{{/if}}
         <a class="approve" href="#">Approve</a>
       </td>
     </tr>
@@ -72,6 +80,7 @@ setup($('table#motornote-list'), 'motor');
 <table id="simfilenote-list" class="table table-bordered">
   <thead>
     <tr>
+     <th>Author</th>
      <th>Subject</th>
      <th>Content</th>
      <th>Actions</th>
@@ -79,11 +88,12 @@ setup($('table#motornote-list'), 'motor');
   </thead>
   <tbody>
   {{#each simFileNotes}}
-    <tr data-id="{{_id}}">
+    <tr data-id="{{_id}}" data-author="{{author}}">
+      <td>{{author}}</td>
       <td>{{subject}}</td>
       <td>{{content}}</td>
       <td>
-        <a class="spam" href="#">Spam</a>
+        {{#if canBeSpam}}<a class="spam" href="#">Spam</a>{{/if}}
         <a class="approve" href="#">Approve</a>
       </td>
     </tr>

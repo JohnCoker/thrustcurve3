@@ -4,7 +4,7 @@
  */
 'use strict';
 
-var mongoose = require('mongoose'),
+const mongoose = require('mongoose'),
     schema = require('../schema');
 
 const designationToMinDelay = {};
@@ -29,7 +29,7 @@ function parseDelays() {
       
 
     // range
-    let m = /^(\d+)-(\d+)$/.exec(delays);
+    const m = /^(\d+)-(\d+)$/.exec(delays);
     if (m) {
       designationToMinDelay[desig] = {
         raw: raw,
@@ -80,8 +80,8 @@ function motorUpdates(motors) {
     let motor = motors.find(m => m.designation == desig);
     let fixDesig = false;
     if (motor == null) {
-      let cn = desig.replace(/^\d+/, '').replace(/-.*$/, '');
-      let possible = motors.filter(m => m.commonName == cn);
+      const cn = desig.replace(/^\d+/, '').replace(/-.*$/, '');
+      const possible = motors.filter(m => m.commonName == cn);
       if (possible.length == 1) {
         motor = possible[0];
         fixDesig = true;
@@ -101,13 +101,13 @@ function motorUpdates(motors) {
       }
       delays = spec.min;
     } else {
-      let m = /-(\d+)A$/.exec(desig);
+      const m = /-(\d+)A$/.exec(desig);
       if (!m) {
         console.error('adjustable delay (' + spec.raw + ') for ' + desig);
         return;
       }
-      let max = parseInt(m[1]);
-      let min = spec.min;
+      const max = parseInt(m[1]);
+      const min = spec.min;
       if (!(min > 0)) {
         console.error('missing minimum value (' + spec.raw + ') for ' + desig);
         return;
@@ -121,9 +121,9 @@ function motorUpdates(motors) {
         console.error('adjustable delay (' + spec.raw + ') for ' + Math.round(1000 * motor.diameter) + 'mm ' + motor.designation);
         return;
       }
-      let list = [];
+      const list = [];
       adjust.forEach(d => {
-        let s = max - d;
+        const s = max - d;
         if (s >= min)
           list.unshift(s);
       });

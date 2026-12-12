@@ -4,17 +4,17 @@
  */
 'use strict';
 
-var express = require('express'),
+const express = require('express'),
     router = express.Router(),
     metadata = require('../lib/metadata'),
     locals = require('./locals.js'),
     authorized = require('./authorized.js');
 
-var defaults = {
+const defaults = {
   layout: 'info',
 };
 
-var listLink = '/manufacturers/';
+const listLink = '/manufacturers/';
 
 function mfrQuery(req) {
   if (req.db.isId(req.query.id))
@@ -23,14 +23,14 @@ function mfrQuery(req) {
   if (req.db.isId(req.params.id))
     return { _id: req.params.id };
 
-  var name = req.params.name;
+  let name = req.params.name;
   if (!name)
     name = 'none';
   return { $or: [ { name: name }, { abbrev: name } ] };
 }
 
 function motorsLink(mfr) {
-  return '/manufacturers/' + mfr.abbrev + '/motors.html';
+  return '/manufacturers/' + encodeURIComponent(mfr.abbrev) + '/motors.html';
 }
 
 /*
@@ -39,7 +39,7 @@ function motorsLink(mfr) {
  */
 router.get([listLink, '/manufacturers/list.html'], function(req, res, next) {
   req.db.Manufacturer.find({}, undefined, { sort: { name: 1 } }, req.success(function(results) {
-    for (var i = 0; i < results.length; i++) {
+    for (let i = 0; i < results.length; i++) {
       results[i].motorsLink = req.helpers.manufacturerLink(results[i]);
       results[i].editLink = '/manufacturers/' + results[i]._id + '/edit.html';
     }
@@ -58,20 +58,18 @@ router.get([listLink, '/manufacturers/list.html'], function(req, res, next) {
  */
 router.get('/manufacturers/:name/details.html', function(req, res, next) {
   req.db.Manufacturer.findOne(mfrQuery(req), req.success(function(manufacturer) {
-    var motorsQuery, unavailable;
-
     if (!manufacturer) {
       res.redirect(303, listLink);
       return;
     }
 
     // always find by manufacturer
-    motorsQuery = {
+    const motorsQuery = {
       $or: [ { _manufacturer: manufacturer._id }, { _relatedMfr: manufacturer._id } ]
     };
 
     // only for available motors unless requested
-    unavailable = false;
+    let unavailable = false;
     if (req.hasQueryProperty('unavailable')) {
       if (req.query.unavailable === '' || req.query.unavailable == 'true')
         unavailable = true;
@@ -85,26 +83,11 @@ router.get('/manufacturers/:name/details.html', function(req, res, next) {
     req.db.Motor.find(motorsQuery)
                 .select('impulseClass')
                 .exec(req.success(function(motors) {
-       var counts = {}, classes = [], cls, range, i;
-
-      // group motors by impulse class
-      for (i = 0; i < motors.length; i++) {
-        cls = motors[i].impulseClass;
-        if (Object.hasOwn(counts, cls))
-          counts[cls]++;
-        else
-          counts[cls] = 1;
-      }
-      for (i = 'A'.charCodeAt(0); i < 'Z'.charCodeAt(0); i++) {
-        cls = String.fromCharCode(i);
-        if (Object.hasOwn(counts, cls)) {
-          classes.push({
-            letter: cls,
-            count: counts[cls],
-            motorsLink: motorsLink(manufacturer) + '?impulseClass=' + cls + (unavailable ? '&unavailable' : ''),
-          });
-        }
-      }
+      const classes = metadata.countClasses(motors).map(cls => ({
+        ...cls,
+        motorsLink: motorsLink(manufacturer) + '?impulseClass=' + cls.letter + (unavailable ? '&unavailable' : ''),
+      }));
+      let range;
       if (classes.length > 0) {
         range = classes[0].letter;
         if (classes.length == 2)
@@ -121,9 +104,9 @@ router.get('/manufacturers/:name/details.html', function(req, res, next) {
         totalCount: motors.length,
         unavailable: unavailable,
         unavailableLink: req.helpers.manufacturerLink(manufacturer) + '?unavailable',
-        motorsLink: motorsLink(manufacturer) + (unavailable ? '&unavailable' : ''),
+        motorsLink: motorsLink(manufacturer) + (unavailable ? '?unavailable' : ''),
         editLink: '/manufacturers/' + manufacturer._id + '/edit.html',
-        addMotorLink: '/motors/' + manufacturer.abbrev + '/new/edit.html',
+        addMotorLink: '/motors/' + encodeURIComponent(manufacturer.abbrev) + '/new/edit.html',
       }));
     }));
   }));
@@ -136,26 +119,25 @@ router.get('/manufacturers/:name/details.html', function(req, res, next) {
  */
 router.get('/manufacturers/:name/motors.html', function(req, res, next) {
   req.db.Manufacturer.findOne(mfrQuery(req), req.success(function(manufacturer) {
-    var motorsQuery, impulseClass, unavailable;
-
     if (!manufacturer) {
       res.redirect(303, listLink);
       return;
     }
 
     // always find by manufacturer
-    motorsQuery = {
+    const motorsQuery = {
       $or: [ { _manufacturer: manufacturer._id }, { _relatedMfr: manufacturer._id } ]
     };
 
     // optionally for a single impulse class
+    let impulseClass;
     if (req.hasQueryProperty('impulseClass') && /^[A-Z]$/i.test(req.query.impulseClass)) {
       impulseClass = req.query.impulseClass.toUpperCase();
       motorsQuery.impulseClass = impulseClass;
     }
 
     // only for available motors unless requested
-    unavailable = false;
+    let unavailable = false;
     if (req.hasQueryProperty('unavailable')) {
       if (req.query.unavailable === '' || req.query.unavailable == 'true')
         unavailable = true;
@@ -206,8 +188,8 @@ router.get('/manufacturers/:id/edit.html', authorized('metadata'), function(req,
 
 router.post('/manufacturers/:id/edit.html', authorized('metadata'), function(req, res, next) {
   req.db.Manufacturer.findOne(mfrQuery(req), req.success(function(manufacturer) {
-    var isNew = false, isChanged = false,
-        aliases;
+    let isNew = false,
+        isChanged = false;
 
     if (manufacturer == null) {
       manufacturer = {
@@ -225,7 +207,7 @@ router.post('/manufacturers/:id/edit.html', authorized('metadata'), function(req
     });
 
     if (req.body.aliases) {
-      aliases = req.body.aliases.split(/ *,[ ,]*/);
+      const aliases = req.body.aliases.split(/ *,[ ,]*/);
       if (aliases.join() != manufacturer.aliases.join()) {
         manufacturer.aliases = aliases;
         isChanged = true;
@@ -246,18 +228,17 @@ router.post('/manufacturers/:id/edit.html', authorized('metadata'), function(req
 
     if (isNew) {
       req.db.Manufacturer.create(new req.db.Manufacturer(manufacturer), req.success(function(updated) {
+        metadata.flush();
         res.redirect(303, '/manufacturers/' + updated._id + '/edit.html?result=created');
       }));
     } else if (isChanged) {
       manufacturer.save(req.success(function() {
+        metadata.flush();
         res.redirect(303, '/manufacturers/' + manufacturer._id + '/edit.html?result=saved');
       }));
     } else {
       res.redirect(303, '/manufacturers/' + manufacturer._id + '/edit.html?result=unchanged');
     }
-
-    if (isNew || isChanged)
-      metadata.flush();
   }));
 });
 
@@ -268,7 +249,7 @@ router.post('/manufacturers/:id/edit.html', authorized('metadata'), function(req
  * Either manufacturer list or motors for a manufacturer.
  */
 router.get(['/manufacturers.shtml'], function(req, res, next) {
-  var id = req.query.id;
+  const id = req.query.id;
   if (id && /^[1-9][0-9]?$/.test(id)) {
     // old-style MySQL row ID; go to motor list
     req.db.Manufacturer.findOne({ migratedId: id }, req.success(function(result) {

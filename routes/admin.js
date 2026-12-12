@@ -75,7 +75,7 @@ router.get(certOrgList, authorized('metadata'), function(req, res, next) {
  * Edit a certification organizations, renders with admin/certorgedit.hbs template
  */
 router.get('/admin/certorgs/:id', authorized('metadata'), function(req, res, next) {
-  var id;
+  let id;
   if (req.db.isId(req.params.id))
     id = req.params.id;
   else {
@@ -107,14 +107,14 @@ router.get('/admin/certorgs/:id', authorized('metadata'), function(req, res, nex
 });
 
 router.post('/admin/certorgs/:id', authorized('metadata'), function(req, res, next) {
-  var id;
+  let id;
   if (req.db.isId(req.body.id))
     id = req.body.id;
   else if (req.db.isId(req.params.id))
-    id = req.param.id;
+    id = req.params.id;
   req.db.CertOrg.findOne({ _id: id }, req.success(function(certorg) {
-    var isNew = false, isChanged = false,
-        aliases;
+    let isNew = false,
+        isChanged = false;
 
     if (certorg == null) {
       if (id != null && id != 'new') {
@@ -136,7 +136,7 @@ router.post('/admin/certorgs/:id', authorized('metadata'), function(req, res, ne
     });
 
     if (req.body.aliases) {
-      aliases = req.body.aliases.split(/ *,[ ,]*/);
+      const aliases = req.body.aliases.split(/ *,[ ,]*/);
       if (aliases.join() != certorg.aliases.join()) {
         certorg.aliases = aliases;
         isChanged = true;
@@ -157,18 +157,17 @@ router.post('/admin/certorgs/:id', authorized('metadata'), function(req, res, ne
 
     if (isNew) {
       req.db.CertOrg.create(new req.db.CertOrg(certorg), req.success(function(updated) {
+        metadata.flush();
         res.redirect(303, certOrgList + updated._id + '?result=created');
       }));
     } else if (isChanged) {
       certorg.save(req.success(function() {
+        metadata.flush();
         res.redirect(303, certOrgList + certorg._id + '?result=saved');
       }));
     } else {
       res.redirect(303, certOrgList + certorg._id + '?result=unchanged');
     }
-
-    if (isNew || isChanged)
-      metadata.flush();
   }));
 });
 
@@ -181,7 +180,7 @@ const propellantsLink = '/admin/propellants/';
 function loadPropellants(req, cb) {
   metadata.getManufacturers(req, function(manufacturers) {
     // load propellant info from DB
-    let unique = {};
+    const unique = {};
     req.db.PropellantInfo.find({}, req.success(function(info) {
       info.forEach(info => {
         const mfr = manufacturers.byId(info._manufacturer).abbrev;
@@ -221,9 +220,9 @@ function loadPropellants(req, cb) {
           if (motor.isAvailable)
             entry.available++;
         });
-        let names = Object.keys(unique);
+        const names = Object.keys(unique);
         names.forEach(n => {
-          let entry = unique[n];
+          const entry = unique[n];
           entry.few = entry.total <= 1;
         });
         names.sort((a, b) => a.localeCompare(b));
@@ -244,7 +243,7 @@ router.get(propellantsLink, function(req, res, next) {
 
 router.get(propellantsLink + "propellants.csv", function(req, res, next) {
   loadPropellants(req, function(list) {
-    let file = new csv.File();
+    const file = new csv.File();
     file.colLabel('Manufacturer');
     file.colLabel('Propellant');
     file.colLabel('Total');
@@ -265,7 +264,7 @@ router.get(propellantsLink + "propellants.csv", function(req, res, next) {
       file.row();
     });
 
-    let text = file.produce();
+    const text = file.produce();
     res.type(file.mimeType)
        .attachment('propellants.csv')
        .end(text);
@@ -281,7 +280,7 @@ router.post(propellantsLink, authorized('metadata'), function(req, res, next) {
     }
   }
 
-  let mfrName = trim(req.body.manufacturer),
+  const mfrName = trim(req.body.manufacturer),
       name = trim(req.body.name),
       flameColor = trim(req.body.flameColor),
       smokeColor = trim(req.body.smokeColor),
@@ -293,13 +292,14 @@ router.post(propellantsLink, authorized('metadata'), function(req, res, next) {
   }
 
   metadata.getManufacturers(req, function(manufacturers) {
-    let mfr = manufacturers.byName(mfrName);
+    const mfr = manufacturers.byName(mfrName);
     if (mfr == null) {
       res.status(400).send('Invalid manufacturer');
       return;
     }
 
     function done() {
+      metadata.flush();
       res.redirect(303, propellantsLink);
     }
 
@@ -335,7 +335,7 @@ const SMOKE = ['white', 'black'];
 function guessColor(name, colors) {
   if (name == null || name === '' || name == 'black powder')
     return;
-  let words = name.toLowerCase().split(/[^\w]+/);
+  const words = name.toLowerCase().split(/[^\w]+/);
 
   // find a word that is a color name
   let color = words.reduce((found, word) => {
@@ -357,7 +357,7 @@ function guessColor(name, colors) {
 router.get(propellantsLink + "guess.csv", function(req, res, next) {
   metadata.getManufacturers(req, function(manufacturers) {
     req.db.Motor.find({ propellantInfo: { $ne: null } }).exec(req.success(function(motors) {
-      let unique = {};
+      const unique = {};
       motors.forEach(motor => {
         if (motor.propellantInfo == null || motor.propellantInfo === '')
           return;
@@ -383,7 +383,7 @@ router.get(propellantsLink + "guess.csv", function(req, res, next) {
           entry.sparky = true;
       });
 
-      let file = new csv.File();
+      const file = new csv.File();
       file.colLabel('Manufacturer');
       file.colLabel('Propellant');
       file.colLabel('Flame Color');
@@ -391,10 +391,10 @@ router.get(propellantsLink + "guess.csv", function(req, res, next) {
       file.colLabel('Sparky');
       file.row();
 
-      let names = Object.keys(unique);
+      const names = Object.keys(unique);
       names.sort((a, b) => a.localeCompare(b));
       names.forEach(n => {
-        let info = unique[n];
+        const info = unique[n];
         file.col(info.mfr);
         file.col(info.name);
         file.col(info.flameColor);
@@ -403,7 +403,7 @@ router.get(propellantsLink + "guess.csv", function(req, res, next) {
         file.row();
       });
 
-      let text = file.produce();
+      const text = file.produce();
       res.type(file.mimeType)
          .attachment('guess.csv')
          .end(text);
@@ -418,7 +418,7 @@ router.get(propellantsLink + "guess.csv", function(req, res, next) {
 router.get('/admin/cases/', function(req, res, next) {
   metadata.getManufacturers(req, function(manufacturers) {
     req.db.Motor.find({ caseInfo: { $ne: null }, type: { $ne: 'SU' } }).exec(req.success(function(motors) {
-      let unique = {};
+      const unique = {};
       motors.forEach(motor => {
         if (motor.caseInfo == null || motor.caseInfo === '')
           return;
@@ -437,20 +437,20 @@ router.get('/admin/cases/', function(req, res, next) {
         entry.total++;
         if (motor.isAvailable)
           entry.available++;
-        let d = units.formatMMTFromMKS(motor.diameter);
+        const d = units.formatMMTFromMKS(motor.diameter);
         if (entry.diameters.indexOf(d) < 0)
           entry.diameters.push(d);
       });
-      let names = Object.keys(unique);
+      const names = Object.keys(unique);
       names.forEach(n => {
-        let entry = unique[n];
+        const entry = unique[n];
         entry.few = entry.total <= 1;
       });
       names.sort(helpers.nameCompare);
       res.render('admin/cases', locals(req, defaults, {
         title: 'Motor Cases',
         cases: names.map(n => {
-          let o = unique[n];
+          const o = unique[n];
           o.diameters.sort();
           o.diameter = o.diameters.sort().join();
           return o;
@@ -488,7 +488,7 @@ function download(url, cb, forward) {
   else
     return cb(null);
 
-  let fileName = decodeURI(url.replace(/^.*\//, '').replace(/#.*$/, ''));
+  const fileName = decodeURI(url.replace(/^.*\//, '').replace(/#.*$/, ''));
 
   http.get(url, res => {
     if (res.statusCode >= 300 && res.statusCode < 400) {
@@ -506,11 +506,11 @@ function download(url, cb, forward) {
       return cb(null);
     }
 
-    let chunks = [];
+    const chunks = [];
     res.on('data', function(chunk) {
       chunks.push(chunk);
     }).on('end', function() {
-      let content = Buffer.concat(chunks);
+      const content = Buffer.concat(chunks);
       let contentType = res.headers['content-type'];
       if (contentType != null)
         contentType = contentType.replace(/;.*$/, '').trim();
@@ -529,8 +529,11 @@ function download(url, cb, forward) {
 
 router.get('/admin/certdocs/loadlinks.html', authorized('motors'), function(req, res, next) {
   req.db.Motor.find({ dataSheet: { $ne: null } }).exec(req.success(function(motors) {
-    let downloads = [];
-    let invalid = 0, cleared = 0, dups = 0, added = [];
+    const downloads = [];
+    let invalid = 0;
+    let cleared = 0;
+    let dups = 0;
+    const added = [];
     motors.forEach((motor, i) => {
       downloads.push(cb => {
         download(motor.dataSheet, file => {
@@ -543,12 +546,12 @@ router.get('/admin/certdocs/loadlinks.html', authorized('motors'), function(req,
           }
           if (motor.certDate != null && file.fileName != null && file.contentType != null && file.content != null) {
             req.db.MotorCert.find({ _motor: motor._id }, req.success(function(existing) {
-              let dup = existing.find(c => Buffer.compare(file.content, c.content) == 0);
+              const dup = existing.find(c => Buffer.compare(file.content, c.content) == 0);
               if (dup != null) {
                 dups++;
                 return cb(null, { motor });
               }
-              let cert = new req.db.MotorCert({
+              const cert = new req.db.MotorCert({
                 _motor: motor,
                 _contributor: req.user,
                 _certOrg: motor._certOrg,
@@ -597,18 +600,34 @@ router.get('/admin/certdocs/loadlinks.html', authorized('motors'), function(req,
 
 
 /*
+ * What the review page shows for a note. The author is omitted if not known, when
+ * marking the note as spam deletes only the note.
+ */
+function noteToReview(note) {
+  const author = contributors.isDeletedUser(note._contributor) ? null : note._contributor;
+  return {
+    _id: note._id,
+    subject: note.subject,
+    content: note.content,
+    author: author && author.name,
+    canBeSpam: author == null || !author.hasAnyPermission(),
+  };
+}
+
+/*
  * /admin/notes
  * Review new notes and approve or delete as spam.
  */
 router.get(noteReview, authorized('motors'), function(req, res, next) {
-  req.db.MotorNote.find({ '$or': [ { approved: false }, { approved: null } ] }, req.success(function(motorNotes) {
-    req.db.SimFileNote.find({ '$or': [ { approved: false }, { approved: null } ] }, req.success(function(simFileNotes) {
+  const unreviewed = model => model.find({ '$or': [ { approved: false }, { approved: null } ] })
+                                   .populate('_contributor', 'name email permissions');
+  unreviewed(req.db.MotorNote).exec(req.success(function(motorNotes) {
+    unreviewed(req.db.SimFileNote).exec(req.success(function(simFileNotes) {
       res.render('admin/notes', locals(req, defaults, {
         title: 'Review Notes',
-        motorNotes,
-        simFileNotes,
-        bothCount: motorNotes + simFileNotes.length,
-        noNotes: motorNotes + simFileNotes.length == 0,
+        motorNotes: motorNotes.map(noteToReview),
+        simFileNotes: simFileNotes.map(noteToReview),
+        noNotes: motorNotes.length + simFileNotes.length == 0,
       }));
     }));
   }));
@@ -622,10 +641,8 @@ router.post(noteReview + ':kind/:id/spam', authorized('motors'), function(req, r
   model.findOne({ _id: req.db.mongoose.Types.ObjectId(req.params.id) }, req.success(function(note) {
     if (note == null)
       return res.sendStatus(404);
-    req.db.Contributor.deleteOne({ _id: note._contributor }, req.success(function(info) {
-      model.deleteOne({ _id: note.id }, req.success(function() {
-        res.sendStatus(200);
-      }));
+    contributors.deleteSpam(req.db, note, req.success(function() {
+      res.sendStatus(200);
     }));
   }));
 });

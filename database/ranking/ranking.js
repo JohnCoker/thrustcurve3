@@ -36,22 +36,20 @@ Population.prototype.offer = function(motor) {
     this.motors.push(motor);
 };
 Population.prototype.finalize = function(max) {
-  var sum, d, i;
-
   if (max == null)
     max = 10;
 
   // calculate average and standard deviation
   delete this.trendSD;
   if (this.motors.length > 0) {
-    sum = 0;
-    for (i = 0; i < this.motors.length; i++)
+    let sum = 0;
+    for (let i = 0; i < this.motors.length; i++)
       sum += this.motors[i].trendRatio;
     this.trendAvg = sum / this.motors.length;
 
     sum = 0;
-    for (i = 0; i < this.motors.length; i++) {
-      d = this.motors[i].trendRatio - this.trendAvg;
+    for (let i = 0; i < this.motors.length; i++) {
+      const d = this.motors[i].trendRatio - this.trendAvg;
       sum += d * d;
     }
     this.trendSD = Math.sqrt(sum / this.motors.length);
@@ -68,15 +66,15 @@ Population.prototype.finalize = function(max) {
 
   // calculate sigma for each trend
   if (this.trendSD > 0) {
-    for (i = 0; i < this.motors.length; i++)
+    for (let i = 0; i < this.motors.length; i++)
       this.motors[i].trendSigma = (this.motors[i].trendRatio - this.trendAvg) / this.trendSD;
   } else {
-    for (i = 0; i < this.motors.length; i++)
+    for (let i = 0; i < this.motors.length; i++)
       this.motors[i].trendSigma = 0;
   }
 };
 Population.prototype.print = function() {
-  var line, m, s, i, j;
+  let line;
 
   if (this.label)
     line = '"' + this.label + '"';
@@ -85,23 +83,23 @@ Population.prototype.print = function() {
   line += ' (n ' + this.motors.length + '):';
   console.log(line);
 
-  for (i = 0; i < this.motors.length; i++) {
-    m = this.motors[i];
+  for (let i = 0; i < this.motors.length; i++) {
+    const m = this.motors[i];
     line = '| ';
-    for (j = 0; j < 20; j++)
+    for (let j = 0; j < 20; j++)
       line += m.designation.length > j ? m.designation[j] : ' ';
 
     line += ' | ';
 
-    s = m.totalViews.toFixed();
-    for (j = 10; j > s.length; j--)
+    let s = m.totalViews.toFixed();
+    for (let j = 10; j > s.length; j--)
       line += ' ';
     line += s;
 
     line += ' | ';
 
     s = m.trendRatio.toFixed(3);
-    for (j = 10; j > s.length; j--)
+    for (let j = 10; j > s.length; j--)
       line += ' ';
     line += s;
 
@@ -111,7 +109,7 @@ Population.prototype.print = function() {
       s = m.trendSigma.toFixed(2) + 'σ';
       if (s[0] != '-')
         s = '+' + s;
-      for (j = 10; j > s.length; j--)
+      for (let j = 10; j > s.length; j--)
         line += ' ';
       line += s;
     }
@@ -121,7 +119,7 @@ Population.prototype.print = function() {
   }
 };
 Population.prototype.document = function() {
-  var doc = {}, i;
+  const doc = {};
 
   if (this.motors.length < 1)
     return;
@@ -137,7 +135,7 @@ Population.prototype.document = function() {
   }
 
   doc.motors = [];
-  for (i = 0; i < this.motors.length; i++) {
+  for (let i = 0; i < this.motors.length; i++) {
     doc.motors[i] = {
       _motor: this.motors[i].id,
       views: this.motors[i].totalViews,
@@ -150,7 +148,7 @@ Population.prototype.document = function() {
 };
 
 function calculate(options, cb) {
-  var maxActual, minQuery, minActual, trendFraction, trendStart, q;
+  let trendFraction;
 
   /*
    * Get the trend fraction, must be in (0..1).
@@ -167,9 +165,9 @@ function calculate(options, cb) {
    * otherwise an open-ended query is done.
    * In either case, only a single record is retrieved.
    */
-  q = {};
+  let q = {};
   if (options.maxDate != null)
-    q.createdAt = { $le: options.maxDate };
+    q.createdAt = { $lte: options.maxDate };
   options.MotorView.findOne(q, undefined, { sort: { createdAt: -1 } }, function(err, result) {
     if (err) {
       cb(err, undefined);
@@ -179,11 +177,12 @@ function calculate(options, cb) {
       cb(new Error('No motor views found before end date'), undefined);
       return;
     }
-    maxActual = result.createdAt;
+    const maxActual = result.createdAt;
 
     /*
      * Require a minimum date, defaulting to 90 days before the latest value found.
      */
+    let minQuery;
     if (options.minDate != null)
       minQuery = options.minDate;
     else
@@ -207,23 +206,23 @@ function calculate(options, cb) {
         cb(new Error('No motor views found within date range'), undefined);
         return;
       }
-      minActual = result.createdAt;
+      const minActual = result.createdAt;
 
       // calculate the start date of the latter period for trend analysis
-      trendStart = new Date(maxActual.getTime() - Math.round((maxActual.getTime() - minActual.getTime()) * trendFraction));
+      const trendStart = new Date(maxActual.getTime() - Math.round((maxActual.getTime() - minActual.getTime()) * trendFraction));
 
       /*
        * Summarize motor views within that range.
        * All motor view entries are fetched, using streaming to reduce memory.
        * The results are grouped by motor ID and the summaries created.
        */
-      var summaryMap = {};
-      var viewCount = 0;
-      var latterCount = 0;
-      var views = options.MotorView.find(q).cursor();
+      const summaryMap = {};
+      let viewCount = 0;
+      let latterCount = 0;
+      const views = options.MotorView.find(q).cursor();
       views.on('data', function(view) {
-        var id = view._motor.toString(),
-            summary = summaryMap[id];
+        const id = view._motor.toString();
+        let summary = summaryMap[id];
         if (summary == null) {
           summary = new MotorSummary(id);
           summaryMap[id] = summary;
@@ -241,10 +240,9 @@ function calculate(options, cb) {
         cb(err, undefined);
       });
       views.on('close', function() {
-        var motorIds = Object.keys(summaryMap),
-            summaryCount = motorIds.length,
-            summaries = [],
-            i;
+        let motorIds = Object.keys(summaryMap);
+        const summaryCount = motorIds.length;
+        const summaries = [];
 
         // make sure we have enough data to play with
         if (viewCount < 100 || summaryCount < 10) {
@@ -253,12 +251,12 @@ function calculate(options, cb) {
         }
 
         // move into array and sort by views descending
-        for (i = 0; i < motorIds.length; i++)
+        for (let i = 0; i < motorIds.length; i++)
           summaries.push(summaryMap[motorIds[i]]);
         summaries.sort(function(a, b) {
           return b.totalViews - a.totalViews;
         });
-        var maxViews = summaries[0].totalViews;
+        const maxViews = summaries[0].totalViews;
 
         /*
          * Discard views below 10% of maximum, absolute limit 250.
@@ -268,7 +266,7 @@ function calculate(options, cb) {
         const hardLimit = 250;
         if (summaries.length > hardLimit) {
           motorIds = [];
-          for (i = 0; i < summaries.length; i++) {
+          for (let i = 0; i < summaries.length; i++) {
             if (i == hardLimit || summaries[i].totalViews < maxViews / 10) {
               summaries.length = i;
               break;
@@ -283,9 +281,9 @@ function calculate(options, cb) {
          * overall total views to account for a larger trend in site usage
          * due to seasonality.
          */
-        var expected, min, max;
-        for (i = 0; i < summaries.length; i++) {
-          expected = summaries[i].totalViews * (latterCount / viewCount);
+        let min, max;
+        for (let i = 0; i < summaries.length; i++) {
+          const expected = summaries[i].totalViews * (latterCount / viewCount);
           summaries[i].trendRatio = (summaries[i].latterViews - expected) / expected;
 
           if (i === 0)
@@ -304,9 +302,9 @@ function calculate(options, cb) {
          * and impulse class.
          */
         q = { _id: { $in: motorIds } };
-        var motors = options.Motor.find(q, 'designation impulseClass').cursor();
+        const motors = options.Motor.find(q, 'designation impulseClass').cursor();
         motors.on('data', function(motor) {
-          var id = motor._id.toString(),
+          const id = motor._id.toString(),
               summary = summaryMap[id];
           summary.impulseClass = motor.impulseClass;
           summary.designation = motor.designation;
@@ -315,10 +313,8 @@ function calculate(options, cb) {
           cb(err, undefined);
         });
         motors.on('end', function() {
-          var i, j;
-
           // discard summaries that don't correspond to motors
-          for (i = 0; i < summaries.length; ) {
+          for (let i = 0; i < summaries.length; ) {
             if (summaries[i].impulseClass == null) {
               summaries.splice(i, 1);
             } else {
@@ -330,29 +326,29 @@ function calculate(options, cb) {
            * Build overall ranking and group rankings.
            * We bucket the motors into several populations, by impulse groups.
            */
-          var overall = new Population();
-          var groups = [
+          const overall = new Population();
+          const groups = [
             new Population('model', 'ABCD'),
             new Population('MPR', 'EFG'),
             new Population('level-1', 'HI'),
             new Population('level-2', 'JKL'),
             new Population('level-3', 'MNO'),
           ];
-          for (i = 0; i < summaries.length; i++) {
+          for (let i = 0; i < summaries.length; i++) {
             overall.offer(summaries[i]);
-            for (j = 0; j < groups.length; j++)
+            for (let j = 0; j < groups.length; j++)
               groups[j].offer(summaries[i]);
           }
           overall.finalize(25);
-          for (j = 0; j < groups.length; j++)
+          for (let j = 0; j < groups.length; j++)
             groups[j].finalize(10);
 
           // construct the document and we're done
-          var doc = {
+          const doc = {
             overall: overall.document(),
             categories: []
           };
-          for (j = 0; j < groups.length; j++) {
+          for (let j = 0; j < groups.length; j++) {
             if (groups[j].size() > 0)
               doc.categories.push(groups[j].document());
           }
@@ -364,7 +360,7 @@ function calculate(options, cb) {
 }
 
 function build(options, cb) {
-  var DateOnly = require('mongoose-dateonly')(options.mongoose),
+  const DateOnly = require('mongoose-dateonly')(options.mongoose),
       today = new DateOnly();
 
   options.MotorRanking.findOne({ asOf: today }, function(err, existing) {
@@ -389,7 +385,7 @@ function build(options, cb) {
         existing.save(cb);
       } else {
         doc.asOf = today;
-        let instance = new options.MotorRanking(doc);
+        const instance = new options.MotorRanking(doc);
         instance.save( cb);
       }
     });

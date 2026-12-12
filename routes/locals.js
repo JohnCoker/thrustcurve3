@@ -14,8 +14,7 @@ const prefs = require('../lib/prefs');
  * @return {object} merged object
  */
 module.exports = function(req, defaults, custom) {
-  var merged = {},
-      p;
+  const merged = {};
 
   merged.path = req.url;
 
@@ -29,13 +28,13 @@ module.exports = function(req, defaults, custom) {
 
 
   if (defaults != null) {
-    for (p in defaults) {
+    for (const p in defaults) {
       if (Object.hasOwn(defaults, p) && !Object.hasOwn(custom, p))
         merged[p] = defaults[p];
     }
   }
 
-  for (p in custom) {
+  for (const p in custom) {
     if (Object.hasOwn(custom, p) && custom[p] != null)
       merged[p] = sanitize(custom[p]);
   }
@@ -53,15 +52,15 @@ module.exports = function(req, defaults, custom) {
 function sanitize(o) {
   if (o != null && typeof o === 'object' && !o._sanitized) {
     if (Array.isArray(o)) {
-      let a = [];
+      const a = [];
       Object.defineProperty(a, '_sanitized', { value: true });
       o.forEach(e => a.push(sanitize(e)));
       return a;
     } else if (o.constructor && o.constructor.name === 'model') {
-      let s = {};
+      const s = {};
       Object.defineProperty(s, '_sanitized', { value: true });
       for (const p in o) {
-        let v = o[p];
+        const v = o[p];
         if (/^\$/.test(p) || p === 'db' || p === 'opts' || p === 'conn' || p === 'schema' || p === 'collection')
           continue;
         if (typeof v !== 'function')

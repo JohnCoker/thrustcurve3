@@ -11,27 +11,23 @@ const errors = require('../../lib/errors'),
 const AllFormats = [ rasp, rocksim ];
 
 function formatInfo(format) {
-  var i;
-
   if (format == null || format === '')
     return;
 
   format = format.toLowerCase();
-  for (i = 0; i < AllFormats.length; i++) {
+  for (let i = 0; i < AllFormats.length; i++) {
     if (AllFormats[i].format.toLowerCase() == format || AllFormats[i].extension.substring(1) == format)
       return AllFormats[i];
   }
 }
 
 function guessFormat(data) {
-  var s, line;
-
   if (typeof data != 'string' || data === '')
     return;
-  s = data.toLowerCase().trim();
+  const s = data.toLowerCase().trim();
 
   // look for stats line of RASP files
-  line = s;
+  let line = s;
   if (/^;/.test(line))
     line = s.replace(/\s*;[^\r\n]*\r?\n/g, '').trim();
   line = line.split('\n')[0].trim();
@@ -93,18 +89,18 @@ function computeInfo(points, error) {
   points.sort((a, b) => a.time - b.time);
 
   // compute basic motor stats
-  let burnTime = points.reduce((prev, p) => Math.max(prev, p.time), 0);
-  let maxThrust = points.reduce((prev, p) => Math.max(prev, p.thrust), 0);
-  let totalImpulse = points.reduce((prev, p, i) => {
-    let t0 = i > 0 ? points[i - 1].time : 0;
-    let n0 = i > 0 ? points[i - 1].thrust : 0;
+  const burnTime = points.reduce((prev, p) => Math.max(prev, p.time), 0);
+  const maxThrust = points.reduce((prev, p) => Math.max(prev, p.thrust), 0);
+  const totalImpulse = points.reduce((prev, p, i) => {
+    const t0 = i > 0 ? points[i - 1].time : 0;
+    const n0 = i > 0 ? points[i - 1].thrust : 0;
     return prev + (points[i].time - t0) * ((points[i].thrust + n0) / 2);
   }, 0);
   if (burnTime <= MIN_VAL || totalImpulse < MIN_VAL) {
     error(errors.BAD_MOTOR_DATA, 'no time/thrust data');
     return;
   }
-  let avgThrust = totalImpulse / burnTime;
+  const avgThrust = totalImpulse / burnTime;
 
   // generate a common name
   let name;
@@ -207,7 +203,7 @@ function mergeData(inputs, error) {
       points = points.map(p => { return { time: p.time + input.offset, thrust: p.thrust }; });
     if (input.count > 0 && input.count != 1)
       points = points.map(p => { return { time: p.time, thrust: p.thrust * input.count }; });
-    let t0 = input.offset > 0 ? input.offset : 0;
+    const t0 = input.offset > 0 ? input.offset : 0;
     let iPoint = 0;
     let lastPoint = { time: t0, thrust: 0 };
     hires.forEach((out, i) => {
@@ -217,11 +213,11 @@ function mergeData(inputs, error) {
         lastPoint = points[iPoint++];
       if (iPoint >= points.length) return;
 
-      let nextPoint = points[iPoint];
-      let range = nextPoint.time - lastPoint.time;
+      const nextPoint = points[iPoint];
+      const range = nextPoint.time - lastPoint.time;
       if (range > 0) {
         // interpolate
-        let dist = (nextPoint.time - out.time) / range;
+        const dist = (nextPoint.time - out.time) / range;
         out.thrust += lastPoint.thrust * dist + nextPoint.thrust * (1 - dist);
       }
     });
@@ -230,7 +226,7 @@ function mergeData(inputs, error) {
     error(errors.BAD_MOTOR_DATA, 'data inputs are missing data');
     return;
   }
-  let maxThrust = hires.reduce((prev, out) => Math.max(prev, out.thrust), 0);
+  const maxThrust = hires.reduce((prev, out) => Math.max(prev, out.thrust), 0);
   if (maxThrust < MIN_VAL) {
     error(errors.BAD_MOTOR_DATA, 'data inputs have no thrust');
     return;
@@ -261,9 +257,9 @@ function mergeData(inputs, error) {
         i++;
       } else {
         // predict this point from the prior and next
-        let range = hires[i + 1].time - hires[i - 1].time;
-        let dist = (hires[i + 1].time - hires[i].time) / range;
-        let predicted = hires[i - 1].thrust * dist + hires[i + 1].thrust * (1 - dist);
+        const range = hires[i + 1].time - hires[i - 1].time;
+        const dist = (hires[i + 1].time - hires[i].time) / range;
+        const predicted = hires[i - 1].thrust * dist + hires[i + 1].thrust * (1 - dist);
         if (Math.abs(predicted - hires[i].thrust) < epsilon)
           hires.splice(i, 1);
         else
@@ -279,11 +275,11 @@ function mergeData(inputs, error) {
   });
 
   // make sure there is a final zero thrust point at the burn time
-  let tEnd = burnTime > hires[hires.length - 1].time ? burnTime : hires[hires.length - 1].time + MIN_VAL;
+  const tEnd = burnTime > hires[hires.length - 1].time ? burnTime : hires[hires.length - 1].time + MIN_VAL;
   hires.push({ time: tEnd, thrust: 0 });
 
   // compute motor info
-  let info = computeInfo(hires, error) ?? {};
+  const info = computeInfo(hires, error) ?? {};
   if (info.name != null)
     info.manufacturer = 'Custom';
   info.diameter = inputs.reduce((prev, input) => {

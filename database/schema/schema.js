@@ -11,7 +11,7 @@ const async = require('async'),
       mounts = require('../../lib/mounts');
 
 // date-only data type
-var DateOnly;
+let DateOnly;
 
 // Mongo object IDs
 const IdRegex = /^[0-9a-f]{24}$/i;
@@ -104,7 +104,7 @@ function dateOnly(mongoose) {
 }
 
 function stdOptions(base) {
-  let opts = base || {};
+  const opts = base || {};
   if (!Object.hasOwn(opts, 'usePushEach'))
     opts.usePushEach = true;
   return opts;
@@ -120,20 +120,18 @@ function stdHooks(schema) {
 }
 
 function getPermissionKey(name) {
-  var i;
-
   if (typeof name != 'string')
     return;
 
   name = name.replace(/^edit/i, '').toLowerCase();
-  for (i = 0; i < PermissionInfo.length; i++) {
+  for (let i = 0; i < PermissionInfo.length; i++) {
     if (PermissionInfo[i].alias == name)
       return PermissionInfo[i].key;
   }
 }
 
 function makeManufacturerModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -148,7 +146,7 @@ function makeManufacturerModel(mongoose) {
 }
 
 function makeCertOrgModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -163,7 +161,7 @@ function makeCertOrgModel(mongoose) {
 }
 
 function makeMotorModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -255,13 +253,11 @@ function makeMotorModel(mongoose) {
 }
 
 function designationToSearch(desig) {
-  var all, parts, i, j;
-
   if (desig == null || desig === '')
     return '';
 
   // the whole thing as-is
-  all = desig;
+  let all = desig;
 
   // underscores as spaces
   if (/_/.test(desig))
@@ -271,11 +267,11 @@ function designationToSearch(desig) {
   if (/-/.test(desig)) {
     all += ' ' + desig.replace(/-+/g, ' ');
 
-    parts = desig.split(/-+/);
+    const parts = desig.split(/-+/);
     if (parts.length > 2) {
-      for (i = 1; i < parts.length - 1; i++) {
+      for (let i = 1; i < parts.length - 1; i++) {
 	all += ' ' + parts[0];
-	for (j = 1; j <= i; j++)
+	for (let j = 1; j <= i; j++)
 	  all += '-' + parts[j];
       }
     }
@@ -285,7 +281,7 @@ function designationToSearch(desig) {
 }
 
 function makeContributorModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -329,7 +325,7 @@ function makeContributorModel(mongoose) {
 
   // http://devsmash.com/blog/password-authentication-with-mongoose-and-bcrypt
   schema.pre('save', function(next) {
-    var contributor = this;
+    const contributor = this;
 
     // only hash the password if it has been modified (or is new)
     if (!contributor.isModified('password'))
@@ -372,12 +368,15 @@ function makeContributorModel(mongoose) {
   schema.methods.hasPermission = function(perm) {
     return this.permissions != null && this.permissions[perm] === true;
   };
+  schema.methods.hasAnyPermission = function() {
+    return PermissionInfo.some(info => this.hasPermission(info.key));
+  };
 
   return mongoose.model('Contributor', schema);
 }
 
 function makeMotorCertModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     _motor: { type: mongoose.Schema.Types.ObjectId, ref: 'Motor', required: true, index: true },
@@ -393,7 +392,7 @@ function makeMotorCertModel(mongoose) {
 }
 
 function makeMotorNoteModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -408,7 +407,7 @@ function makeMotorNoteModel(mongoose) {
 }
 
 function makeSimFileModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -424,7 +423,7 @@ function makeSimFileModel(mongoose) {
 }
 
 function makeSimFileNoteModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -470,7 +469,7 @@ function makeRocketModel(mongoose) {
     mmtOverhangMKS: Number,
   };
 
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     migratedId: Number,
@@ -593,7 +592,7 @@ function makeRocketModel(mongoose) {
 // A dropped design file held while the add form asks about it. The session keeps
 // only the id and token. MongoDB removes entries a day old.
 function makeRocketImportModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true, expires: 24 * 60 * 60 },
     _contributor: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true },
     token: { type: String, required: true },
@@ -610,7 +609,7 @@ function makeRocketImportModel(mongoose) {
 }
 
 function makeMotorViewModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true, index: true },
     _motor: { type: mongoose.Schema.Types.ObjectId, ref: 'Motor', required: true, index: true },
@@ -622,7 +621,7 @@ function makeMotorViewModel(mongoose) {
 }
 
 function makeMotorRankingModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     asOf: { type: dateOnly(mongoose), required: true, unique: true },
@@ -654,7 +653,7 @@ function makeMotorRankingModel(mongoose) {
 }
 
 function makeFavoriteMotorModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     _contributor: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor', required: true, index: true },
@@ -667,7 +666,7 @@ function makeFavoriteMotorModel(mongoose) {
 }
 
 function makeGuideResultModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     _contributor: { type: mongoose.Schema.Types.ObjectId, ref: 'Contributor' },
@@ -729,7 +728,7 @@ function makeGuideResultModel(mongoose) {
 }
 
 function makePropellantInfoModel(mongoose) {
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     updatedAt: { type: Date, default: Date.now, required: true },
     _manufacturer: { type: mongoose.Schema.Types.ObjectId, ref: 'Motor', required: true },
@@ -744,13 +743,13 @@ function makePropellantInfoModel(mongoose) {
 }
 
 function makeIntIdMapModel(mongoose) {
-  var counterSchema = new mongoose.Schema({
+  const counterSchema = new mongoose.Schema({
     _id: { type: String, required: true },
     seq: { type: Number, required: true }
   });
-  var counterModel = mongoose.model('IntIdSeq', counterSchema);
+  const counterModel = mongoose.model('IntIdSeq', counterSchema);
 
-  var schema = new mongoose.Schema({
+  const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
     collName: { type: String, required: true },
     oid: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -760,7 +759,7 @@ function makeIntIdMapModel(mongoose) {
   schema.index({ collName: 1, int: 1 }, { unique: true });
   stdHooks(schema);
 
-  var model = mongoose.model('IntIdMap', schema);
+  const model = mongoose.model('IntIdMap', schema);
 
   // look up a single document through a pre-mapped int ID
   model.lookupOne = function(m, int, next) {
@@ -780,8 +779,8 @@ function makeIntIdMapModel(mongoose) {
       if (err)
         next(err);
       else {
-        var ids = [], i;
-        for (i = 0; i < maps.length; i++)
+        const ids = [];
+        for (let i = 0; i < maps.length; i++)
           ids.push(maps[i].oid);
         if (ids.length > 0)
           m.find({ _id: { $in: ids } }, next);

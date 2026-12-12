@@ -41,7 +41,7 @@ describe('schemas', function() {
   });
 
   describe('manufacturer', function() {
-    var ManufacturerModel = null;
+    let ManufacturerModel = null;
 
     beforeAll(function(done) {
       ManufacturerModel = mongoose.models.Manufacturer || schema.ManufacturerModel(mongoose);
@@ -70,7 +70,7 @@ describe('schemas', function() {
     it('can find manufacturer by abbrev', function( done) {
       ManufacturerModel.findOne({ abbrev: 'RRU' }).exec()
       .then( function( found ){
-        var now = new Date();
+        const now = new Date();
 
         expect(found).toBeDefined();
         expect(found).not.toBeNull();
@@ -105,9 +105,7 @@ describe('schemas', function() {
     });
 
     it('update', function( done) {
-      var queryTime;
-
-      queryTime = new Date();
+      const queryTime = new Date();
       ManufacturerModel.findOne({ abbrev: 'RRU' }).exec()
       .then( function( priorFound) {
         expect(priorFound).toBeDefined();
@@ -119,7 +117,7 @@ describe('schemas', function() {
           setImmediate(function(){
             ManufacturerModel.findOne({ abbrev: 'RRU' }).exec()
             .then( function( updated){
-              var now = new Date();
+              const now = new Date();
 
               expect(updated).toBeDefined();
               expect(updated).not.toBeNull();
@@ -138,7 +136,7 @@ describe('schemas', function() {
   });
 
   // certorg (aka Certification Orginization )
-  var CertOrgModel = null;
+  let CertOrgModel = null;
   describe('certorg', function() {
 
     beforeAll( function(done){
@@ -195,7 +193,7 @@ describe('schemas', function() {
   });
 
   describe('contributor', function() {
-    var ContributorModel = null;
+    let ContributorModel = null;
 
     beforeAll( function(done){
       ContributorModel = schema.ContributorModel(mongoose);
@@ -284,8 +282,7 @@ describe('schemas', function() {
   });
 
   describe('intIdMap', function() {
-    var IntIdMapModel = null;
-    var orgs;
+    let IntIdMapModel = null;
 
     beforeAll(function(done) {
       IntIdMapModel = schema.IntIdMapModel(mongoose);
@@ -293,6 +290,7 @@ describe('schemas', function() {
     });
 
     let mapped;
+    let orgs;
     beforeEach(function(done) {
       orgs = [];
       async.series([
@@ -332,15 +330,15 @@ describe('schemas', function() {
         },
         function(cb) {
           expect(orgs.length).toBe(3);
-          for (var i = 0; i < orgs.length; i++)
+          for (let i = 0; i < orgs.length; i++)
             expect(orgs[i].name).toBeDefined();
           IntIdMapModel.map(orgs, function(err, ints) {
             expect(err).toBeNull();
             expect(ints.length).toBe(3);
             expect(ints[0]).toBe(1);
-            for (var i = 1; i < ints.length; i++) {
+            for (let i = 1; i < ints.length; i++) {
               expect(ints[i]).toBeGreaterThan(1000000);
-              for (var j = 0; j < i; j++)
+              for (let j = 0; j < i; j++)
                 expect(ints[i]).not.toBe(ints[j]);
             }
             mapped = ints;
@@ -426,7 +424,7 @@ describe('schemas', function() {
   });
 
   describe('rocket', function() {
-    var RocketModel;
+    let RocketModel;
 
     beforeAll(function() {
       RocketModel = mongoose.models.Rocket || schema.RocketModel(mongoose);
@@ -703,7 +701,7 @@ describe('schemas', function() {
   });
 
   describe('rocketImport', function() {
-    var RocketImportModel;
+    let RocketImportModel;
 
     beforeAll(function() {
       RocketImportModel = mongoose.models.RocketImport || schema.RocketImportModel(mongoose);

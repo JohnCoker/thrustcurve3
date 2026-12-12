@@ -4,7 +4,7 @@
  */
 'use strict';
 
-var process = require('process'),
+const process = require('process'),
     async = require('async'),
     mysql = require('mysql'),
     mongoose = require('mongoose'),
@@ -37,13 +37,11 @@ var process = require('process'),
 module.exports = {};
 
 // https://docs.mongodb.org/v3.0/reference/object-id/
-var nowHex = Math.floor((new Date().getTime() / 1000)).toString(16);
+let nowHex = Math.floor((new Date().getTime() / 1000)).toString(16);
 while (nowHex.length < 8)
   nowHex = '0' + nowHex;
 
 function toObjectId(table, id) {
-  var h, r, i;
-
   if (id == null)
     return;
 
@@ -51,8 +49,8 @@ function toObjectId(table, id) {
   table = table.replace(/_/g, '');
 
   // 3-byte machine identifier
-  h = 0;
-  for (i = 0; i < table.length; i++)
+  let h = 0;
+  for (let i = 0; i < table.length; i++)
     h += table.charCodeAt(i);
   h = h.toString(16);
   if (h.length > 6)
@@ -61,7 +59,7 @@ function toObjectId(table, id) {
     h = '0' + h;
 
   // 3-byte counter
-  r = id.toString(16);
+  let r = id.toString(16);
   while (r.length < 6)
     r = '0' + r;
 
@@ -138,7 +136,7 @@ function mapDesignation(value) {
   return value;
 }
 
-var tables = [
+const tables = [
   {
     name: 'manufacturer',
     model: schema.ManufacturerModel,
@@ -147,10 +145,9 @@ var tables = [
         name: /^alias[1-6]$/,
         field: 'aliases',
         mapper: function() {
-          var all = [],
-              i;
+          const all = [];
 
-          for (i = 0; i < arguments.length; i++) {
+          for (let i = 0; i < arguments.length; i++) {
             if (typeof arguments[i] == 'string' && arguments[i] !== '')
               all.push(arguments[i]);
           }
@@ -176,10 +173,9 @@ var tables = [
         name: /^test_/,
         field: 'aliases',
         mapper: function() {
-          var all = [],
-              i;
+          const all = [];
 
-          for (i = 0; i < arguments.length; i++) {
+          for (let i = 0; i < arguments.length; i++) {
             if (typeof arguments[i] == 'string' && arguments[i] !== '')
               all.push(arguments[i]);
           }
@@ -439,22 +435,21 @@ var tables = [
 ];
 
 function migrateTable(table, rows, fields, cb) {
-  var mappings = [], migrated = [],
-      model = table.model(mongoose),
-      column, mapping, field, output, found, inputs,
-      r, v, m, i, j;
+  const mappings = [],
+      migrated = [],
+      model = table.model(mongoose);
 
   console.log('* starting ' + table.name + '...');
 
   // get the set of column mappings
-  for (i = 0; i < fields.length; i++) {
-    column = fields[i].name;
+  for (let i = 0; i < fields.length; i++) {
+    const column = fields[i].name;
 
     // find appropriate mapping (optional)
-    mapping = undefined;
+    let mapping = undefined;
     if (table.columns) {
-      for (j = 0; j < table.columns.length; j++) {
-        m = table.columns[j];
+      for (let j = 0; j < table.columns.length; j++) {
+        const m = table.columns[j];
         if ((m.name instanceof RegExp && m.name.test(column)) || m.name === column) {
           if (mapping != null) {
             console.error('! column "' + table.name + '.' + column + '" matches multiple mappers');
@@ -469,6 +464,7 @@ function migrateTable(table, rows, fields, cb) {
 
     // create a mapping if necessary
     if (mapping == null) {
+      let field;
       if (column == 'created')
         field = 'createdAt';
       else if (column == 'updated')
@@ -494,8 +490,8 @@ function migrateTable(table, rows, fields, cb) {
 
     // handle duplicate column mappings
     if (mapping.name instanceof RegExp) {
-      found = undefined;
-      for (j = 0; j < mappings.length; j++) {
+      let found = undefined;
+      for (let j = 0; j < mappings.length; j++) {
         if (mappings[j].mapping == mapping) {
           found = mappings[j];
           break;
@@ -521,22 +517,22 @@ function migrateTable(table, rows, fields, cb) {
   }
 
   // migrate each row
-  for (r = 0; r < rows.length; r++) {
+  for (let r = 0; r < rows.length; r++) {
     // save the original ID
-    output = {
+    const output = {
       migratedId: rows[r].id
     };
 
     // map input columns
-    for (i = 0; i < mappings.length; i++) {
-      m = mappings[i];
+    for (let i = 0; i < mappings.length; i++) {
+      const m = mappings[i];
 
       // collect non-null column value(s)
-      inputs = [];
-      for (j = 0; j < m.inputs.length; j++) {
-        column = m.inputs[j];
+      const inputs = [];
+      for (let j = 0; j < m.inputs.length; j++) {
+        const column = m.inputs[j];
         if (Object.hasOwn(rows[r], column)) {
-          v = rows[r][column];
+          let v = rows[r][column];
           if (typeof v == 'string')
             v = v.trim();
           if (v != null && v !== '')
@@ -547,6 +543,7 @@ function migrateTable(table, rows, fields, cb) {
         continue;
 
       // extract the values
+      let v;
       if (m.mapper) {
          // apply custom mapper function
         v = m.mapper.apply(null, inputs);
@@ -588,9 +585,9 @@ function migrateTable(table, rows, fields, cb) {
   console.log('* creating ' + migrated.length + ' ' + model.modelName + ' documents...');
   model.create(migrated, function(err, results) {
     if (err) {
-      var fields;
+      let fields;
       if (err.errors && (fields = Object.keys(err.errors)).length > 0) {
-        for (var i = 0; i < fields.length; i++)
+        for (let i = 0; i < fields.length; i++)
           console.error('! save ' + fields[i] + ': ' + err.errors[fields[i]].message);
       } else {
         console.error('! ' + err.message || err);
@@ -605,10 +602,10 @@ function migrateTable(table, rows, fields, cb) {
   return true;
 }
 
-var mysqlConn;
+let mysqlConn;
 
 // open DBs
-var steps = [
+const steps = [
   function(cb) {
     mongoose.Promise = global.Promise;
     mongoose.connect('mongodb://localhost/thrustcurve', {
@@ -641,7 +638,7 @@ var steps = [
 // migrate each table
 tables.forEach(function(table) {
   steps.push(function(cb) {
-    var select = 'select * from ' + table.name;
+    let select = 'select * from ' + table.name;
     if (table.filter)
       select += ' where ' + table.filter;
     mysqlConn.query(select, function(err, rows, fields) {

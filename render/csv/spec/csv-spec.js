@@ -5,7 +5,7 @@ const units = require('../../../lib/units'),
 
 describe("csv", function() {
   describe("empty", function() {
-    var file;
+    let file;
     it("create", function() {
       file = new csv.File();
     });
@@ -14,7 +14,7 @@ describe("csv", function() {
     });
   });
   describe("header labels", function() {
-    var file;
+    let file;
     it("create", function() {
       file = new csv.File();
       file.colLabel("Name");
@@ -27,7 +27,7 @@ describe("csv", function() {
     });
   });
   describe("row-wise", function() {
-    var file;
+    let file;
     it("create", function() {
       file = new csv.File();
       file.row(["Name", "Age"]);
@@ -39,7 +39,7 @@ describe("csv", function() {
     });
   });
   describe("column-wise", function() {
-    var file;
+    let file;
     it("create", function() {
       file = new csv.File();
       file.col("Name");
@@ -59,7 +59,7 @@ describe("csv", function() {
     });
   });
   describe("numbers and units", function() {
-    var file;
+    let file;
     it("create", function() {
       file = new csv.File();
       file.row(["Name", "Age", "Speed"]);

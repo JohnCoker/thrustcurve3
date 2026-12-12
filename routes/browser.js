@@ -21,16 +21,16 @@ const browserPage = '/motors/browser.html';
 
 // https://bost.ocks.org/mike/shuffle/
 function shuffle(array) {
-  var m = array.length, t, i;
+  let m = array.length;
 
   // While there remain elements to shuffle…
   while (m) {
 
     // Pick a remaining element…
-    i = Math.floor(Math.random() * m--);
+    const i = Math.floor(Math.random() * m--);
 
     // And swap it with the current element.
-    t = array[m];
+    const t = array[m];
     array[m] = array[i];
     array[i] = t;
   }
@@ -45,12 +45,12 @@ const dimensions = [
     label: "Category",
     prop: "category",
     matchingValues: function(summary) {
-      var match = [],
-          yes, no, i, j;
+      const match = [];
 
-      for (j = 0; j < categories.length; j++) {
-        yes = no = 0;
-        for (i = 0; i < summary.impulseClasses.length; i++) {
+      for (let j = 0; j < categories.length; j++) {
+        let yes = 0;
+        let no = 0;
+        for (let i = 0; i < summary.impulseClasses.length; i++) {
           if (categories[j].regex.test(summary.impulseClasses[i]))
             yes++;
           else
@@ -62,10 +62,8 @@ const dimensions = [
       return match;
     },
     applySelection: function(all, query, v) {
-      var i;
-
       v = v.toLowerCase();
-      for (i = 0; i < categories.length; i++) {
+      for (let i = 0; i < categories.length; i++) {
         if (v == categories[i].label || v == categories[i].value) {
           query.impulseClass = categories[i].regex;
           return categories[i].label;
@@ -91,7 +89,7 @@ const dimensions = [
       return _.map(summary.manufacturers, function(m) { return { label: m.abbrev, value: m._id }; });
     },
     applySelection: function(all, query, v) {
-      var m = all.manufacturers.byId(v) || all.manufacturers.byName(v);
+      const m = all.manufacturers.byId(v) || all.manufacturers.byName(v);
       if (m) {
         query._manufacturer = m._id;
         return 'by ' + m.abbrev;
@@ -126,12 +124,12 @@ const dimensions = [
     prop: "burnTime",
     matchingValues: function(summary) {
       return _.map(summary.burnTimes, function(b) {
-        var group = metadata.burnTimeGroup(b);
+        const group = metadata.burnTimeGroup(b);
         return { label: group.label, value: group.nominal };
       });
     },
     applySelection: function(all, query, v) {
-      var group = metadata.burnTimeGroup(parseFloat(v));
+      const group = metadata.burnTimeGroup(parseFloat(v));
       if (group == null)
         return false;
 
@@ -164,9 +162,7 @@ const dimensions = [
 ];
 
 function applyQuery(allMotors, query, prop, value) {
-  var i;
-
-  for (i = 0; i < dimensions.length; i++) {
+  for (let i = 0; i < dimensions.length; i++) {
     if (dimensions[i].prop == prop)
       return dimensions[i].applySelection(allMotors, query, value);
   }
@@ -179,8 +175,9 @@ function applyQuery(allMotors, query, prop, value) {
 const MaxValues = 20;
 
 function renderLists(req, res, trail, match, motors) {
-  var lists = [],
-      values, base, next, i, j;
+  let lists = [],
+      base,
+      next;
 
   if (trail.length > 0) {
     base = trail[trail.length - 1].link;
@@ -190,10 +187,10 @@ function renderLists(req, res, trail, match, motors) {
     next = 1;
   }
 
-  for (i = 0; i < dimensions.length; i++) {
-    values = dimensions[i].matchingValues(match);
+  for (let i = 0; i < dimensions.length; i++) {
+    const values = dimensions[i].matchingValues(match);
     if (values && values.length > 1 && values.length <= MaxValues) {
-      for (j = 0; j < values.length; j++)
+      for (let j = 0; j < values.length; j++)
         values[j].link = base + '&' + next + dimensions[i].prop + '=' + encodeURIComponent(values[j].value);
       lists.push({
         label: dimensions[i].label,
@@ -208,7 +205,7 @@ function renderLists(req, res, trail, match, motors) {
   if (motors && motors.length > MaxValues)
     motors = undefined;
   if (motors && motors.length > 0) {
-    for (i = 0; i < motors.length; i++)
+    for (let i = 0; i < motors.length; i++)
       motors[i]._manufacturer = match.manufacturers.byId(motors[i]._manufacturer);
 
     if (motors.length < 2)
@@ -226,17 +223,21 @@ function renderLists(req, res, trail, match, motors) {
 
 router.get(browserPage, function(req, res, next) {
   metadata.get(req, function(caches) {
-    var params = Object.keys(req.query), advanced = false, criteria = 0,
-        query, trail, param, name, order, label, mfrs, i, j;
+    const params = Object.keys(req.query);
+    let advanced = false;
+    let criteria = 0;
+    let query;
+    let trail;
 
     // parse input parameters
     if (params.length > 0) {
       query = {};
       trail = [];
-      for (i = 0; i < params.length; i++) {
+      for (let i = 0; i < params.length; i++) {
         // extract next parameter, with optional order
-        param = name = params[i];
-        order = Infinity;
+        const param = params[i];
+        let name = params[i];
+        let order = Infinity;
         if (/^\d/.test(param)) {
           order = parseInt(param);
           name = param.replace(/^\d+/, '');
@@ -247,7 +248,7 @@ router.get(browserPage, function(req, res, next) {
         if (param == 'advanced')
           advanced = true;
         else {
-          label = applyQuery(caches.allMotors, query, name, req.query[param]);
+          const label = applyQuery(caches.allMotors, query, name, req.query[param]);
           if (label) {
             advanced = true;
             criteria++;
@@ -282,11 +283,11 @@ router.get(browserPage, function(req, res, next) {
               return a.prop - b.prop;
           });
         }
-        for (i = 1; i < trail.length; i++) {
+        for (let i = 1; i < trail.length; i++) {
           trail[i].order = i;
 
           trail[i].link = browserPage + '?advanced';
-          for (j = 0; j <= i; j++) {
+          for (let j = 0; j <= i; j++) {
 	    if (trail[j].prop)
               trail[i].link += '&' + trail[j].order + trail[j].prop + '=' + trail[j].value;
 	  }
@@ -309,8 +310,8 @@ router.get(browserPage, function(req, res, next) {
 
     } else {
       // render intro page
-      mfrs = [];
-      for (i = 0; i < caches.manufacturers.length; i++) {
+      const mfrs = [];
+      for (let i = 0; i < caches.manufacturers.length; i++) {
         if (caches.manufacturers[i].active)
           mfrs.push(caches.manufacturers[i]);
       }

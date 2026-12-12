@@ -13,7 +13,7 @@ const updateExpected = false;
 
 function get(path) {
   return new Promise((resolve, reject) => {
-    let req = http.request({
+    const req = http.request({
       host: 'localhost',
       port: process.env.PORT || 3000,
       path,
@@ -29,7 +29,7 @@ function get(path) {
 
 function post(path, body) {
   return new Promise((resolve, reject) => {
-    let req = http.request({
+    const req = http.request({
       host: 'localhost',
       port: process.env.PORT || 3000,
       method: 'POST',
@@ -54,7 +54,7 @@ describe("API v1", function() {
   beforeAll(function() {
     fs.accessSync(expectedDir);
 
-    var currentSpec;
+    let currentSpec;
     jasmine.getEnv().addReporter({
       specStarted: function(spec) {
         currentSpec = spec;
@@ -68,7 +68,7 @@ describe("API v1", function() {
       toBeExpected: function(util, customEqualityTesters) {
         return {
           compare: function(actual, regex, replace) {
-            let expectFile = currentSpec.fullName.replace(/^API v1 */i, '')
+            const expectFile = currentSpec.fullName.replace(/^API v1 */i, '')
                                         .replace(/ +JSON$/i, '.json')
                                         .replace(/ +XML$/i, '.xml')
                                         .replace(/ +legacy$/i, '-legacy.xml')
@@ -102,11 +102,11 @@ describe("API v1", function() {
               if (actual !== expected) {
                 const actualLines = actual.split(/\r?\n/);
                 const expectedLines = expected.split(/\r?\n/);
-                let max = Math.max(actualLines.length, expectedLines.length);
+                const max = Math.max(actualLines.length, expectedLines.length);
                 let diff = [ actual, expected ];
                 for (let i = 0; i < max; i++) {
-                  let actualLine = actualLines.length > i ? actualLines[i] : '';
-                  let expectedLine = expectedLines.length > i ? expectedLines[i] : '';
+                  const actualLine = actualLines.length > i ? actualLines[i] : '';
+                  const expectedLine = expectedLines.length > i ? expectedLines[i] : '';
                   if (actualLine != expectedLine) {
                     diff = [ '', '' ];
                     if (i > 0) {
@@ -212,8 +212,8 @@ describe("API v1", function() {
             if (actual == null) {
               count = 0;
             } else {
-              let global = match.global ? match : new RegExp(match, match.flags + 'g');
-              let a = actual.match(global);
+              const global = match.global ? match : new RegExp(match, match.flags + 'g');
+              const a = actual.match(global);
               count = a == null ? 0 : a.length;
             }
             if (count !== n) {
@@ -242,8 +242,8 @@ describe("API v1", function() {
             if (actual == null) {
               count = 0;
             } else {
-              let global = match.global ? match : new RegExp(match, match.flags + 'g');
-              let a = actual.match(global);
+              const global = match.global ? match : new RegExp(match, match.flags + 'g');
+              const a = actual.match(global);
               count = a == null ? 0 : a.length;
             }
             if (count < n) {
@@ -344,7 +344,7 @@ describe("API v1", function() {
         });
       });
       it("avail legacy", function(done) {
-        let body = `<metadata-request>
+        const body = `<metadata-request>
                      <availability>available</availability>
                     </metadata-request>`;
         post('/servlets/metadata', body).then(response => {
@@ -358,7 +358,7 @@ describe("API v1", function() {
         });
       });
       it("avail JSON", function(done) {
-        let body = '{ "availability": "available" }';
+        const body = '{ "availability": "available" }';
         post('/api/v1/metadata.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).not.toMatch(/Kosdon/);
@@ -370,7 +370,7 @@ describe("API v1", function() {
         });
       });
       it("avail XML", function(done) {
-        let body = `<metadata-request>
+        const body = `<metadata-request>
                      <availability>available</availability>
                     </metadata-request>`;
         post('/api/v1/metadata.xml', body).then(response => {
@@ -441,7 +441,7 @@ describe("API v1", function() {
     });
     describe("POST", function() {
       it("manufacturer legacy", function(done) {
-        let body = `<search-request>
+        const body = `<search-request>
                      <manufacturer>Estes</manufacturer>
                     </search-request>`;
         post('/servlets/search', body).then(response => {
@@ -458,7 +458,7 @@ describe("API v1", function() {
         });
       });
       it("manufacturer JSON", function(done) {
-        let body = '{ "manufacturer": "Estes" }';
+        const body = '{ "manufacturer": "Estes" }';
         post('/api/v1/search.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatch(/Estes/);
@@ -473,7 +473,7 @@ describe("API v1", function() {
         });
       });
       it("manufacturer XML", function(done) {
-        let body = `<search-request>
+        const body = `<search-request>
                      <manufacturer>Estes</manufacturer>
                     </search-request>`;
         post('/api/v1/search.xml', body).then(response => {
@@ -490,7 +490,7 @@ describe("API v1", function() {
         });
       });
       it("hasDataFiles JSON", function(done) {
-        let body = '{ "manufacturer": "Estes", "designation": "F50", "hasDataFiles": true }';
+        const body = '{ "manufacturer": "Estes", "designation": "F50", "hasDataFiles": true }';
         post('/api/v1/search.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatch(/"designation": *"F50"/);
@@ -504,7 +504,7 @@ describe("API v1", function() {
         });
       });
       it("noDataFiles JSON", function(done) {
-        let body = '{ "manufacturer": "Estes", "designation": "F26", "hasDataFiles": false }';
+        const body = '{ "manufacturer": "Estes", "designation": "F26", "hasDataFiles": false }';
         post('/api/v1/search.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatch(/"designation": *"F26"/);
@@ -518,7 +518,7 @@ describe("API v1", function() {
         });
       });
       it("hasDataFiles miss JSON", function(done) {
-        let body = '{ "manufacturer": "Estes", "designation": "F26", "hasDataFiles": true }';
+        const body = '{ "manufacturer": "Estes", "designation": "F26", "hasDataFiles": true }';
         post('/api/v1/search.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatch(/"matches": *0/);
@@ -531,7 +531,7 @@ describe("API v1", function() {
         });
       });
       it("noDataFiles miss JSON", function(done) {
-        let body = '{ "manufacturer": "Estes", "designation": "F50", "hasDataFiles": false }';
+        const body = '{ "manufacturer": "Estes", "designation": "F50", "hasDataFiles": false }';
         post('/api/v1/search.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatch(/"matches": *0/);
@@ -580,10 +580,9 @@ describe("API v1", function() {
       });
     });
     describe("POST", function() {
-      let legacyIds;
       beforeAll(function(done) {
         // make sure ID is mapped for legacy API
-        let body = `<search-request>
+        const body = `<search-request>
                      <manufacturer>AeroTech</manufacturer>
                      <impulseClass>K</impulseClass>
                      <diameter>54</diameter>
@@ -592,7 +591,7 @@ describe("API v1", function() {
           const matches = response.match(/<motor-id>\d+<\/motor-id>/g);
           if (matches == null)
             return done(new Error('Legacy search returned no motor-id elements; ensure test database is loaded with testdb.sh'));
-          legacyIds = matches.map(e => e.replace(/<motor-id>(\d+)<\/motor-id>/, "$1"));
+          const legacyIds = matches.map(e => e.replace(/<motor-id>(\d+)<\/motor-id>/, "$1"));
           legacyIds.sort((a, b) => parseInt(a) - parseInt(b));
           expect(legacyIds).toEqual(['301','306','326','344','346','358','359','486','494',
                                      '495','529','590','898','899','905','967','969','1034']);
@@ -600,7 +599,7 @@ describe("API v1", function() {
         });
       });
       it("motorId JSON", function(done) {
-        let body = '{ "motorId": "56a409280002310000000146" }';
+        const body = '{ "motorId": "56a409280002310000000146" }';
         post('/api/v1/download.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatchN(/"motorId": *"56a409280002310000000146"/, 2);
@@ -615,7 +614,7 @@ describe("API v1", function() {
         });
       });
       it("motor-id XML", function(done) {
-        let body = `<download-request>
+        const body = `<download-request>
                      <motor-id>56a409280002310000000146</motor-id>
                     </download-request>`;
         post('/api/v1/download.xml', body).then(response => {
@@ -632,7 +631,7 @@ describe("API v1", function() {
         });
       });
       it("motor-id legacy", function(done) {
-        let body = `<download-request>
+        const body = `<download-request>
                      <motor-id>326</motor-id>
                     </download-request>`;
         post('/servlets/download', body).then(response => {
@@ -650,7 +649,7 @@ describe("API v1", function() {
       });
 
       it("motorIds JSON", function(done) {
-        let body = '{ "motorIds": [ "56a409280002310000000146", "56a40928000231000000012d" ] }';
+        const body = '{ "motorIds": [ "56a409280002310000000146", "56a40928000231000000012d" ] }';
         post('/api/v1/download.json', body).then(response => {
           expect(response).toBeValidJSON();
           expect(response).toMatchN(/"motorId": *"56a40928000231000000012d"/, 2);
@@ -666,7 +665,7 @@ describe("API v1", function() {
         });
       });
       it("motor-ids XML", function(done) {
-        let body = `<download-request>
+        const body = `<download-request>
                      <motor-ids>
                       <id>56a40928000231000000012d</id>
                       <id>56a409280002310000000146</id>
@@ -687,7 +686,7 @@ describe("API v1", function() {
         });
       });
       it("motor-ids legacy", function(done) {
-        let body = `<download-request>
+        const body = `<download-request>
                      <motor-ids>
                       <id>301</id>
                       <id>326</id>
@@ -747,7 +746,7 @@ describe("API v1", function() {
     });
     describe("POST", function() {
       it("mine JSON", function(done) {
-        let body = `{
+        const body = `{
                       "username": "flier.fred@gmail.com",
                       "password": "secret"
                     }`;
@@ -766,7 +765,7 @@ describe("API v1", function() {
         });
       });
       it("mine XML", function(done) {
-        let body = `<getrockets-request>
+        const body = `<getrockets-request>
                      <username>flier.fred@gmail.com</username>
                      <password>secret</password>
                     </getrockets-request>`;
@@ -785,7 +784,7 @@ describe("API v1", function() {
         });
       });
       it("mine legacy", function(done) {
-        let body = `<getrockets-request>
+        const body = `<getrockets-request>
                      <username>flier.fred@gmail.com</username>
                      <password>secret</password>
                     </getrockets-request>`;
@@ -804,7 +803,7 @@ describe("API v1", function() {
         });
       });
       it("others JSON", function(done) {
-        let body = `{
+        const body = `{
                       "username": "flier.fred@gmail.com"
                     }`;
         post('/api/v1/getrockets.json', body).then(response => {
@@ -822,7 +821,7 @@ describe("API v1", function() {
         });
       });
       it("others XML", function(done) {
-        let body = `<getrockets-request>
+        const body = `<getrockets-request>
                      <username>flier.fred@gmail.com</username>
                     </getrockets-request>`;
         post('/api/v1/getrockets.xml', body).then(response => {
@@ -840,7 +839,7 @@ describe("API v1", function() {
         });
       });
       it("others legacy", function(done) {
-        let body = `<getrockets-request>
+        const body = `<getrockets-request>
                      <username>flier.fred@gmail.com</username>
                     </getrockets-request>`;
         post('/servlets/getrockets', body).then(response => {
@@ -1189,7 +1188,7 @@ describe("API v1", function() {
             expect(updated).toMatchN(/"status": *"updated"/, 1);
             expect(updated).not.toMatch(/"error":/);
 
-            let list = `{
+            const list = `{
                           "username": "flier.fred@gmail.com",
                           "password": "secret"
                         }`;
@@ -1274,7 +1273,7 @@ describe("API v1", function() {
             expect(updated).toMatchN(/<status>updated<\/status>/, 1);
             expect(updated).not.toMatch(/<error>/);
 
-            let list = `<getrockets-request>
+            const list = `<getrockets-request>
                           <username>flier.fred@gmail.com</username>
                           <password>secret</password>
                         </getrockets-request>`;

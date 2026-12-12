@@ -4,7 +4,7 @@
  */
 'use strict';
 
-var mongoose = require('mongoose'),
+const mongoose = require('mongoose'),
     schema = require('../schema');
 
 function motorUpdates(motors) {
@@ -33,8 +33,8 @@ function motorUpdates(motors) {
       seconds = adjustable(seconds, 6);
     seconds = seconds.filter((p, i) => seconds.indexOf(p) === i);
     seconds.sort((l, r) => {
-      let li = parseInt(l);
-      let ri = parseInt(r);
+      const li = parseInt(l);
+      const ri = parseInt(r);
       if (li >= 0 && ri >= 0)
         return li - ri;
       if (li >= 0)
@@ -43,7 +43,7 @@ function motorUpdates(motors) {
         return 0;
       return 1;
     });
-    let delays = seconds.join(",");
+    const delays = seconds.join(",");
     if (delays != motor.delays) {
       let s = `db.motors.updateOne({ _id: ObjectId("${motor._id}") }, { $set: { delays: "${seconds}" } })`;
       s += ' // ' + motor.designation + ' (' + motor.delays + ') ' + Math.round(motor.diameter * 1000) + 'mm';
@@ -53,13 +53,13 @@ function motorUpdates(motors) {
 }
 
 function adjustable(seconds, min) {
-  let remove = [2, 4, 6, 8];
-  let add = [];
+  const remove = [2, 4, 6, 8];
+  const add = [];
   seconds.forEach(d => {
-    let base = parseInt(d);
+    const base = parseInt(d);
     if (base > min) {
       remove.forEach(r => {
-        let s = base - r;
+        const s = base - r;
         if (s >= min && seconds.indexOf(s.toFixed()) < 0 && add.indexOf(s.toFixed()) < 0)
           add.push(s.toFixed());
       });

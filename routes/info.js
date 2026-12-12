@@ -4,11 +4,11 @@
  */
 'use strict';
 
-var express = require('express'),
+const express = require('express'),
     router = express.Router(),
     locals = require('./locals.js');
 
-var defaults = {
+const defaults = {
   layout: 'info',
 };
 
@@ -58,11 +58,9 @@ router.get('/glossary.shtml', function(req, res, next) {
   res.redirect(301, '/info/glossary.html');
 });
 
-router.get('/info/mobile.html', function(req, res, next) {
-  res.render('info/mobile', locals(req, defaults, 'Mobile App'));
-});
-router.get('/mobile.shtml', function(req, res, next) {
-  res.redirect(301, '/info/mobile.html');
+// linked from the mobile app
+router.get(['/info/mobile.html', '/mobile.shtml'], function(req, res, next) {
+  res.redirect(301, '/info/background.html');
 });
 
 router.get('/info/motorstats.html', function(req, res, next) {

@@ -14,7 +14,10 @@ module.exports = [
       'playwright-report/',
       'test-results/',
       'coverage/',
-      'public/**',
+      // un-ignoring a file only works if its directory is not ignored
+      'public/*',
+      '!public/javascripts/',
+      'public/javascripts/*',
       '!public/javascripts/main.js',
     ],
   },
@@ -27,6 +30,8 @@ module.exports = [
       globals: globals.node,
     },
     rules: {
+      'no-var': 'error',
+      'prefer-const': 'error',
       'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
       'no-prototype-builtins': 'warn',
       'prefer-object-has-own': 'warn',
@@ -45,7 +50,11 @@ module.exports = [
     files: ['public/javascripts/main.js'],
     languageOptions: {
       sourceType: 'script',
-      globals: { ...globals.browser, ...globals.jquery },
+      globals: { ...globals.browser, ...globals.jquery, _: 'readonly' },
+    },
+    rules: {
+      // top-level functions are called from the views
+      'no-unused-vars': ['warn', { vars: 'local', args: 'none', caughtErrors: 'none' }],
     },
   },
 ];

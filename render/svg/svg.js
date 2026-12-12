@@ -130,7 +130,7 @@ class Image {
   }
 
   get font() {
-    var s = '';
+    let s = '';
 
     if (this._fontStyle)
       s += this._fontStyle;
@@ -157,8 +157,6 @@ class Image {
   }
 
   set font(v) {
-    var match;
-
     if (v == null || v === '') {
       this._fontStyle = undefined;
       this._fontWeight = undefined;
@@ -168,7 +166,7 @@ class Image {
     }
 
     // strip off style prefix
-    match = /(normal|italic|oblique)/i.exec(v);
+    let match = /(normal|italic|oblique)/i.exec(v);
     if (match) {
       this._fontStyle = match[1];
       v = v.substring(match.index + match[1].length).trim();
@@ -278,9 +276,9 @@ class Image {
   }
 
   closePath() {
-    var i;
     if (this._path.length > 1) {
       // find prior moveTo
+      let i;
       for (i = this._path.length - 1; i > 0; i--) {
         if (this._path[i].c == 'm')
           break;
@@ -290,12 +288,11 @@ class Image {
   }
 
   stroke() {
-    var start, i;
-
-    start = 0;
+    let start = 0;
     while (start < this._path.length) {
       // draw next shape (up to next moveTo)
       this._text += this._indent + '<polyline points="';
+      let i;
       for (i = start; i < this._path.length && (i == start || this._path[i].c == 'l'); i++) {
         if (i > start)
           this._text += ' ';
@@ -316,12 +313,11 @@ class Image {
   }
 
   fill() {
-    var start, i;
-
-    start = 0;
+    let start = 0;
     while (start < this._path.length) {
       // draw next shape (up to next moveTo)
       this._text += this._indent + '<polyline points="';
+      let i;
       for (i = start; i < this._path.length && (i == start || this._path[i].c == 'l'); i++) {
         if (i > start)
           this._text += ' ';
@@ -382,7 +378,7 @@ class Image {
   }
 
   beginG(id, title, cls) {
-    var style;
+    let style;
     if (arguments.length == 1 && typeof arguments[0] == 'object') {
       id = arguments[0].id;
       title = arguments[0].title;

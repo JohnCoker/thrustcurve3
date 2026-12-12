@@ -70,14 +70,14 @@ function doEditMotorNote(req, res, note) {
 
 router.get('/notes/motor/:motorId/add.html', authenticated, function(req, res, next) {
   getMotor(req, res, motor => {
-    let note = new req.db.MotorNote({ _motor: motor, _contributor: req.user });
+    const note = new req.db.MotorNote({ _motor: motor, _contributor: req.user });
     doEditMotorNote(req, res, note);
   });
 });
 
 function redirectToMotor(req, res, motor) {
   metadata.get(req, cache => {
-    let mfr = cache.manufacturers.byId(motor._manufacturer);
+    const mfr = cache.manufacturers.byId(motor._manufacturer);
     res.redirect(303, req.helpers.motorLink(mfr, motor) + '#notes');
   });
 }
@@ -91,7 +91,7 @@ router.post('/notes/motor/:motorId/add.html', authenticated, verified, function(
     if (content != null)
       content = content.trim();
 
-    let note = new req.db.MotorNote({
+    const note = new req.db.MotorNote({
       _motor: motor,
       _contributor: req.user,
       subject,
@@ -213,7 +213,7 @@ function doEditSimfileNote(req, res, note) {
 
 router.get('/notes/simfile/:fileId/add.html', authenticated, function(req, res, next) {
   getSimfile(req, res, simfile => {
-    let note = new req.db.SimFileNote({ _simFile: simfile, _contributor: req.user });
+    const note = new req.db.SimFileNote({ _simFile: simfile, _contributor: req.user });
     doEditSimfileNote(req, res, note);
   });
 });
@@ -231,7 +231,7 @@ router.post('/notes/simfile/:fileId/add.html', authenticated, verified, function
     if (content != null)
       content = content.trim();
 
-    let note = new req.db.SimFileNote({
+    const note = new req.db.SimFileNote({
       _simFile: simfile,
       _contributor: req.user,
       subject,

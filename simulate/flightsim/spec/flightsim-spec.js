@@ -1,6 +1,6 @@
 "use strict";
 
-var errors = require("../../../lib/errors"),
+const errors = require("../../../lib/errors"),
     analyze = require("../../analyze"),
     parsers = require("../../parsers"),
     flightsim = require("..");
@@ -8,14 +8,14 @@ var errors = require("../../../lib/errors"),
 describe("flightsim", function() {
   describe("params", function() {
     it("DefaultConditions", function() {
-      var conds = flightsim.DefaultConditions;
+      const conds = flightsim.DefaultConditions;
       expect(conds).toBeDefined();
       expect(conds.temp).toBeCloseTo(20, 3);
       expect(conds.baseAlt).toBeCloseTo(0, 3);
     });
     describe("calculateParams", function() {
       it("MSL, 20℃", function() {
-        var params;
+        let params;
         expect(function() {
           params = flightsim.calculateParams(0, 20);
         }).not.toThrow();
@@ -24,7 +24,7 @@ describe("flightsim", function() {
         expect(params.rho).toBeCloseTo(flightsim.RhoMSL, 3);
       });
       it("Black Rock", function() {
-        var params;
+        let params;
         expect(function() {
           params = flightsim.calculateParams(1207, 25);
         }).not.toThrow();
@@ -49,57 +49,57 @@ describe("flightsim", function() {
 
   describe("motorInitialMass", function() {
     it("both", function() {
-      var m = {
+      const m = {
         totalWeight: 0.1,
         propellantWeight: 0.04
       };
       expect(flightsim.motorInitialMass(m)).toBe(0.1);
     });
     it("total only", function() {
-      var m = {
+      const m = {
         totalWeight: 0.1
       };
       expect(flightsim.motorInitialMass(m)).toBe(0.1);
     });
     it("propellant only", function() {
-      var m = {
+      const m = {
         propellantWeight: 0.04
       };
       expect(flightsim.motorInitialMass(m)).toBeCloseTo(0.08, 4);
     });
     it("neither", function() {
-      var m = {};
+      const m = {};
       expect(flightsim.motorInitialMass(m)).toBe(0.0);
     });
   });
   describe("motorBurnoutMass", function() {
     it("both", function() {
-      var m = {
+      const m = {
         totalWeight: 0.1,
         propellantWeight: 0.04
       };
       expect(flightsim.motorBurnoutMass(m)).toBeCloseTo(0.06, 4);
     });
     it("total only", function() {
-      var m = {
+      const m = {
         totalWeight: 0.1
       };
       expect(flightsim.motorBurnoutMass(m)).toBeCloseTo(0.05, 4);
     });
     it("propellant only", function() {
-      var m = {
+      const m = {
         propellantWeight: 0.04
       };
       expect(flightsim.motorBurnoutMass(m)).toBeCloseTo(0.04, 4);
     });
     it("neither", function() {
-      var m = {};
+      const m = {};
       expect(flightsim.motorBurnoutMass(m)).toBe(0.0);
     });
   });
 
   describe("Generic Rocket on M1939", function() {
-    var rocket, motor, data;
+    let rocket;
     it("rocket", function() {
       rocket = {
         bodyDiameter: 6.2,
@@ -111,6 +111,7 @@ describe("flightsim", function() {
         guideLengthUnit: 'ft'
       };
     });
+    let motor;
     it("motor", function() {
       motor = {
         designation: 'M1939W',
@@ -121,8 +122,9 @@ describe("flightsim", function() {
         propellantWeight: 5.719,
       };
     });
+    let data;
     it("simfile", function() {
-      var simfile = {
+      const simfile = {
         format: 'RockSim',
         data: '<engine-database>\n' +
               '<engine-list>\n' +
@@ -148,7 +150,7 @@ describe("flightsim", function() {
       };
       data = parsers.parseData(simfile.format, simfile.data, errors.print);
       expect(data).toBeDefined();
-      var stats = analyze.stats(data, errors.print);
+      const stats = analyze.stats(data, errors.print);
       expect(stats).toBeDefined();
       expect(stats.pointCount).toBe(13);
       expect(stats.maxThrust).toBeCloseTo(2084.2, 1);
@@ -158,7 +160,7 @@ describe("flightsim", function() {
       expect(stats.burnTime).toBeCloseTo(6.5, 1);
     });
     describe("simulation, standard params", function() {
-      var result;
+      let result;
       it("simulateRocket", function() {
         expect(function() {
           result = flightsim.simulateRocket(rocket, motor, data, errors.print);
@@ -197,7 +199,7 @@ describe("flightsim", function() {
         baseAlt: 1207,
         stableVel: 20,
       };
-      var result;
+      let result;
       it("simulateRocket", function() {
         expect(function() {
           result = flightsim.simulateRocket(rocket, motor, data, conditions, errors.print);

@@ -22,8 +22,6 @@ class Worksheet {
   }
 
   setCell(r, c, cell) {
-    var ref;
-
     if (this._range.s.r > r)
       this._range.s.r = r;
     if (this._range.s.c > c)
@@ -33,7 +31,7 @@ class Worksheet {
     if (this._range.e.c < c)
       this._range.e.c = c;
 
-    ref = xlsx.utils.encode_cell({ c: c, r: r });
+    const ref = xlsx.utils.encode_cell({ c: c, r: r });
     this._cells[ref] = cell;
   }
 
@@ -60,21 +58,20 @@ class Worksheet {
   }
 
   setNumber(r, c, v, d) {
-    var f, s, i;
-
     if (typeof v != 'number' || isNaN(v))
       return;
 
     if (typeof d != 'number')
       d = 4;
-    f = v.toFixed(Math.abs(d));
+    let f = v.toFixed(Math.abs(d));
+    let s;
     if (d < 0)
       f = f.replace(/0+$/, '').replace(/\.$/, '');
     else {
       s = { numFmt: '0' };
       if (d > 0) {
         s.numFmt += '.';
-        for (i = 0; i < d; i++)
+        for (let i = 0; i < d; i++)
           s.numFmt += '0';
       }
     }
@@ -105,7 +102,7 @@ class Worksheet {
   }
 
   setColWidths() {
-    var a, i;
+    let a;
 
     if (arguments.length === 1 && Array.isArray(arguments[0]))
       a = arguments[0];
@@ -113,7 +110,7 @@ class Worksheet {
       a = arguments;
 
     this._widths = [];
-    for (i = 0; i < a.length; i++)
+    for (let i = 0; i < a.length; i++)
       this._widths.push({ wch: a[i] });
   }
 
@@ -153,14 +150,12 @@ class Workbook {
   }
 
   produce() {
-    var wb, n, i;
-
-    wb = {
+    const wb = {
       SheetNames: [],
       Sheets: {}
     };
-    for (i = 0; i < this._sheets.length; i++) {
-      n = this._sheets[i].name;
+    for (let i = 0; i < this._sheets.length; i++) {
+      const n = this._sheets[i].name;
       wb.SheetNames[i] = n;
       wb.Sheets[n] = this._sheets[i].produce();
     }

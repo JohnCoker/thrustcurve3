@@ -1,5 +1,6 @@
-import { expect, Page } from '@playwright/test';
-import { editorReady, followMotorsLink, G75JandC6, login, openMenu, openRocketComplete, Samples, test } from './helpers';
+import { expect, APIRequestContext, Page } from '@playwright/test';
+import { editorReady, expectValues, followMotorsLink, G75JandC6, lastEmail, login, openMenu, openRocketComplete, Samples, test } from './helpers';
+import { isDesignHeld } from './records';
 
 /**
  * E2E tests for ThrustCurve, translated from Selenium IDE (ThrustCurve.side).
@@ -26,6 +27,72 @@ function projectName(what: string) {
 function designFileName(rocketName: string) {
   return `${rocketName.toLowerCase().replaceAll(' ', '-')}.ork`;
 }
+
+/** Send the registration form. The captcha comes from another site, so this cannot be done from the page. */
+async function registerAccount(request: APIRequestContext, email: string, captcha: string) {
+  const response = await request.post('/mystuff/register.html', { form: {
+    name: 'ZZ e2e Account', email, password: 'first', password2: 'first', 'g-recaptcha-response': captcha } });
+  return { path: new URL(response.url()).pathname, text: await response.text() };
+}
+
+test.describe('account', () => {
+  test('register, verify the email address and reset the password', async ({ page, newEmail }) => {
+    const email = await newEmail('zz.e2e');
+    const { request } = page;
+    const register = (answer: string) => registerAccount(request, email, answer);
+    const postNote = async () => {
+      const response = await request.post(`/notes/motor/${Samples.C6}/add.html`, {
+        form: { subject: 'ZZ e2e', content: 'not saved', preview: 'true' } });
+      return new URL(response.url()).pathname;
+    };
+
+    expect((await register('robot')).text).toContain('Please solve the captcha.');
+    // registering also logs in
+    expect((await register('human')).path).toBe('/mystuff/profile.html');
+    expect((await register('human')).text).toContain('Email address already registered.');
+
+    // only a verified account can post notes
+    expect(await postNote()).toBe('/mystuff/profile.html');
+    await page.goto('/mystuff/verify.html?t=wrong');
+    await expect(page.getByText('Email verification link expired.')).toBeVisible();
+    await expect(page.getByText(`Email sent to ${email}`)).toBeVisible();
+    const verification = await lastEmail(email);
+    expect(verification.subject).toBe('ThrustCurve.org email verification');
+    await page.goto(verification.path);
+    await expect(page).toHaveURL(/\/mystuff\/profile\.html$/);
+    expect(await postNote()).toBe(`/notes/motor/${Samples.C6}/add.html`);
+
+    await page.goto('/mystuff/logout.html');
+    await page.goto('/mystuff/forgotpasswd.html');
+    const forgot = page.locator('form[name="forgot"]');
+    await forgot.locator('input[name="username"]').fill(email);
+    await forgot.getByRole('button', { name: 'Reset' }).click();
+    await expect(page.getByText(`Email sent to ${email}`)).toBeVisible();
+    const reset = await lastEmail(email);
+    expect(reset.subject).toBe('ThrustCurve.org password reset');
+    await page.goto(reset.path);
+    await page.locator('input[name="password"]').fill('secret');
+    await page.locator('input[name="password2"]').fill('secret');
+    await page.locator('input[name="password2"]').press('Enter');
+    await expect(page).toHaveURL(/\/mystuff\/profile\.html$/);
+
+    // the link works only once, and the new password replaced the old
+    await page.goto('/mystuff/logout.html');
+    await page.goto(reset.path);
+    await expect(page.getByText('Password reset link expired.')).toBeVisible();
+    await login(page, email);
+  });
+
+  test('email that cannot be sent gives an error page', async ({ page, newEmail }) => {
+    const email = await newEmail('undeliverable');
+    await registerAccount(page.request, email, 'human');
+    for (const response of [await page.request.get('/mystuff/verify.html'),
+                            await page.request.post('/mystuff/forgotpasswd.html', { form: { username: email } })]) {
+      expect(response.status()).toBe(500);
+      expect(await response.text()).toContain('Email Error');
+    }
+  });
+});
 
 test.describe('index', () => {
   test('homepage navigation and quick search', async ({ page }) => {
@@ -80,10 +147,24 @@ test.describe('search', () => {
     await searchForm.locator('button[type="submit"]').click();
     await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
     await expect(page.locator('#result-list_info')).toBeVisible();
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'A10' }).click();
     await expect(page).toHaveTitle(/Estes A10 • ThrustCurve/);
     await expect(page.locator('.img > img')).toBeVisible();
+  });
+
+  test('search results have the right values in the preferred units', async ({ page }) => {
+    const cells = page.locator('#result-list tbody tr', { has: page.getByRole('link', { name: 'C6', exact: true }) }).locator('td');
+    const openResults = () => page.goto('/motors/search.html?manufacturer=Estes&availability=all');
+
+    await openResults();
+    await expect(cells).toHaveText(['C6', 'Estes', 'single-use', '18 mm', '70 mm', '8.8 Ns', '4.7 N', '14.1 N', '1.9 s', '']);
+
+    // Fred prefers inches for lengths, but motor diameters are always in millimeters
+    await login(page, 'flier.fred@gmail.com');
+    await openResults();
+    await expect(cells).toHaveText(['C6', 'Estes', 'single-use', '18 mm', '2.76 in', '8.8 Ns', '4.7 N', '14.1 N', '1.9 s', '']);
   });
 
   test('search by type and impulse class with compare', async ({ page }) => {
@@ -92,11 +173,14 @@ test.describe('search', () => {
     await searchForm.locator('select[name="type"]').selectOption({ label: 'single-use' });
     await searchForm.locator('select[name="impulseClass"]').selectOption({ label: 'C' });
     await searchForm.locator('button[type="submit"]').click();
+    await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
+    await expectValues(page);
 
     await page.locator('#select-all').check();
     await page.locator('#compare').click();
 
     await expect(page.getByRole('link', { name: 'C11' })).toHaveText('C11');
+    await expectValues(page);
   });
 
   test('search by manufacturer and flame color', async ({ page }) => {
@@ -108,6 +192,8 @@ test.describe('search', () => {
 
     await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
     await expect(page.locator('#result-list_info')).toContainText(/11 entries/);
+    // some of these have no maximum thrust
+    await expectValues(page, ['#result-list Max Thr']);
     await expect(page.getByRole('link', { name: 'G76G' })).toBeVisible();
   });
 
@@ -121,6 +207,7 @@ test.describe('search', () => {
 
     await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
     await expect(page.locator('#result-list_info')).toContainText(/20 entries/);
+    await expectValues(page);
     await expect(page.locator('.odd').first().locator('td').first()).toHaveText('E11J');
   });
 
@@ -463,15 +550,18 @@ test.describe('guide', () => {
     await expect(page.getByRole('link', { name: 'C11' })).toHaveText('C11');
     await expect(page.locator('.odd').first().locator('.visible-md')).toHaveText('Estes');
     await expect(page.locator('.odd').first()).toContainText('10:1');
+    await expectValues(page);
 
     await page.locator('.odd').first().locator('.fa').click();
     await expect(page.locator('.form-group').nth(2).locator('.form-control-static')).toContainText('good');
     await expect(page.getByRole('link', { name: 'Estes C11' })).toHaveText('Estes C11');
     await expect(page.locator('.form-group').nth(1).locator('.form-control-static')).toContainText('24 mm MMT');
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'complete results' }).click();
     await expect(page).toHaveTitle(/Motor Guide Complete Results • ThrustCurve/);
     await expect(page.getByText('slow off guide').first()).toBeVisible();
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'summary results' }).click();
     await page.locator('#result-list_filter input').fill('F24');
@@ -499,6 +589,7 @@ test.describe('guide', () => {
       await expect(page.locator('#result-list tbody tr').nth(1)).toBeVisible();
       await expect(page.locator('#result-list th', { hasText: 'Diam.' })).toHaveCount(columns);
       await expect(page.locator('#result-list th', { hasText: 'Apogee' })).toHaveClass(/sorting_asc/);
+      await expectValues(page);
     }
   });
 
@@ -525,6 +616,7 @@ test.describe('guide', () => {
     await page.getByRole('link', { name: 'Rockets', exact: true }).click();
     await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
     await expect(page.getByRole('link', { name: 'Alpha III' })).toHaveText('Alpha III');
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'Alpha III' }).click();
     await expect(page).toHaveTitle(/Alpha III • ThrustCurve/);
@@ -550,6 +642,7 @@ test.describe('guide', () => {
 
     await page.locator('select[name="result-list_length"]').selectOption({ label: 'all' });
     await expect(page.locator('#result-list_info')).toContainText(/12 of 12 entries/);
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'D21T' }).click();
     await expect(page).toHaveTitle(/AeroTech D21T • ThrustCurve/);
@@ -633,6 +726,7 @@ test.describe('browser', () => {
     await expect(page.getByRole('link', { name: 'F22J' })).toHaveText('F22J');
     await expect(page.getByRole('link', { name: 'F16-RCJ' })).toHaveText('F16-RCJ');
     await expect(page.locator('#motor-list .odd').first().locator('td').nth(1)).toHaveText('AeroTech');
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'F22J' }).click();
     await expect(page).toHaveTitle(/AeroTech F22J • ThrustCurve/);
@@ -648,6 +742,7 @@ test.describe('browser', () => {
     await expect(page.locator('.trail .current')).toContainText(/3\s*s burn time/);
     await expect(page.getByRole('heading', { name: 'Matching Motors' })).toHaveText('Matching Motors');
     await expect(page.getByRole('link', { name: 'F25W' })).toHaveText('F25W');
+    await expectValues(page);
 
     await page.getByRole('link', { name: 'F25W' }).click();
     await expect(page).toHaveTitle(/AeroTech F25W • ThrustCurve/);
@@ -725,6 +820,16 @@ async function submitRocket(page: Page) {
   await page.locator('form[name="edit-rocket"] button[type="submit"]').click();
 }
 
+/** Delete the rocket whose page is open, and check that it is no longer listed. */
+async function deleteRocket(page: Page, name: string) {
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('link', { name: 'delete it entirely' }).click();
+  // also waits for the whole page, since the rocket is not listed in part of one either
+  await page.waitForURL(/\/mystuff\/rockets\.html\?result=deleted/);
+  await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
+  await expect(page.getByRole('link', { name })).toHaveCount(0);
+}
+
 test.describe('mystuff', () => {
   test.beforeEach(async ({ page }) => {
     await login(page, 'flier.fred@gmail.com');
@@ -744,8 +849,13 @@ test.describe('mystuff', () => {
       await expect(page).toHaveTitle(/Favorite Motors • ThrustCurve/);
       await expect(favorites.getByRole('link', { name: designation, exact: true })).toBeVisible();
 
-      await favorites.locator('tr', { has: page.getByRole('link', { name: designation, exact: true }) })
-                     .locator('a.favorite[title="remove favorite"]').click();
+      await Promise.all([
+        page.waitForResponse(/\/mystuff\/removefavorite\.html/),
+        favorites.locator('tr', { has: page.getByRole('link', { name: designation, exact: true }) })
+                 .locator('a.favorite[title="remove favorite"]').click(),
+      ]);
+      // the link returns to this same page, so load it again to be sure this is not the old one, or only part of the new one
+      await page.goto('/mystuff/favorites.html');
       await expect(page).toHaveTitle(/Favorite Motors • ThrustCurve/);
       await expect(favorites.getByRole('link', { name: designation, exact: true })).toHaveCount(0);
     } finally {
@@ -844,10 +954,7 @@ test.describe('mystuff', () => {
       await expect(page.locator('.form-group', { hasText: 'Stability (dry)' })).toHaveCount(0);
       await expect(page.locator('.stability-missing')).toContainText('Enter its CP');
 
-      page.once('dialog', (dialog) => dialog.accept());
-      await page.getByRole('link', { name: 'delete it entirely' }).click();
-      await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
-      await expect(page.getByRole('link', { name })).toHaveCount(0);
+      await deleteRocket(page, name);
       rocketUrl = undefined;
     } finally {
       if (rocketUrl)
@@ -872,9 +979,7 @@ test.describe('mystuff', () => {
       await expect(labeledValue(page, 'MMT Diameter')).toHaveText(/24\s*mm/);
       await expect(labeledValue(page, 'Adapters')).toHaveText(/18\s*mm/);
 
-      page.once('dialog', (dialog) => dialog.accept());
-      await page.getByRole('link', { name: 'delete it entirely' }).click();
-      await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
+      await deleteRocket(page, name);
       rocketUrl = undefined;
     } finally {
       if (rocketUrl)
@@ -925,10 +1030,7 @@ test.describe('mystuff', () => {
       await expect(page).toHaveURL(/\?result=saved/);
       await expect(labeledValue(page, 'Max Motor Len')).toHaveText(/^3\.0*\s*in/);
 
-      page.once('dialog', (dialog) => dialog.accept());
-      await page.getByRole('link', { name: 'delete it entirely' }).click();
-      await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
-      await expect(page.getByRole('link', { name })).toHaveCount(0);
+      await deleteRocket(page, name);
       rocketUrl = undefined;
     } finally {
       if (rocketUrl)
@@ -960,9 +1062,13 @@ test.describe('mystuff', () => {
       const form = page.locator('form[name="edit-rocket"]');
       await expect(form.locator('input[name="name"]')).toHaveValue(name);
       await expect(form.locator('input[name="weight"]')).toHaveValue('');
+      const token = await form.locator('input[name="designImport"]').inputValue();
+      expect(await isDesignHeld(token)).toBe(true);
       await form.locator('input[name="weight"]').fill('4');
       await submitRocket(page);
       await page.waitForURL(RocketPage);
+      // the site does not wait for this before it responds
+      await expect.poll(() => isDesignHeld(token), 'design file still held').toBe(false);
 
       await expect(page).toHaveTitle(new RegExp(`${name} • ThrustCurve`));
       rocketUrl = page.url();
@@ -971,10 +1077,7 @@ test.describe('mystuff', () => {
       await expect(page.getByRole('link', { name: fileName })).toBeVisible();
       await expectDesignDownload(page, fileName);
 
-      page.once('dialog', (dialog) => dialog.accept());
-      await page.getByRole('link', { name: 'delete it entirely' }).click();
-      await expect(page).toHaveTitle(/My Rockets • ThrustCurve/);
-      await expect(page.getByRole('link', { name })).toHaveCount(0);
+      await deleteRocket(page, name);
       rocketUrl = undefined;
     } finally {
       if (rocketUrl)

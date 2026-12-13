@@ -1,8 +1,13 @@
 #!/bin/sh
 
+dir=$(cd "$(dirname "$0")" && pwd)
+
 export MONGODB_URI='mongodb://127.0.0.1/test'
 export NODE_ENV="test"
 # the tests expect design files to be read locally, without MMRocket Sim;
 # run bin/www to try uploads with MMRSIM_API_KEY set
 unset MMRSIM_API_KEY
-exec $(dirname $0)/www
+# never a real key, since email goes to a stand-in (as does the captcha)
+export SENDGRID_API_KEY='SG.test'
+support="$dir/../spec/support"
+exec node -r "$support/uncaught.js" -r "$support/standins.js" -r "$support/faults.js" "$dir/www"

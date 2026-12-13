@@ -22,7 +22,7 @@ const UrlRegex = /^(?:(?:https?):\/\/)(?:\S+(?::\S*)?@)?(?:(?!(?:10|127)(?:\.\d{
 // http://www.regular-expressions.info/email.html
 const EmailRegex = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 
-const MotorNameRegex = /^1\/[248]A(0\.)?[1-9]|[A-Z][1-9][0-9]*$/;
+const MotorNameRegex = /^((1\/[248])?A0\.[1-9]|1\/[248]A[1-9]|[A-Z][1-9][0-9]*)$/;
 const MotorDesignationRegex = /^[A-Z0-9_./-]+$/;
 
 const MotorTypeEnum = ['SU', 'reload', 'hybrid'];
@@ -879,7 +879,7 @@ module.exports = {
   EmailRegex: EmailRegex,
 
   /**
-   * A regex that matches valid motor common names (G100, M1939, etc).
+   * A regex that matches valid motor common names (G100, M1939, 1/2A3, A0.8, etc).
    * @member {regex}
    */
   MotorNameRegex: MotorNameRegex,

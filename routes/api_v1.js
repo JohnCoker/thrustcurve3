@@ -22,6 +22,7 @@ const express = require('express'),
       data = require('../render/data'),
       api1 = require('../lib/api'),
       httpCache = require('../lib/cache'),
+      context = require('../lib/context'),
       { sameId } = require('../lib/ids');
 
 require('body-parser-xml')(bodyParser);
@@ -46,12 +47,14 @@ router.all(APIPrefix + '*', function(req, res, next) {
   res.header('Access-Control-Allow-Headers', 'Content-Type');
   res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE');
   res.header('Access-Control-Allow-Credentials', 'true');
+  req.success = cb => success(req, res, cb);
   next();
 });
 router.all(LegacyPrefix + '*', function(req, res, next) {
   // simpler CORS support for legacy endpoints
   res.header('Access-Control-Allow-Origin', '*');
   req.isLegacy = true;
+  req.success = cb => success(req, res, cb);
   next();
 });
 
@@ -72,6 +75,7 @@ function sendError(req, res, error, status) {
 
   let body;
   if (/.json$/.test(req.path)) {
+    res.type('json');
     body = JSON.stringify({ error: msg }, undefined, 2);
   } else if (req.isLegacy || /.xml$/.test(req.path)) {
     let root;
@@ -82,21 +86,34 @@ function sendError(req, res, error, status) {
     const format = new data.XMLFormat();
     format.root(root);
     format.element('error', msg);
-    format.send(res, true);
+    res.type(format.type());
+    body = format.toString();
   } else {
     body = msg;
   }
 
   res.status(status)
+     .set('X-Robots-Tag', 'noindex')
      .send(body);
 }
 
+/*
+ * The API's version of req.success, which reports errors in the format of the response.
+ */
 function success(req, res, cb) {
+  const store = context.getStore();
   return function(err, result) {
-    if (err)
-      sendError(req, res, err);
-    else
-      cb(result);
+    context.run(store, function() {
+      if (err) {
+        sendError(req, res, err);
+        return;
+      }
+      try {
+        cb(result);
+      } catch (e) {
+        sendError(req, res, e);
+      }
+    });
   };
 }
 
@@ -428,7 +445,7 @@ function doDownload(req, res, format) {
       wantData = true;
       wantSamples = true;
     } else {
-      errs.error(errors.INVALID_QUERY, 'Invalid data value "{1}".', data);
+      errs(errors.INVALID_QUERY, 'Invalid data value "{1}".', data);
     }
   }
 

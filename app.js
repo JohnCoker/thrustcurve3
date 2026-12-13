@@ -23,6 +23,7 @@ const process = require('process'),
       compression = require('compression'),
       config = require('./config/server.js'),
       schema = require('./database/schema'),
+      startup = require('./database/startup'),
       crawlers = require('./lib/crawlers'),
       helpers = require('./lib/helpers'),
       context = require('./lib/context'),
@@ -42,32 +43,7 @@ mongoose.connect(config.mongoUrl, {
     process.exit(1);
   }
 
-  // clean up old motor guide results (older than 60 days)
-  if (db && db.GuideResult) {
-    const before = new Date();
-    before.setDate(before.getDate() - 60);
-    before.setHours(0);
-    before.setMinutes(0);
-    before.setSeconds(0);
-    db.GuideResult.deleteMany({ updatedAt: { $lt: before }}, function(err, _result) {
-      if (err)
-        console.error('unable to delete old guide results', err);
-    });
-  }
-
-  // clean up old motor view records (older than a year)
-  if (db && db.MotorView) {
-    const before = new Date();
-    before.setDate(before.getDate() - 365);
-    before.setDate(1);
-    before.setHours(0);
-    before.setMinutes(0);
-    before.setSeconds(0);
-    db.MotorView.deleteMany({ updatedAt: { $lt: before }}, function(err, _result) {
-      if (err)
-        console.error('unable to delete old motor views', err);
-    });
-  }
+  startup.removeOldRecords(db).catch(err => console.error(err));
 });
 
 // site routes grouped by area
@@ -176,9 +152,7 @@ app.use(session({
   })
 }));
 mongoose.connection.once('open', function() {
-  // TTL index that connect-mongo would otherwise create with deprecated ensureIndex
-  mongoose.connection.collection('sessions')
-    .createIndex({ expires: 1 }, { expireAfterSeconds: 0 })
+  startup.expireSessions(mongoose.connection)
     .catch(err => console.error('unable to create sessions index', err));
 });
 app.use(passport.initialize());

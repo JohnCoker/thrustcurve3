@@ -1,9 +1,9 @@
 import { expect, Locator } from '@playwright/test';
-import { expectFitsScreen, G75JandC6, login, openPage, runGuide, Samples, test } from './helpers';
+import { expectFitsScreen, expectValues, G75JandC6, login, openPage, runGuide, Samples, test } from './helpers';
 
 /**
  * Checks that pages fit phone and tablet screens, since a table that is too wide puts its last columns,
- * often the links and check boxes, out of sight, and that tables show the right columns at each size.
+ * often the links and check boxes, out of sight, and that tables show the right columns at each size, all filled in.
  */
 
 const MotorBrowser = '/motors/browser.html?class=F&burnTime=3';
@@ -92,11 +92,13 @@ interface Columns {
 const Widths: Record<keyof Columns, number> = { phone: 375, tablet: 800, desktop: 1233 };
 
 async function expectColumns(table: Locator, columns: Columns) {
+  await expect(table.locator('tbody tr')).not.toHaveCount(0);
   for (const size of Object.keys(Widths) as (keyof Columns)[]) {
     await table.page().setViewportSize({ width: Widths[size], height: 872 });
     const visible = await table.locator('thead th:visible').evaluateAll(headings => headings.map(th =>
       th.textContent!.trim() || (th.querySelector('input') ? '[select]' : '[details]')));
     expect(visible, `${size} columns`).toEqual(columns[size]);
+    await expectValues(table.page());
   }
 }
 

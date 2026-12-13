@@ -1,4 +1,7 @@
+import fs from 'fs';
+import path from 'path';
 import { MongoClient, ObjectId, Db } from 'mongodb';
+import { DELETED_USER_EMAIL } from '../../lib/contributors';
 import { openRocketComplete } from './helpers';
 
 /** IDs of the temporary records, all distinct from anything in the sample database. */
@@ -13,11 +16,16 @@ export const Temp = {
   simFile: 'e2e000000000000000000007',
   spamFile: 'e2e00000000000000000000d',
   rocket: 'e2e000000000000000000008',
+  /** has a RASAero design file, which names motors as their data files do */
+  rasaeroRocket: 'e2e00000000000000000000f',
   cert: 'e2e000000000000000000009',
   manufacturer: 'e2e00000000000000000000a',
   certOrg: 'e2e00000000000000000000b',
   motor: 'e2e00000000000000000000c',
 };
+
+/** Row ID of the temporary rocket in the old site's database. */
+export const OldRocketId = 999998;
 
 /** Login names of the temporary accounts; the password is the same as for the other test users. */
 export const TempEmail = {
@@ -26,14 +34,40 @@ export const TempEmail = {
   spammer: 'smoke.spammer@example.com',
 };
 
+const designSamples = path.join(__dirname, '../../simulate/designfiles/spec/samples');
+
 /** Run with the database that bin/www-test uses. */
-async function withDatabase(run: (db: Db) => Promise<void>) {
+async function withDatabase<T>(run: (db: Db) => Promise<T>) {
   const client = await MongoClient.connect('mongodb://127.0.0.1/test');
   try {
-    await run(client.db());
+    return await run(client.db());
   } finally {
     await client.close();
   }
+}
+
+/** Remove an account that a test registered, which has nothing else of its own. */
+export function removeAccount(email: string) {
+  return withDatabase(async db => {
+    await db.collection('contributors').deleteOne({ email });
+  });
+}
+
+/** Whether the site still holds the uploaded design file that the add rocket form names with this token. */
+export function isDesignHeld(token: string) {
+  return withDatabase(async db => await db.collection('rocketimports').findOne({ token }) != null);
+}
+
+/** Remove the saved rankings of popular motors, so the site calculates the day's again. */
+export function removeRankings() {
+  return withDatabase(async db => {
+    await db.collection('motorrankings').deleteMany({});
+  });
+}
+
+/** Indexes of the collection where the site keeps sessions. */
+export function sessionIndexes() {
+  return withDatabase(db => db.collection('sessions').indexes());
 }
 
 const removeNamed = (db: Db, name: string) => db.collection(name).deleteMany({ abbrev: /^SmokeTest/ });
@@ -56,7 +90,7 @@ async function remove(db: Db) {
   ]);
 
   // the site adds this account when the first one is deleted, and the sample database does not have it
-  const deletedUser = await db.collection('contributors').findOne({ email: 'deleted@thrustcurve.org' });
+  const deletedUser = await db.collection('contributors').findOne({ email: DELETED_USER_EMAIL });
   if (deletedUser != null) {
     const owned = await Promise.all(['motornotes', 'simfilenotes', 'simfiles', 'motorcerts'].map(name =>
       db.collection(name).findOne({ _contributor: deletedUser._id })));
@@ -124,11 +158,15 @@ export function insertRecords() {
     ]);
     await db.collection('simfilenotes').insertMany([Temp.simFileNote, Temp.keptNote].map(hex => (
       { _id: id(hex), ...mine, ...note, _simFile: simFile._id })));
-    await db.collection('rockets').insertOne({
-      ...await sample('rockets', { name: 'Versatile' }), ...mine, _id: id(Temp.rocket), name: 'SmokeTest', public: false,
-      designFile: { name: 'rocket.ork', format: 'OpenRocket', mimeType: 'application/x-openrocket',
-                    content: Buffer.from(openRocketComplete('SmokeTest')) },
-    });
+    const rocket = { ...await sample('rockets', { name: 'Versatile' }), ...mine, name: 'SmokeTest', public: false };
+    await db.collection('rockets').insertMany([
+      { ...rocket, _id: id(Temp.rocket), migratedId: OldRocketId,
+        designFile: { name: 'rocket.ork', format: 'OpenRocket', mimeType: 'application/x-openrocket',
+                      content: Buffer.from(openRocketComplete('SmokeTest')) } },
+      { ...rocket, _id: id(Temp.rasaeroRocket),
+        designFile: { name: 'rocket.CDX1', format: 'RASAero II', mimeType: 'application/xml',
+                      content: fs.readFileSync(path.join(designSamples, 'IonDrive.CDX1')) } },
+    ]);
 
     const named = { ...dates, name: 'SmokeTest', abbrev: 'SmokeTest', aliases: [], active: false };
     await db.collection('manufacturers').insertOne({ _id: id(Temp.manufacturer), ...named });

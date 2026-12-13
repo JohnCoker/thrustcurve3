@@ -16,10 +16,11 @@ export default defineConfig({
       ? { PLAYWRIGHT_BROWSERS_PATH: path.join(process.env.HOME, 'Library/Caches/ms-playwright') }
       : undefined,
   testDir: './spec/web',
+  globalSetup: './spec/web/uncaught.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 2 : undefined,
   reporter: 'html',
   use: {
     baseURL: 'http://localhost:3000',
@@ -30,5 +31,13 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: desktopViewport } },
     { name: 'mobile-chrome', use: { ...devices['Pixel 7'] } },
     { name: 'mobile-safari', use: { ...devices['iPhone 15'] } },
+    // alone and one at a time, since requests that share a load of the motor caches all fail if it does
+    {
+      name: 'failures',
+      use: { ...devices['Desktop Chrome'], viewport: desktopViewport },
+      grep: /@failures/,
+      workers: 1,
+      dependencies: ['chromium', 'webkit', 'mobile-chrome', 'mobile-safari'],
+    },
   ],
 });

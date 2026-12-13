@@ -1,14 +1,17 @@
-import { expect, APIRequestContext, Page } from '@playwright/test';
+import { expect, APIRequestContext, APIResponse, Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
-import { login, openPage, Samples, test } from './helpers';
-import { Temp, TempEmail, insertRecords, removeRecords } from './records';
+import { DELETED_USER_EMAIL } from '../../lib/contributors';
+import { expectValues, login, openPage, openRocketComplete, Samples, test } from './helpers';
+import { OldRocketId, Temp, TempEmail, insertRecords, removeRankings, removeRecords, sessionIndexes } from './records';
 
 /**
  * Requests every route on the site, pages, downloads, forms and API, and checks that each
  * responds properly. The results themselves are left to more specific tests.
  * Those are plain HTTP requests, so the pages that only show something are also opened in the browser,
  * which fails the test if their scripts do.
+ * The failures project repeats the tests tagged for it, with each request's database operations failing in turn,
+ * which has to give an error page. It runs alone; see playwright.config.ts.
  * The last test fails if a route is added without being listed here.
  */
 
@@ -17,8 +20,12 @@ const Motor = Samples.G75J,
       OtherMotor = Samples.C6,
       SimFile = '56a409280002e90000000005',
       MotorNote = '56a409280003e70000000008',
+      RockSimFile = '56a409280002e9000000036d',
+      /** has no data files */
+      MotorWithoutData = '56a409280002310000000346',
       SimFileNote = '56a4092800049f0000000007',
       Contributor = '56a409280004bb0000000001',
+      Estes = '56a4092800050d0000000007',
       Fred = '5f70fe6be645437e11edd06a',
       Rocket = Samples.AlphaIII,
       RocketWithAdapters = Samples.Versatile;
@@ -50,6 +57,10 @@ interface Load {
   contains?: string;
   /** expected status, default 200 */
   status?: number;
+  /** fields that have no value on this page in particular */
+  missing?: string[];
+  /** why this cannot be sent again after a database operation fails */
+  onlyOnce?: string;
 }
 
 const redirect = (path: string, to: string): Load => ({ path, to });
@@ -91,6 +102,7 @@ const visitorLoads: Load[] = [
   redirect('/manufacturers.shtml', '/manufacturers/'),
   redirect('/manufacturers.shtml?id=7', '/manufacturers/Estes/details.html'),
   ...pages('/contributors/', `/contributors/${Contributor}/`, `/contributors/${Fred}/rockets/${Rocket}`),
+  { path: `/contributors/${Fred}/`, contains: 'Versatile' },
   redirect('/contribsearch.jsp', '/contributors/'),
   redirect('/contribsearch.jsp?id=1', `/contributors/${Contributor}/`),
 
@@ -141,6 +153,13 @@ const visitorLoads: Load[] = [
   download('/outbox/set/Estes.eng', /^text\/plain/),
   download('/outbox/set/Estes.rse', XML),
   redirect(`/outbox/remove/${SimFile}/`, '/outbox/'),
+  // with a RockSim file only, so there is nothing for RASP
+  redirect(`/outbox/add/${RockSimFile}/`, '/outbox/'),
+  download('/outbox/download/motors.rse', XML),
+  ...fails(404, '/outbox/download/motors.eng'),
+  redirect('/outbox/clear', '/outbox/'),
+  // a file that no longer exists
+  redirect(`/outbox/add/${Motor}/`, '/outbox/'),
   redirect('/outbox/clear', '/outbox/'),
 
   ...pages('/admin/propellants/', '/admin/cases/'),
@@ -166,26 +185,36 @@ const visitorLoads: Load[] = [
       '1propellant=Blackjack', '1case=RMS-29/180', '1class=G&2type=reload&3diameter=0.029', 'unknown=1']
     .map(query => ({ path: `/motors/browser.html?${query}` })),
   ...pages('/motors/compare.html', '/motors/compare.html?motors=21,100', `/motors/compare.html?motors=${Motor},21`,
-           `/motors/merge.html?motors=${Motor}`, `/motors/guide.html?rocket=${Rocket}`, `/simfiles/*/dataerrors.html`,
-           '/contributors/unknown/', `/contributors/${Motor}/`),
+           `/motors/merge.html?motors=${Motor}`, `/motors/guide.html?rocket=${Rocket}`, `/simfiles/*/dataerrors.html`),
+  ...['diameter=none', 'diameter=18&diameter=none', 'length=none', 'length=70&length=none', 'avgThrust=5&avgThrust=none']
+    .map(query => ({ path: `/motors/search.html?${query}`, contains: 'Search Results' })),
+  { path: `/motors/merge.html?submit=true&motors=${Motor}&motors=${MotorWithoutData}`, contains: 'No simulator file for H200S.' },
+  ...pages('/manufacturers/Estes/details.html?unavailable=true', `/motors/guide.html?rocket=${Motor}`),
   ...['thrust', 'burn'].map(stat => download(`/motors/AeroTech/G75J/compare.svg?stat=${stat}`, SVG)),
   download('/motors/guiderockets.html?name=Alpha', ANY),
   download(`/simfiles/${SimFile}/graph.svg?width=300&height=200&unit=lbf`, SVG),
+  download(`/simfiles/${SimFile}/graph.svg?unit=N`, SVG),
+  { path: '/graphs/simfile5.png', type: SVG, to: `/simfiles/${SimFile}/graph.svg` },
   redirect('/cgi-bin/search.pl?manufacturer=Estes&class=C&diameter=18', '/motors/search.html'),
   redirect('/guidepage.jsp?id=1', '/motors/guide.html'),
 
   // records that do not exist, and invalid requests
   ...fails(404, '/unknown.html', `/simfiles/${Motor}/`, '/simfiles/unknown/', '/simfiles/unknown/graph.svg',
-           '/graphs/simfileunknown.png', '/motors/AeroTech/G75J/compare.svg', '/motors/AeroTech/G75J/compare.svg?stat=unknown',
+           '/graphs/simfileunknown.png', '/graphs/simfile999999.png', '/simfilesearch.jsp?id=999999',
+           `/motors/Unknown/C6/rocket/${Rocket}/design`, `/motors/Estes/Unknown/rocket/${Rocket}/design`, '/motors/AeroTech/G75J/compare.svg', '/motors/AeroTech/G75J/compare.svg?stat=unknown',
            // too few motors with a value
            '/motors/AeroTech/G75J/compare.svg?stat=isp',
            '/motors/cert/unknown/cert.pdf', `/motors/cert/${Motor}/cert.pdf`, '/motors/merged/unknown/curve.svg',
            '/motors/AeroTech/G75J/rocket/unknown/design', `/motors/AeroTech/G75J/rocket/${Rocket}/design`,
            '/mystuff/rocket/unknown/design/rocket.ork', `/mystuff/rocket/${Rocket}/design/rocket.ork`,
            `/motors/guide/${Motor}/summary.html`, `/motors/guide/${GuideId}/details/${Contributor}`,
-           `/motors/guide/${GuideId}/compare/${OtherMotor}/unknown.svg`, '/outbox/download/motors.eng',
+           `/motors/guide/${GuideId}/compare/${OtherMotor}/unknown.svg`, `/motors/guide/${GuideId}/compare/${OtherMotor}/max-altitude.svg`, '/outbox/download/motors.eng',
            '/outbox/download/motors.unknown', '/outbox/set/Estes.unknown', '/outbox/set/Unknown.eng'),
-  ...fails(400, '/motors/compare-impulseBurnTime.svg', '/motors/compare-impulseAvgThrust.svg', '/motors/compare-thrustCurve.svg'),
+  ...fails(400, '/motors/compare-impulseBurnTime.svg', '/motors/compare-impulseAvgThrust.svg', '/motors/compare-thrustCurve.svg',
+           '/motors/Kosdon/H200S/thrustcurve.svg', '/motors/%E0%A4%A/C6/'),
+  redirect('/manufacturers.shtml?id=999999', '/manufacturers/'),
+  redirect('/contribsearch.jsp?id=999999', '/contributors/'),
+  redirect('/motorsearch.jsp?id=999999', '/motors/search.html'),
   // motors over the limit are ignored
   { path: `/motors/compare.html?${motorsQuery(100)}&motors=${OtherMotor}`, contains: 'You need at least two motors to compare.' },
   { path: `/motors/merge.html?${motorsQuery(101)}`, contains: 'You selected 100 motors to merge.' },
@@ -194,6 +223,7 @@ const visitorLoads: Load[] = [
   redirect('/motors/Unknown/C6/', '/motors/search.html'),
   redirect('/manufacturers/Unknown/details.html', '/manufacturers/'),
   redirect('/manufacturers/Unknown/motors.html', '/manufacturers/'),
+  ...['unknown', Motor].map(id => ({ path: `/contributors/${id}/`, to: '/contributors/', contains: 'Contributor not found' })),
   redirect(`/contributors/${Fred}/rockets/${Motor}`, '/contributors/'),
   redirect('/contributors/unknown/rockets/unknown', '/contributors/'),
   redirect('/motors/guide/unknown/summary.html', '/motors/guide.html'),
@@ -210,10 +240,13 @@ const visitorLoads: Load[] = [
   post('/motors/merge.html', { motors: Contributor }),
   post('/motors/guide.html', {}),
   post('/motors/guide.html', { rocket: Contributor }),
-  post('/motors/guide.html', { rocket: RocketWithAdapters, class: 'C', type: 'SU', manufacturer: '56a4092800050d0000000007' },
+  post('/motors/guide.html', { rocket: RocketWithAdapters, class: 'C', type: 'SU', manufacturer: Estes },
+       /^\/motors\/guide\/[0-9a-f]{24}\/summary\.html$/),
+  post('/motors/guide.html', { rocket: RocketWithAdapters, classes: 'C', types: 'SU', manufacturers: Estes },
        /^\/motors\/guide\/[0-9a-f]{24}\/summary\.html$/),
   post('/mystuff/login.html', { username: 'nobody@example.com', password: 'wrong' }),
-  // stops short of the captcha, which another site checks
+  { path: '/mystuff/register.html', form: { name: 'Smoke Test', email: DELETED_USER_EMAIL, password: '1234', password2: '1234' }, contains: 'address is reserved' },
+  // invalid, so no account is added
   post('/mystuff/register.html', { name: '', email: '', password: '' }),
   post('/mystuff/register.html', { name: 'Smoke Test', email: 'smoke@example.com', password: 'one', password2: 'two' }),
   // an address without an account, so nothing is sent
@@ -236,6 +269,10 @@ const apiLoads: Load[] = [
     download(`/api/v1/download.${format}?motorId=${Motor}&data=samples`, ANY),
     download(`/api/v1/getrockets.${format}?username=flier.fred@gmail.com`, ANY),
     { path: `/api/v1/getrockets.${format}`, status: 401 },
+    { path: `/api/v1/getrockets.${format}?username=nobody@example.com`, status: 401 },
+    download(`/api/v1/metadata.${format}?availability=available`, ANY),
+    { path: `/api/v1/search.${format}?manufacturer=Unknown`, status: 400 },
+    { path: `/api/v1/download.${format}?motorId=${Motor}&data=unknown`, status: 400 },
     { path: `/api/v1/motorguide.${format}`, status: 400 },
   ]),
   ...[['metadata', { manufacturer: 'Estes' }],
@@ -277,7 +314,10 @@ const flierLoads: Load[] = [
            '/notes/motor/unknown/add.html', '/notes/motor/unknown/edit.html', `/notes/motor/${Motor}/edit.html`,
            '/notes/simfile/unknown/add.html', '/notes/simfile/unknown/edit.html', `/notes/simfile/${Motor}/edit.html`,
            `/simfiles/${SimFile}/create.html`, `/simfiles/${Motor}/edit.html`, `/simfiles/${Motor}/delete.html`),
+  ...fails(404, '/simfiles/unknown/edit.html', '/simfiles/unknown/delete.html'),
+  { path: `/simfiles/${Motor}/edit.html`, form: {}, status: 404 },
   // someone else's records
+  { path: `/simfiles/${SimFile}/edit.html`, form: {}, status: 403 },
   ...fails(403, '/admin/certorgs/', `/simfiles/${SimFile}/delete.html`),
   ...fails(401, `/notes/motor/${MotorNote}/delete.html`, `/notes/simfile/${SimFileNote}/delete.html`),
   // the address has not been verified
@@ -287,7 +327,8 @@ const flierLoads: Load[] = [
 ];
 
 const adminLoads: Load[] = [
-  ...pages('/admin/certorgs/', '/admin/certorgs/new', '/admin/certorgs/56a409280002f60000000001',
+  { path: '/admin/certorgs/new', missing: ['Motors'] },
+  ...pages('/admin/certorgs/', '/admin/certorgs/56a409280002f60000000001',
            '/admin/certdocs/', '/admin/notes/', '/admin/contributors/delete.html',
            '/manufacturers/Estes/edit.html', '/motors/Estes/C6/edit.html', '/motors/Estes/C6/addcert.html',
            `/notes/motor/${MotorNote}/edit.html`, `/notes/simfile/${SimFileNote}/edit.html`,
@@ -321,6 +362,11 @@ const accountLoads: Load[] = [
   ...pages(`/mystuff/rocket/${Temp.rocket}/`, rocketEdit, `/mystuff/rocket/${Temp.rocket}/copy.html`),
   download(`/mystuff/rocket/${Temp.rocket}/design/rocket.ork`, ANY),
   download(`/motors/Estes/C6/rocket/${Temp.rocket}/design`, ANY),
+  // the maker is "Estes" in the motor's data file, and would be "ES" without one
+  { path: `/motors/Estes/C6/rocket/${Temp.rasaeroRocket}/design`, type: ANY, contains: 'C6  (Estes)</SustainerEngine>' },
+  redirect(`/updaterocket.jsp?id=${OldRocketId}`, rocketEdit),
+  { path: '/mystuff/publicrockets.html?name=Alpha', contains: 'Flier Fred' },
+  { path: '/mystuff/delete.html', contains: '1 data files will be kept' },
 
   // profile and preferences
   post('/mystuff/preferences.html', { defaultUnits: 'in/oz', lengthUnit: 'in', chooseTypes: 'SU', tablePageLen: '50' }),
@@ -332,6 +378,7 @@ const accountLoads: Load[] = [
   post('/mystuff/profile.html', { organization: '', website: '' }),
   post('/mystuff/profile.html', {}),
   post('/mystuff/profile.html', { email: 'flier.fred@gmail.com' }),
+  { path: '/mystuff/profile.html', form: { email: DELETED_USER_EMAIL }, contains: 'address is reserved' },
   post('/mystuff/profile.html', { email: 'changed.' + TempEmail.account, showEmail: 'on' }),
   // with the right token nothing is sent
   redirect('/mystuff/verify.html?t=smoke-verify', '/mystuff/profile.html'),
@@ -339,20 +386,27 @@ const accountLoads: Load[] = [
   // favorites
   post('/mystuff/addfavorite.html', { motor: Motor }, '/mystuff/favorites.html'),
   redirect(`/mystuff/addfavorite.html?motor=${Motor}`, '/mystuff/favorites.html'),
+  { path: motorPage, contains: 'title="remove favorite"' },
   post('/motors/guide.html', { rocket: Temp.rocket, favoriteMotors: 'on' }, /^\/motors\/guide/),
   post('/mystuff/removefavorite.html', { motor: Motor }, '/mystuff/favorites.html'),
 
   // rockets
   { path: '/mystuff/rockets.html', multipart: { other: '1' } },
   { path: '/mystuff/rockets.html', multipart: { file: { name: 'bad.ork', mimeType: 'text/plain', buffer: Buffer.from('bad') } } },
+  { path: '/mystuff/rockets.html', contains: 'larger than 5 MB',
+    multipart: { file: { name: 'big.ork', mimeType: 'text/plain', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) } } },
+  { path: '/mystuff/rockets.html', contains: 'Add Rocket',
+    multipart: { file: { name: 'good.ork', mimeType: 'text/plain', buffer: Buffer.from(openRocketComplete('SmokeTest')) } } },
   post('/mystuff/rocket/new/edit.html', { name: '', website: 'invalid' }),
+  { path: '/mystuff/rocket/new/edit.html', form: { ...rocketForm, designImport: 'unknown' }, contains: 'no longer held' },
   post('/mystuff/rocket/new/edit.html', rocketForm, /^\/mystuff\/rocket\/[0-9a-f]{24}\/$/),
   post(rocketEdit, { ...rocketForm, name: 'SmokeTest changed', comments: 'changed' }, `/mystuff/rocket/${Temp.rocket}/`),
   post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, { mmtDiameter: 'none' }, rocketEdit),
   post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, adapterForm, rocketEdit),
   post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, { ...adapterForm, index: '0', weight: '6' }, rocketEdit),
   post(`/mystuff/rocket/${Temp.rocket}/adapter.html`, { index: '0', remove: '1' }, rocketEdit),
-  post('/mystuff/rocket/unknown/adapter.html', adapterForm, '/mystuff/rockets.html'),
+  ...['unknown', Motor].map(id => post(`/mystuff/rocket/${id}/adapter.html`, adapterForm, '/mystuff/rockets.html')),
+  post(rocketEdit, { comments: '' }, `/mystuff/rocket/${Temp.rocket}/`),
   { path: '/api/v1/saverockets.json', type: JSON_TYPE, data: { username: 'changed.' + TempEmail.account, password: 'secret', rockets: [guideRocket] } },
   redirect(`/mystuff/rocket/${Temp.rocket}/delete.html`, '/mystuff/rockets.html'),
 
@@ -362,7 +416,7 @@ const accountLoads: Load[] = [
     ...[`/notes/${kind}/${parent}/add.html`, `/notes/${kind}/${note}/edit.html`].flatMap(path => [
       post(path, { subject: ' ', content: '' }),
       post(path, { subject: 'smoke', content: 'smoke', preview: 'true' }),
-      post(path, { subject: 'smoke', content: 'smoke' }, page),
+      { ...post(path, { subject: 'smoke', content: `saved by ${path}` }, page), contains: `saved by ${path}` },
     ]),
     { path: page },
     { path: '/admin/notes/' },
@@ -376,7 +430,7 @@ const accountLoads: Load[] = [
   // the author has permissions
   { path: `/admin/notes/simfile/${Temp.keptNote}/spam`, form: {}, status: 403 },
   // the spammer's account goes, but the data file stays usable
-  { path: `/admin/notes/motor/${Temp.spamNote}/spam`, form: {}, type: ANY },
+  { path: `/admin/notes/motor/${Temp.spamNote}/spam`, form: {}, type: ANY, onlyOnce: 'the note goes before the account' },
   ...pages(`/simfiles/${Temp.spamFile}/`),
   post(`/simfiles/${Temp.spamFile}/edit.html`, {}),
 
@@ -388,12 +442,12 @@ const accountLoads: Load[] = [
   redirect(`/simfiles/${Temp.simFile}/delete.html`, '/motors/Estes/1%2F2A6/'),
 
   // manufacturers, certification organizations and propellants
-  post(manufacturerEdit, { website: 'http://example.com/', aliases: 'SmokeOne, SmokeTwo' }),
+  { ...post(manufacturerEdit, { website: 'http://example.com/', aliases: 'SmokeOne, SmokeTwo' }), contains: 'value="SmokeOne,SmokeTwo"' },
   post(manufacturerEdit, { active: 'on' }),
   post(manufacturerEdit, {}),
   post(manufacturerEdit, {}),
   post('/manufacturers/new/edit.html', { name: 'SmokeTest New', abbrev: 'SmokeTestNew' }, /^\/manufacturers\/[0-9a-f]{24}\/edit\.html$/),
-  post(certOrgEdit, { website: 'http://example.com/', aliases: 'SmokeOne, SmokeTwo' }),
+  { ...post(certOrgEdit, { website: 'http://example.com/', aliases: 'SmokeOne, SmokeTwo' }), contains: 'value="SmokeOne,SmokeTwo"' },
   post(certOrgEdit, { active: 'on' }),
   post(certOrgEdit, {}),
   post('/admin/certorgs/new', { name: 'SmokeTest Org', abbrev: 'SmokeTestOrg' }, /^\/admin\/certorgs\/[0-9a-f]{24}$/),
@@ -420,13 +474,18 @@ const accountLoads: Load[] = [
   post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: SimFile }, '/motors/search.html'),
   // now the only sparky motor, and a search with one result goes to it
   ...['true', 'sparky'].map(value => redirect(`/motors/search.html?sparky=${value}&availability=all`, '/motors/SmokeTest/C6-NEW/')),
-  ...pages('/motors/SmokeTest/C6-SMOKE/', '/manufacturers/SmokeTest/details.html'),
+  { path: '/api/v1/search.json?sparky=true', type: JSON_TYPE, contains: 'C6-NEW' },
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, _relatedMfr: Estes }),
+  { path: '/motors/SmokeTest/C6-SMOKE/', contains: 'Estes Industries</a>' },
+  { path: '/motors/search.html?mfr=SmokeTest&availability=all', contains: 'C6-SMOKE' },
+  ...pages('/manufacturers/SmokeTest/details.html'),
   { path: '/motors/SmokeTest/C6-SMOKE/addcert.html', multipart: { certOrg: 'unknown' } },
   { path: '/motors/SmokeTest/C6-SMOKE/addcert.html', multipart: { certOrg: '56a409280002f60000000001', certDate: '2020-01-02', file: pdf },
     to: '/motors/SmokeTest/C6-SMOKE/cert.html' },
 
   // deleting other accounts
   post(accountDelete, { email: 'invalid' }),
+  { path: accountDelete, form: { email: DELETED_USER_EMAIL }, contains: 'cannot be deleted' },
   post(accountDelete, { email: 'changed.' + TempEmail.account }),
   post(accountDelete, { email: TempEmail.closed }),
   post(accountDelete, { email: TempEmail.closed, confirmEmail: 'wrong@example.com' }),
@@ -459,13 +518,129 @@ const exactly = (text: string) => new RegExp('^' + text.replace(/[.*+?^${}()|[\]
 const resolve = (url: string, ids: Record<string, string>) =>
   Object.entries(ids).reduce((u, [name, id]) => u.replace(name, id), url);
 
+/** Status when one of these operations fails, if not 500. */
+const statusOnFailure: Record<string, number> = {
+  // reported as an invalid rocket
+  'API Rocket.save': 400,
+};
+
+/**
+ * Operations that each test has to make fail in the failures project, by model. Without this, the project would
+ * pass if spec/support/faults.js no longer reached some of them, such as after upgrading Mongoose.
+ */
+const operationsToFail: Record<string, Record<string, string>> = {
+  'pages for visitors': {
+    Contributor: 'find findOne',
+    GuideResult: 'findOne save',
+    Manufacturer: 'find findOne',
+    Motor: 'countDocuments find findOne populate',
+    MotorCert: 'countDocuments find findOne',
+    MotorNote: 'find',
+    MotorView: 'save',
+    PropellantInfo: 'find',
+    Rocket: 'find findOne',
+    SimFile: 'cursor distinct find findOne populate',
+    SimFileNote: 'find',
+  },
+  'pages for a logged-in flier': {
+    FavoriteMotor: 'find',
+    Manufacturer: 'findOne',
+    Motor: 'find findOne',
+    MotorCert: 'countDocuments',
+    MotorNote: 'countDocuments findOne',
+    MotorView: 'find',
+    Rocket: 'countDocuments deleteMany find findOne',
+    SimFile: 'countDocuments find findOne',
+    SimFileNote: 'countDocuments findOne',
+  },
+  'pages for an administrator': {
+    CertOrg: 'find findOne',
+    Manufacturer: 'find findOne',
+    Motor: 'countDocuments findOne populate',
+    MotorCert: 'countDocuments',
+    MotorNote: 'find findOne',
+    SimFile: 'findOne',
+    SimFileNote: 'find findOne',
+  },
+  API: {
+    Contributor: 'findOne',
+    IntIdMap: 'find findOne',
+    Motor: 'countDocuments find',
+    Rocket: 'find',
+    SimFile: 'find',
+  },
+  'pages and forms that change data': {
+    CertOrg: 'find findOne save',
+    Contributor: 'deleteOne find findOne save',
+    FavoriteMotor: 'deleteMany find findOne save',
+    GuideResult: 'deleteMany findOne save',
+    Manufacturer: 'find findOne save',
+    Motor: 'countDocuments find findOne populate save',
+    MotorCert: 'countDocuments find findOne save updateMany',
+    MotorNote: 'countDocuments deleteOne find findOne save updateMany updateOne',
+    MotorView: 'save updateMany',
+    PropellantInfo: 'deleteMany find findOneAndUpdate',
+    Rocket: 'countDocuments deleteMany find findOne save',
+    RocketImport: 'save',
+    SimFile: 'countDocuments deleteOne find findOne populate save updateMany',
+    SimFileNote: 'countDocuments deleteOne find findOne save updateMany updateOne',
+  },
+  'popular motors': {
+    Motor: 'cursor find',
+    MotorRanking: 'findOne save',
+    MotorView: 'cursor findOne',
+  },
+};
+
+/** Operations that have failed so far in the current test. */
+const failedOperations = new Set<string>();
+
+/** Only counts views for the popular motors, so the page works without it. */
+const OptionalOperation = 'MotorView.save';
+
+/**
+ * Send a request and return the response, in the failures project only once each database operation it makes has
+ * failed in turn.
+ * Redirects are followed separately, so that a form that was saved is not sent again.
+ */
+async function sendWithFailures(request: APIRequestContext, load: Load, url: string) {
+  const { form, multipart, data } = load;
+  const send = (headers: Record<string, string>) => isPost(load)
+    ? request.post(url, { form, multipart, data, headers, maxRedirects: 0 })
+    : request.get(url, { headers, maxRedirects: 0 });
+  if (test.info().project.name !== 'failures' || load.onlyOnce != null)
+    return follow(await send({}));
+
+  for (let nth = 1; ; nth++) {
+    const response = await send({ 'x-fail-query': String(nth) });
+    const operation = response.headers()['x-failed-query'];
+    if (operation == null)
+      return follow(response);
+    failedOperations.add(operation);
+    const what = `when ${operation} (operation ${nth}) fails in ${url}`;
+    const isAPI = /^\/(api|servlets)\//.test(url);
+    if (operation === OptionalOperation) {
+      expect.soft(response.status(), `status ${what}`).toBeLessThan(400);
+      continue;
+    }
+    expect.soft(response.status(), `status ${what}`).toBe(statusOnFailure[`${isAPI ? 'API ' : ''}${operation}`] ?? 500);
+    expect.soft(await response.text(), `text ${what}`).toContain('Injected database failure');
+    if (isAPI)
+      expect.soft(response.headers()['content-type'], `type ${what}`).toMatch(/\.json/.test(url) ? JSON_TYPE : XML);
+  }
+
+  async function follow(response: APIResponse) {
+    const { location } = response.headers();
+    return location == null ? response : request.get(new URL(location, response.url()).href);
+  }
+}
+
 /** Load in order, since some pages depend on the session, reporting every failure rather than just the first. */
 async function loadAll(request: APIRequestContext, loads: Load[], ids: Record<string, string> = {}) {
   for (const load of loads) {
     const url = resolve(load.path, ids);
     await test.step(url, async () => {
-      const { form, multipart, data } = load;
-      const response = isPost(load) ? await request.post(url, { form, multipart, data }) : await request.get(url);
+      const response = await sendWithFailures(request, load, url);
       const status = load.status ?? 200;
       expect.soft(response.status(), `status of ${url}`).toBe(status);
       expect.soft(new URL(response.url()).pathname, `final path of ${url}`)
@@ -483,12 +658,31 @@ async function loadAll(request: APIRequestContext, loads: Load[], ids: Record<st
   }
 }
 
-/** Open the pages among these in the browser, to run their scripts. */
+/** What some of the sample records do not have. */
+const OptionalValues = [
+  '#contributor-list Organization',
+  '#manufacturer-list Web Site',
+  '#result-list Max Thr',
+  // the test that changes data adds a manufacturer, which the site does not have in memory
+  '#motors Motor',
+  // no change in rank
+  ...['overall', 'model', 'MPR', 'level-1', 'level-2', 'level-3'].map(name => `#${name}-list Trend`),
+  // the statistics that no motor has
+  '#stat-list Minimum Value',
+  'Total Weight',
+  // a symbol when a data file agrees with the certified value
+  'table ±',
+];
+
+/** Open the pages among these in the browser, to run their scripts and check what they show. */
 async function openPages(page: Page, loads: Load[], ids: Record<string, string> = {}) {
   // there are many, and CI is slower
   test.slow();
   for (const load of loads.filter(isPage))
-    await test.step(load.path, () => openPage(page, resolve(load.path, ids)));
+    await test.step(load.path, async () => {
+      await openPage(page, resolve(load.path, ids));
+      await expectValues(page, [...OptionalValues, ...load.missing ?? []]);
+    });
 }
 
 /** Run the guide with a form's values, which redirects to its saved results, and return their ID. */
@@ -524,20 +718,33 @@ async function checkSpamLinks(page: Page) {
 }
 
 test.describe('smoke', () => {
+  // each test sends hundreds of requests, and CI is slower
+  test.describe.configure({ timeout: 120_000 });
+
   // these check only what the server sends, which is the same for every browser
   test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile);
 
-  test('pages for visitors', async ({ request }) => {
+  test.beforeEach(() => failedOperations.clear());
+  test.afterEach(({}, { project, title }) => {
+    if (project.name !== 'failures')
+      return;
+    const expected = Object.entries(operationsToFail[title] ?? {})
+      .flatMap(([model, operations]) => operations.split(' ').map(operation => `${model}.${operation}`));
+    expect(expected, `operations to fail in "${title}"`).not.toEqual([]);
+    expect(expected.filter(operation => !failedOperations.has(operation)), 'operations that were not made to fail').toEqual([]);
+  });
+
+  test('pages for visitors', { tag: '@failures' }, async ({ request }) => {
     const guideId = await runGuide(request, { rocket: RocketWithAdapters, adapters: '0' });
     await loadAll(request, visitorLoads, { [GuideId]: guideId, [MergeId]: await mergeMotors(request) });
   });
 
-  test('pages for a logged-in flier', async ({ page }) => {
+  test('pages for a logged-in flier', { tag: '@failures' }, async ({ page }) => {
     await login(page, 'flier.fred@gmail.com');
     await loadAll(page.request, flierLoads);
   });
 
-  test('pages for an administrator', async ({ page }) => {
+  test('pages for an administrator', { tag: '@failures' }, async ({ page }) => {
     await login(page, 'admin.adam@gmail.com');
     await loadAll(page.request, adminLoads);
   });
@@ -561,17 +768,21 @@ test.describe('smoke', () => {
     expect(await (await request.get('/')).text()).not.toContain('googletagmanager');
   });
 
-  test('API', async ({ request }) => {
+  test('API', { tag: '@failures' }, async ({ request }) => {
     await loadAll(request, apiLoads);
   });
 
-  test('pages and forms that change data', async ({ page }) => {
+  test('pages and forms that change data', { tag: '@failures' }, async ({ page, request }) => {
     // the site keeps some lists in memory, so have it read them before the temporary records exist
     await page.request.get('/motors/search.html');
     await insertRecords();
     try {
       await login(page, TempEmail.account);
       await checkSpamLinks(page);
+      const guideId = await runGuide(page.request, { rocket: Temp.rocket });
+      // only the owner can see these
+      await loadAll(request, fails(403, `/motors/guide/${guideId}/summary.html`, `/mystuff/rocket/${Temp.rocket}/design/rocket.ork`,
+                                   `/motors/Estes/C6/rocket/${Temp.rocket}/design`));
       await loadAll(page.request, accountLoads);
     } finally {
       await removeRecords(async () => {
@@ -581,7 +792,7 @@ test.describe('smoke', () => {
     }
   });
 
-  test('popular motors', async ({ page, request, playwright, baseURL }) => {
+  test('popular motors', { tag: '@failures' }, async ({ page, request, playwright, baseURL }) => {
     // a new database has too few motor views to rank, so add enough, each from its own session
     if (!(await request.get(popularPage)).ok()) {
       const search = await request.post('/api/v1/search.json', { data: { manufacturer: 'Estes', maxResults: 12 } });
@@ -594,8 +805,15 @@ test.describe('smoke', () => {
         }
       }));
     }
+    // nothing else is running then, and two requests that both add the day's ranking would conflict
+    if (test.info().project.name === 'failures')
+      await removeRankings();
     await loadAll(request, pages(popularPage));
     await openPages(page, pages(popularPage));
+  });
+
+  test('sessions are removed once they expire', async () => {
+    expect(await sessionIndexes()).toContainEqual(expect.objectContaining({ key: { expires: 1 }, expireAfterSeconds: 0 }));
   });
 
   test('every spec fails on script errors', () => {

@@ -1,4 +1,8 @@
 import { test as base, expect, Locator, Page } from '@playwright/test';
+import fs from 'fs/promises';
+import path from 'path';
+import standInPort from '../support/port';
+import { removeAccount } from './records';
 
 /** IDs of records in the test database. */
 export const Samples = {
@@ -21,7 +25,13 @@ interface Library {
   body: Buffer;
 }
 
-/** Libraries by URL, fetched once for all of a worker's tests, since one slow response would fail a test. */
+/**
+ * Where libraries are kept for other workers and later runs, one file for each URL. They do not expire, since each
+ * URL has the library's version. Delete the directory to fetch them again.
+ */
+const libraryCache = path.join(__dirname, '../../tmp/web-libraries');
+
+/** Libraries by URL, read once for all of a worker's tests, since one slow response would fail a test. */
 const libraries = new Map<string, Promise<Library>>();
 
 async function fetchLibrary(url: string, attempts = 3): Promise<Library> {
@@ -37,9 +47,27 @@ async function fetchLibrary(url: string, attempts = 3): Promise<Library> {
   }
 }
 
+/** Get a library from the cache directory, or fetch it and save it there. */
+async function loadLibrary(url: string): Promise<Library> {
+  const file = path.join(libraryCache, encodeURIComponent(url) + '.json');
+  const saved = await fs.readFile(file, 'utf8').catch(() => null);
+  if (saved != null) {
+    const { contentType, body } = JSON.parse(saved);
+    return { contentType, body: Buffer.from(body, 'base64') };
+  }
+
+  const fetched = await fetchLibrary(url);
+  await fs.mkdir(libraryCache, { recursive: true });
+  // renamed once complete, since other workers may be reading or saving the same one
+  const partial = `${file}.${process.pid}`;
+  await fs.writeFile(partial, JSON.stringify({ contentType: fetched.contentType, body: fetched.body.toString('base64') }));
+  await fs.rename(partial, file);
+  return fetched;
+}
+
 function library(url: string) {
   if (!libraries.has(url))
-    libraries.set(url, fetchLibrary(url));
+    libraries.set(url, loadLibrary(url));
   return libraries.get(url)!;
 }
 
@@ -47,7 +75,12 @@ function library(url: string) {
  * Playwright's test, which also fails if a script on any page the test visits throws an error.
  * Other than libraries, nothing is loaded from other sites, so tests are not counted by Google Analytics.
  */
-export const test = base.extend<{ onlyThisSite: void; scriptErrors: void }>({
+export const test = base.extend<{
+  onlyThisSite: void;
+  scriptErrors: void;
+  /** Get an address to register, with this prefix and unique to the project. The account is removed after the test. */
+  newEmail: (prefix: string) => Promise<string>;
+}>({
   onlyThisSite: [async ({ context }, use) => {
     await context.route(url => url.protocol.startsWith('http') && url.hostname !== 'localhost', async route => {
       const url = route.request().url();
@@ -64,6 +97,17 @@ export const test = base.extend<{ onlyThisSite: void; scriptErrors: void }>({
     await use();
     expect(errors, 'script errors').toEqual([]);
   }, { auto: true }],
+  newEmail: async ({}, use, { project }) => {
+    const emails: string[] = [];
+    await use(async prefix => {
+      const email = `${prefix}.${project.name}@example.com`;
+      // in case an earlier run was interrupted
+      await removeAccount(email);
+      emails.push(email);
+      return email;
+    });
+    await Promise.all(emails.map(removeAccount));
+  },
 });
 
 /** Log in as one of the test users, who all have the same password. */
@@ -76,6 +120,18 @@ export async function login(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.includes('login'), { timeout: 15000 });
   await openMenu(page);
   await expect(page.getByRole('button', { name: /My Stuff/ })).toBeVisible();
+}
+
+/** The newest email the site sent to this address, which the test server keeps (see spec/support/standins.js). */
+export async function lastEmail(to: string) {
+  const response = await fetch(`http://127.0.0.1:${standInPort}/mail?to=${encodeURIComponent(to)}`);
+  const message = (await response.json()).at(-1);
+  expect(message, `email to ${to}`).toBeDefined();
+  const text: string = message.content.find((part: { type: string }) => part.type === 'text/plain').value;
+  const link = /https:\/\/\S+/.exec(text)?.[0];
+  expect(link, 'link in the email').toBeDefined();
+  const { pathname, search } = new URL(link!);
+  return { subject: message.subject as string, /** where the link goes on this site */ path: pathname + search };
 }
 
 /** Whether this is visible once the page has loaded, since isVisible alone does not wait. */
@@ -128,6 +184,51 @@ export async function expectFitsScreen(page: Page) {
     screen: document.documentElement.clientWidth,
   }));
   expect(content, `width of ${page.url()}`).toBeLessThanOrEqual(screen);
+}
+
+/**
+ * Check that what the page shows has values: that every row of its tables fills each column that shows at this screen
+ * size, and that the read-only fields are filled. Numeric columns, which have the class "number", need a digit.
+ * Values that are missing may show as a dash or question mark, so other cells need a letter or digit,
+ * and motors a class.
+ * A table with no rows passes.
+ *
+ * @param optional what may be missing: "#table-id Heading" for a column, or a field's label
+ */
+export async function expectValues(page: Page, optional: string[] = []) {
+  const missing = await page.evaluate(() => {
+    const isShown = (element: Element) => element.getClientRects().length > 0;
+    const textOf = (element: Element) => (element as HTMLElement).innerText.trim();
+    const isFilled = (element: Element, heading = '') => {
+      const text = textOf(element);
+      if (element.matches('.number'))
+        return /\d/.test(text);
+      // with or without the manufacturer, such as "AeroTech HP-G75M" or "½A6"
+      if (/^(Designation|Motor)$/.test(heading))
+        return /[A-O]\d/.test(text);
+      if (text === '')
+        return element.querySelector('input, button, img, svg, .fa, .bar') != null;
+      return /\w/.test(text) && !/\b(undefined|null|NaN|Invalid date)\b|\[object /.test(text);
+    };
+
+    const cells = [...document.querySelectorAll('table[id], table.table')].filter(isShown).flatMap(table => {
+      const name = table.id ? `#${table.id}` : 'table';
+      const headings = [...table.querySelectorAll('thead tr:last-child > *')].filter(isShown).map(textOf);
+      return [...table.querySelectorAll('tbody > tr')].filter(isShown).flatMap(row => {
+        const shown = [...row.children].filter(isShown);
+        if (headings.length > 0 && shown.length !== headings.length)
+          return [`${name} has ${shown.length} of ${headings.length} columns`];
+        // links may depend on the user
+        return shown.flatMap((cell, i) => isFilled(cell, headings[i]) || cell.matches('.action') ? []
+          : [`${name} ${headings.length > 0 ? headings[i] : `column ${i + 1}`}`]);
+      });
+    });
+    const fields = [...document.querySelectorAll('p.form-control-static')]
+      .filter(field => isShown(field) && !isFilled(field))
+      .map(field => field.closest('.form-group')?.querySelector('label')?.textContent?.trim() ?? 'field');
+    return [...new Set([...cells, ...fields])];
+  });
+  expect.soft(missing.filter(name => !optional.includes(name)), `missing values in ${page.url()}`).toEqual([]);
 }
 
 // A single stage with every measurement the guide needs. Fred's in/oz prefs show 1.00 in and 3.0 oz.

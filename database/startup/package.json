@@ -1,0 +1,7 @@
+{
+  "name": "startup",
+  "version": "1.0.0",
+  "description": "database upkeep when the site starts",
+  "main": "startup.js",
+  "license": "ISC"
+}

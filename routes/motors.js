@@ -155,7 +155,8 @@ function recordView(req, motor, source) {
     _contributor: req.user ? req.user._id : undefined,
     source: source
   });
-  req.db.MotorView.create(view);
+  // the page does not need this, but an unhandled rejection would stop the server
+  req.db.MotorView.create(view).catch(err => console.error('unable to record motor view', err));
 }
 
 const MOTORCATO = 'https://www.motorcato.org';
@@ -1089,7 +1090,7 @@ router.get('/motors/recent.html', function(req, res, next) {
         suggestions.sort(function(a,b) {
           if (a.count != b.count)
             return b.count - a.count;
-          return a.letter - b.letter;
+          return a.letter.localeCompare(b.letter);
         });
         if (suggestions.length > 3)
           suggestions.length = 3;

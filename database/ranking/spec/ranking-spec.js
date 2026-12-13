@@ -1,5 +1,6 @@
 "use strict";
 
+const { promisify } = require('util');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const schema = require('../../schema/schema');
@@ -162,31 +163,56 @@ describe("ranking", function() {
     });
   });
 
-  it("calculate includes views up to and at maxDate", async function() {
-    const motors = await db.Motor.insertMany(Array.from({ length: 12 }, (_, i) => ({
-      _manufacturer: manufacturer,
-      designation: 'C' + (i + 1),
-      commonName: 'C' + (i + 1),
-      delays: 'P',
-      type: 'SU',
-      impulseClass: 'C',
-      diameter: 18,
-      length: 100,
-      avgThrust: i + 1,
-      totalImpulse: 9,
-      availability: 'regular'
-    })));
+  describe("with a fixed maxDate", function() {
     const maxDate = new Date('2024-03-31T00:00:00Z');
-    const viewsOn = day => motors.map(motor => ({
+    const calculate = promisify(ranking.calculate),
+          build = promisify(ranking.build);
+
+    let motors;
+    beforeEach(async () => {
+      motors = await db.Motor.insertMany(Array.from({ length: 12 }, (_, i) => ({
+        _manufacturer: manufacturer,
+        designation: 'C' + (i + 1),
+        commonName: 'C' + (i + 1),
+        delays: 'P',
+        type: 'SU',
+        impulseClass: 'C',
+        diameter: 18,
+        length: 100,
+        avgThrust: i + 1,
+        totalImpulse: 9,
+        availability: 'regular'
+      })));
+    });
+
+    /** View every motor once on each day, counted from maxDate. */
+    const viewOn = (...days) => db.MotorView.insertMany(days.flatMap(day => motors.map(motor => ({
       _motor: motor._id,
       createdAt: new Date(maxDate.getTime() + day * 24 * 60 * 60 * 1000)
-    }));
-    // ten views of each motor in range, the last at the limit, and one after it
-    await db.MotorView.insertMany([-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1].flatMap(viewsOn));
+    }))));
+    const viewCounts = doc => doc.overall.motors.map(m => m.views);
 
-    const doc = await new Promise((resolve, reject) =>
-      ranking.calculate({ ...db, maxDate }, (err, result) => err ? reject(err) : resolve(result)));
-    expect(doc.overall.motors.length).toBe(12);
-    expect(doc.overall.motors.map(m => m.views)).toEqual(Array(12).fill(10));
+    it("calculate includes views up to and at maxDate", async function() {
+      // ten views of each motor in range, the last at the limit, and one after it
+      await viewOn(-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1);
+
+      expect(viewCounts(await calculate({ ...db, maxDate }))).toEqual(Array(12).fill(10));
+    });
+
+    it("build keeps the day's ranking unless forced to replace it", async function() {
+      await viewOn(-9, -8, -7, -6, -5, -4, -3, -2, -1, 0);
+      const first = await build({ ...db, maxDate });
+      expect(viewCounts(first)).toEqual(Array(12).fill(10));
+
+      await viewOn(-10);
+      const kept = await build({ ...db, maxDate });
+      expect(kept.id).toBe(first.id);
+      expect(viewCounts(kept)).toEqual(Array(12).fill(10));
+
+      await build({ ...db, maxDate, force: true });
+      const saved = await db.MotorRanking.find();
+      expect(saved.map(r => r.id)).toEqual([first.id]);
+      expect(viewCounts(saved[0])).toEqual(Array(12).fill(11));
+    });
   });
 });

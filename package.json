@@ -18,6 +18,7 @@
     "test:client": "npm test --prefix api",
     "test:api": "node_modules/jasmine/bin/jasmine.js spec/api/api-spec.js",
     "test:e2e": "playwright test",
+    "test:e2e:failures": "playwright test --project=failures --no-deps",
     "test:e2e:ui": "playwright test --ui",
     "coverage:lib": "c8 --config config/c8/lib.json npm run test:lib",
     "lint": "eslint . --max-warnings 0"

@@ -734,6 +734,13 @@ describe('schemas', function() {
     });
   });
 
+  describe('MotorNameRegex', function() {
+    ['C6', 'G100', 'M1939', 'A3', '1/2A3', '1/4A2', '1/8A0.3', '1/2A0.6', 'A0.8'].forEach(name =>
+      it(`accepts ${name}`, () => expect(name).toMatch(schema.MotorNameRegex)));
+    ['', 'C', 'C0', 'C6-5', 'XXXC6', '1/2A6JUNK', '1/3A3', '1/2B3', 'B0.6', 'A0.'].forEach(name =>
+      it(`rejects "${name}"`, () => expect(name).not.toMatch(schema.MotorNameRegex)));
+  });
+
   describe('permissions', function() {
     describe("getPermissionKey", function() {
       it("missing", function() {

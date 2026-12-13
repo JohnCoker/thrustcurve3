@@ -59,7 +59,8 @@ router.get(listLink, function(req, res, next) {
       res.render('contributors/list', locals(req, defaults, {
         title: 'Data Contributors',
         contributors: found,
-        total: total
+        total: total,
+        isUnknown: req.query.result == 'unknown',
       }));
     }));
   }));
@@ -69,6 +70,7 @@ router.get(listLink, function(req, res, next) {
 /*
  * /contributors/:id/
  * Details of a contributor, renders with contributors/details.hbs template.
+ * Redirects to the list, which says so, if there is no such contributor, such as after deleting an account.
  */
 router.get(listLink + ':id/', function(req, res, next) {
   let id;
@@ -77,7 +79,7 @@ router.get(listLink + ':id/', function(req, res, next) {
   else if (req.db.isId(req.params.id))
     id = req.params.id;
   else {
-    res.render('contributors/details', locals(req, defaults, 'Contributor Details'));
+    res.redirect(302, listLink + '?result=unknown');
     return;
   }
 
@@ -106,7 +108,7 @@ router.get(listLink + ':id/', function(req, res, next) {
           }));
         }));
       } else {
-        res.render('contributors/details', locals(req, defaults, 'Contributor Details'));
+        res.redirect(302, listLink + '?result=unknown');
       }
     }));
   });

@@ -68,7 +68,7 @@ It contains all available Estes and AeroTech motors as of January 2016, plus (OO
 
 Note that there is no real user data. Three example contributors are defined:
   - **busy.joe@gmail.com**
-    contributed all the data files and notes,
+    contributed all the data files and notes, and one public rocket,
   - **flier.fred@gmail.com**
     has preferences set and three rockets defined,
   - **admin.adam@gmail.com**
@@ -78,7 +78,7 @@ The last two are meant to be used in testing and you can login with the password
 
 To load the data into a local instance of MongoDB:
 ```
-mongorestore --db=thrustcurve --gzip sample.dump
+mongorestore --nsFrom='test.*' --nsTo='thrustcurve.*' --archive < sample.dump
 ```
 
 Note that the app uses the database "thrustcurve" by default.

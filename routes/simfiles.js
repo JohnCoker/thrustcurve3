@@ -493,7 +493,8 @@ router.get('/simfiles/:id/dataerrors.html', function(req, res, next) {
       }
       totalCount++;
     });
-    cursor.on('close', () => {
+    // not on close, which also follows an error
+    cursor.on('end', () => {
       errfiles.sort((a, b) => {
         if (a.failed && !b.failed)
           return -1;
@@ -508,7 +509,7 @@ router.get('/simfiles/:id/dataerrors.html', function(req, res, next) {
         const comp = a.mfr_abbrev.localeCompare(b.mfr_abbrev);
         if (comp !== 0)
           return comp;
-        a._motor.designation.localeCompare(b._motor.designation);
+        return a._motor.designation.localeCompare(b._motor.designation);
       });
       res.render('simfiles/dataerrors', locals(req, defaults, {
         title: 'Data File Errors',

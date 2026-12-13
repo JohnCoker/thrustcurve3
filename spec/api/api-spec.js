@@ -439,6 +439,31 @@ describe("API v1", function() {
         });
       });
     });
+    describe("by each criterion", function() {
+      // narrowed by another criterion, so the results are few
+      [
+        { name: "commonName", query: 'manufacturer=AeroTech&commonName=G75', designations: ['HP-G75M', 'G75J'] },
+        { name: "type", query: 'manufacturer=AeroTech&impulseClass=D&type=SU', designations: ['D10W', 'D21T'] },
+        { name: "certOrg", query: 'designation=C6&certOrg=NAR', designations: ['C6'] },
+        { name: "certOrg miss", query: 'designation=C6&certOrg=TRA', designations: [] },
+        { name: "infoUpdatedSince", query: 'designation=L1090W&infoUpdatedSince=2015-11-14', designations: ['L1090W'] },
+        { name: "infoUpdatedSince miss", query: 'designation=C6&infoUpdatedSince=2015-11-14', designations: [] },
+      ].forEach(({ name, query, designations }) => {
+        it(name + " JSON", async function() {
+          const { results, criteria, error } = JSON.parse(await get('/api/v1/search.json?' + query));
+          expect(error).toBeUndefined();
+          expect(results.map(r => r.designation)).toEqual(designations);
+          // each criterion matches something by itself
+          expect(criteria.map(c => c.matches > 0)).toEqual(query.split('&').map(() => true));
+        });
+        it(name + " XML", async function() {
+          const response = await get('/api/v1/search.xml?' + query);
+          expect(response).toBeValidXML(API_SCHEMA);
+          expect(response).not.toMatch(/<error>/);
+          expect((response.match(/<designation>[^<]*/g) || []).map(e => e.replace('<designation>', ''))).toEqual(designations);
+        });
+      });
+    });
     describe("POST", function() {
       it("manufacturer legacy", function(done) {
         const body = `<search-request>

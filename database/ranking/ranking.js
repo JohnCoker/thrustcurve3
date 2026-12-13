@@ -239,7 +239,8 @@ function calculate(options, cb) {
       views.on('error', function(err) {
         cb(err, undefined);
       });
-      views.on('close', function() {
+      // not on close, which also follows an error
+      views.on('end', function() {
         let motorIds = Object.keys(summaryMap);
         const summaryCount = motorIds.length;
         const summaries = [];

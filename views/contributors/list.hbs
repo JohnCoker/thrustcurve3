@@ -1,5 +1,11 @@
 <h1>{{title}}</h1>
 
+{{#if isUnknown}}
+<div class="alert alert-warning" role="alert">
+Contributor not found.
+</div>
+{{/if}}
+
 <p>
 {{formatInt contributors.length}} people have contributed {{formatInt total}} rocket motor data files for the benefit of the entire rocketry community.
 Thank you!

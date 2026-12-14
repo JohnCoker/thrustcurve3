@@ -36,6 +36,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
+    // allowed only in offline.spec.ts, since pages it requests would not go through the other tests' routes
+    serviceWorkers: 'block',
   },
   projects: [
     ...browsers,

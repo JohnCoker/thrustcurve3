@@ -56,8 +56,8 @@ function getRedirect(req) {
   } else if ((referer = req.header('Referer')) &&
              (/^https?:\/\/(www\.)?thrustcurve\.org\//.test(referer) ||
               /^http:\/\/localhost:\d+\//.test(referer)) &&
-             !/(login|register)\.html/.test(referer)) {
-    // use the referrer, since it's on the site
+             !/(login|register)\.html|\/sw\.js$/.test(referer)) {
+    // use the referrer, since it's a page on the site (Safari gives the service worker if there is none)
     redirect = referer;
   }
 

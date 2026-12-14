@@ -32,6 +32,9 @@ does not have.
 `layout.spec.ts` checks that pages fit phone and tablet screens without scrolling sideways, and which
 columns the main tables show at each size. List new pages with tables there.
 
+`offline.spec.ts` checks what the service worker (`public/sw.js`) saves and shows without a connection.
+It goes through a proxy that it can stop, since the server is shared. The service worker is blocked in other tests.
+
 A script error on any page fails the test that visited it. This comes from the `test` in `helpers.ts`,
 so import that instead of Playwright's; a smoke test checks that every spec does.
 It also blocks other sites, such as Google Analytics, except for those with libraries that pages need.

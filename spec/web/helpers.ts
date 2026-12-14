@@ -18,7 +18,7 @@ export const Samples = {
 export const G75JandC6 = `motors=${Samples.G75J}&motors=${Samples.C6}`;
 
 /** Sites with libraries that pages need to work. */
-const LibraryHosts = ['maxcdn.bootstrapcdn.com', 'cdnjs.cloudflare.com'];
+const LibraryHosts = ['cdnjs.cloudflare.com'];
 
 interface Library {
   contentType: string;

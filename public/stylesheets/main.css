@@ -341,9 +341,20 @@ ol.alert {
   width: 100%;
 }
 
+/* stays in sight below the title bar, since the connection can be lost while further down the page */
+#offline.connection-lost {
+  position: sticky;
+  top: 55px;
+  z-index: 20;
+}
+
 a.disabled {
   pointer-events: none;
   color: #999;
+}
+/* links to pages that are not saved when there is no connection, including menus and buttons with their own colors */
+a[aria-disabled=true] {
+  opacity: 0.45;
 }
 
 blockquote.note {

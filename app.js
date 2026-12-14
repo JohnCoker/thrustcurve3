@@ -55,6 +55,7 @@ const index = require('./routes/index'),
       outbox = require('./routes/outbox'),
       contributors = require('./routes/contributors'),
       guide = require('./routes/guide'),
+      offline = require('./routes/offline'),
       browser = require('./routes/browser'),
       mystuff = require('./routes/mystuff'),
       notes = require('./routes/notes'),
@@ -139,7 +140,14 @@ app.use(cookieParser());
 app.use(favicon(__dirname + '/public/favicon.ico', { maxAge: cache.public_ms }));
 // No dot in the filename, so mime treats "api-catalog" itself as the extension.
 express.static.mime.define({ 'application/linkset+json': ['api-catalog'] });
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: cache.public_ms }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: cache.public_ms,
+  setHeaders: (res, file) => {
+    // browsers look for a new version of the service worker here, so an old one must not be kept
+    if (path.basename(file) === 'sw.js')
+      res.set('Cache-Control', cache.serviceWorker);
+  },
+}));
 if (!config.sessionSecret && process.env.NODE_ENV === 'production')
   console.error('SESSION_SECRET is not set; using insecure default');
 app.use(session({
@@ -366,6 +374,7 @@ app.use('/', outbox);
 app.use('/', manufacturers);
 app.use('/', contributors);
 app.use('/', guide);
+app.use('/', offline);
 app.use('/', browser);
 app.use('/', mystuff);
 app.use('/', notes);

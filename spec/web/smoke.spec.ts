@@ -108,7 +108,7 @@ const visitorLoads: Load[] = [
 
   ...pages('/motors/AeroTech/G75J/', '/motors/Estes/C6/', '/motors/AeroTech/G75J/cert.html',
            '/motors/search.html', '/motors/search.html?manufacturer=Estes&certOrg=NAR', '/motors/browser.html',
-           '/motors/missingdata.html', '/motors/missingstats.html', '/motors/recent.html', '/motors/updates.html',
+           '/motors/missingdata.html', '/motors/missingstats.html', '/motors/recent.html', '/motors/updates.html', '/motors/saved.html',
            `/motors/compare.html?motors=${Motor}&motors=${OtherMotor}`, '/motors/merge.html'),
   ...['impulseBurnTime', 'impulseAvgThrust', 'thrustCurve'].map(name =>
     download(`/motors/compare-${name}.svg?motors=${Motor}&motors=${OtherMotor}`, SVG)),

@@ -21,6 +21,7 @@ const visitorPages = [
   '/motors/guiderockets.html',
   '/motors/updates.html',
   '/motors/missingdata.html',
+  '/motors/saved.html',
   '/manufacturers/Estes/motors.html',
   '/info/contribute.html',
   '/info/simulation.html',

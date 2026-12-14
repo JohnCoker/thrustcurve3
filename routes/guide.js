@@ -710,11 +710,19 @@ function loadGuideResult(req, res, cb) {
   }));
 }
 
+/** What tells the rocket in this result from others: its name, or its mount and weight if it was not saved. */
+function rocketSummary(result) {
+  if (result.rocket && result.rocket.name)
+    return result.rocket.name;
+  return _.pluck(result.mmts, 'name').join('/') + ' ' + helpers.formatMass(result.inputs.rocketMass);
+}
+
 function doSummaryPage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
     const passResults = _.where(result.results, { pass: true });
     res.render('guide/summary', locals(req, defaults, {
       title: "Motor Guide Results",
+      tabTitle: rocketSummary(result) + ' Motor Guide Results',
       rockets: rockets,
       result: result,
       anyResults: result.results.length > 0,

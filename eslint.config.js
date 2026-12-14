@@ -19,6 +19,7 @@ module.exports = [
       '!public/javascripts/',
       'public/javascripts/*',
       '!public/javascripts/main.js',
+      '!public/sw.js',
     ],
   },
   js.configs.recommended,
@@ -44,6 +45,13 @@ module.exports = [
     files: ['**/spec/**/*.js'],
     languageOptions: {
       globals: globals.jasmine,
+    },
+  },
+  {
+    files: ['public/sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: globals.serviceworker,
     },
   },
   {

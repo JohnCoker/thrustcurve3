@@ -15,6 +15,7 @@ const express = require('express'),
       graphs = require('../render/graphs'),
       authenticated = require('./authenticated.js'),
       locals = require('./locals.js'),
+      setDate = require('./setdate.js'),
       { sameId } = require('../lib/ids');
 
 const defaults = {
@@ -368,6 +369,9 @@ function updateFile(req, res, simfile) {
       }
     }
   });
+
+  if (setDate(req, simfile, 'measuredDate'))
+    isChanged = true;
 
   // data
   if (req.hasBodyProperty('data')) {

@@ -416,6 +416,8 @@ function makeSimFileModel(mongoose) {
     format: { type: String, required: true, enum: SimFileFormatEnum },
     dataSource: { type: String, required: true, enum: SimFileDataSourceEnum },
     license: { type: String, enum: SimFileLicenseEnum },
+    // when the motor was tested, if known; not when the file was made, which is often long after
+    measuredDate: dateOnly(mongoose),
     data: { type: String, required: true }
   }, stdOptions());
   stdHooks(schema);

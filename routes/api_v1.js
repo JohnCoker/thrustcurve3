@@ -19,6 +19,7 @@ const express = require('express'),
       mounts = require('../lib/mounts'),
       parsers = require('../simulate/parsers'),
       guiderun = require('../simulate/guiderun'),
+      { toFracMM } = require('../lib/number'),
       data = require('../render/data'),
       api1 = require('../lib/api'),
       httpCache = require('../lib/cache'),
@@ -286,7 +287,7 @@ function doSearch(req, res, format) {
   const request = api1.getRequest(req, 'search-request');
   const errs = new errors.Collector();
 
-  format.root('search-response', (req.isLegacy ? '2016' : '2025') + '/SearchResponse');
+  format.root('search-response', (req.isLegacy ? '2016' : '2026') + '/SearchResponse');
 
   const maxResults = api1.getMaxResults(request, errs);
 
@@ -390,6 +391,10 @@ function doSearch(req, res, format) {
           ...(req.isLegacy ? {} : { 'delay-adjustable': motor.delayAdjustable }),
           'case-info': motor.caseInfo,
           'prop-info': motor.propellantInfo,
+          ...(req.isLegacy ? {} : {
+            'nozzle-info': motor.nozzleType,
+            'nozzle-exit-diameter': toFracMM(motor.nozzleExitDiameter),
+          }),
           sparky: motor.sparky,
           'updated-on': motor.updatedAt,
           availability: motor.availability,
@@ -454,7 +459,7 @@ function doDownload(req, res, format) {
   metadata.get(req, function(cache) {
     const query = api1.downloadQuery(request, cache, errs);
 
-    format.root('download-response', (req.isLegacy ? '2014' : '2020') + '/DownloadResponse');
+    format.root('download-response', (req.isLegacy ? '2014' : '2026') + '/DownloadResponse');
 
     function send(results) {
       format.elementListFull('results', results.map(simfile => {
@@ -464,6 +469,11 @@ function doDownload(req, res, format) {
           format: simfile.format,
           source: simfile.dataSource,
           license: simfile.license || '',
+          ...(req.isLegacy ? {} : {
+            // the date NewestFirst sorts by, so it agrees with the order of the results
+            'upload-date': simfile.updatedAt,
+            'measured-date': simfile.measuredDate?.toISOString(),
+          }),
         };
         if (wantData)
           result.data = Buffer.from(simfile.data).toString('base64');
@@ -495,7 +505,7 @@ function doDownload(req, res, format) {
 
     function run() {
       req.db.SimFile.find(query)
-        .sort({ updatedAt: -1 })
+        .sort(guiderun.NewestFirst)
         .populate('_motor')
         .exec(success(req, res, function(simfiles) {
           // have raw simfile results

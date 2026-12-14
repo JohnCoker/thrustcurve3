@@ -387,7 +387,7 @@ describe("API v1", function() {
   });
 
   describe("search", function() {
-    const API_SCHEMA = "2025/search-response.xsd";
+    const API_SCHEMA = "2026/search-response.xsd";
     const LEGACY_SCHEMA = "2016/search-response.xsd";
     describe("GET", function() {
       it("manufacturer JSON", function(done) {
@@ -437,6 +437,36 @@ describe("API v1", function() {
           fail(e);
           done();
         });
+      });
+    });
+    describe("nozzle", function() {
+      const query = 'manufacturer=AeroTech&designation=K780R';
+      it("JSON", async function() {
+        const { results } = JSON.parse(await get('/api/v1/search.json?' + query));
+        expect(results.map(r => [r.designation, r.nozzleInfo, r.nozzleExitDiameter]))
+          .toEqual([['K780R', 'Medusa: center + 2 outer open', 19.05]]);
+      });
+      it("XML", async function() {
+        const response = await get('/api/v1/search.xml?' + query);
+        expect(response).toBeValidXML(API_SCHEMA);
+        expect(response).toMatchN(/<nozzle-info>Medusa: center \+ 2 outer open<\/nozzle-info>/, 1);
+        expect(response).toMatchN(/<nozzle-exit-diameter>19\.05<\/nozzle-exit-diameter>/, 1);
+      });
+      it("not in legacy", async function() {
+        const response = await post('/servlets/search', '<search-request><manufacturer>AeroTech</manufacturer><designation>K780R</designation></search-request>');
+        expect(response).toBeValidXML(LEGACY_SCHEMA);
+        expect(response).toMatchN(/<designation>K780R<\/designation>/, 1);
+        expect(response).not.toMatch(/nozzle/i);
+      });
+      it("rounds the diameter", async function() {
+        // stored in meters, and 0.01113 * 1000 is 11.129999999999999
+        const { results } = JSON.parse(await get('/api/v1/search.json?manufacturer=AeroTech&designation=H123W'));
+        expect(results.map(r => [r.nozzleInfo, r.nozzleExitDiameter])).toEqual([[undefined, 11.13]]);
+      });
+      it("omitted when unknown", async function() {
+        const { results } = JSON.parse(await get('/api/v1/search.json?manufacturer=Estes&designation=C6'));
+        expect(results.length).toBe(1);
+        expect(Object.keys(results[0]).filter(k => /nozzle/i.test(k))).toEqual([]);
       });
     });
     describe("by each criterion", function() {
@@ -572,7 +602,7 @@ describe("API v1", function() {
   });
 
   describe("download", function() {
-    const API_SCHEMA = "2020/download-response.xsd";
+    const API_SCHEMA = "2026/download-response.xsd";
     const LEGACY_SCHEMA = "2014/download-response.xsd";
     describe("GET", function() {
       it("motorId JSON", function(done) {
@@ -602,6 +632,31 @@ describe("API v1", function() {
           fail(e);
           done();
         });
+      });
+    });
+    describe("dates", function() {
+      const C6 = '56a409280002310000000015';
+      it("JSON", async function() {
+        const { results } = JSON.parse(await get('/api/v1/download.json?motorId=' + C6));
+        expect(results.map(r => [r.simfileId, r.uploadDate, r.measuredDate])).toEqual([
+          ['56a409280002e90000000833', '2016-01-24', '2014-11-15'],
+          ['56a409280002e9000000036d', '2008-06-26', undefined],
+          ['56a409280002e900000004e7', '2007-01-09', undefined],
+        ]);
+      });
+      it("XML", async function() {
+        const response = await get('/api/v1/download.xml?motor-id=' + C6);
+        expect(response).toBeValidXML(API_SCHEMA);
+        expect(response).toMatchN(/<upload-date>/, 3);
+        expect(response).toMatchN(/<measured-date>2014-11-15<\/measured-date>/, 1);
+      });
+      it("not in legacy", async function() {
+        const search = await post('/servlets/search', '<search-request><manufacturer>Estes</manufacturer><designation>C6</designation></search-request>');
+        const id = /<motor-id>(\d+)<\/motor-id>/.exec(search)[1];
+        const response = await post('/servlets/download', `<download-request><motor-id>${id}</motor-id></download-request>`);
+        expect(response).toBeValidXML(LEGACY_SCHEMA);
+        expect(response).toMatchN(/<simfile-id>/, 3);
+        expect(response).not.toMatch(/-date>/);
       });
     });
     describe("POST", function() {

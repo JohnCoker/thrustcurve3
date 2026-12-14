@@ -10,7 +10,7 @@ info:
   license:
     name: ISC license
     url: 'https://opensource.org/licenses/ISC'
-  version: 1.0.4
+  version: 1.0.5
 
 host: www.thrustcurve.org
 basePath: /api/v1
@@ -499,7 +499,7 @@ definitions:
               type: number
               example: 8.8
             burnTimeS:
-              description: propellant burn time in seconds, not the ejection delay. This measures the longest-burning motor.
+              description: propellant burn time in seconds.
               type: number
               example: 1.9
             dataFiles:
@@ -535,6 +535,14 @@ definitions:
               description: propellant type
               type: string
               example: Blue Thunder
+            nozzleInfo:
+              description: nozzle type or configuration if known
+              type: string
+              example: 'Medusa: center + 2 outer open'
+            nozzleExitDiameter:
+              description: nozzle exit diameter in millimeters
+              type: number
+              example: 4.78
             sparky:
               description: if this motor produces sparks
               type: boolean
@@ -655,6 +663,16 @@ definitions:
                 - PD
                 - free
                 - other
+            uploadDate:
+              description: date the file was uploaded or last updated. Results are sorted by this, newest first.
+              type: string
+              format: date
+              example: '2014-12-02'
+            measuredDate:
+              description: date the motor was tested, not when the file was made. Omitted when unknown, as it is for most files.
+              type: string
+              format: date
+              example: '2014-11-15'
             data:
               description: Base64-encoded simulator file. Omitted unless the request data is file or both.
               type: string

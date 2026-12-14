@@ -1090,11 +1090,11 @@ test.describe('simfiles', () => {
   // Tests run in parallel, so each test in each browser has its own motor, or one
   // would count the other's file. None is 24mm, so the guide test's search does
   // not pick up these files.
-  const motorFor = (which: 'warnings' | 'errors') => perProject({
-    chromium: { warnings: '/motors/AeroTech/H123W/', errors: '/motors/AeroTech/H128W/' },
-    webkit: { warnings: '/motors/AeroTech/G61W/', errors: '/motors/AeroTech/H180W/' },
-    'mobile-chrome': { warnings: '/motors/AeroTech/I200W/', errors: '/motors/AeroTech/I211W/' },
-    'mobile-safari': { warnings: '/motors/AeroTech/I284W/', errors: '/motors/AeroTech/I285R/' },
+  const motorFor = (which: 'warnings' | 'errors' | 'measured') => perProject({
+    chromium: { warnings: '/motors/AeroTech/H123W/', errors: '/motors/AeroTech/H128W/', measured: '/motors/AeroTech/J275W/' },
+    webkit: { warnings: '/motors/AeroTech/G61W/', errors: '/motors/AeroTech/H180W/', measured: '/motors/AeroTech/J90W/' },
+    'mobile-chrome': { warnings: '/motors/AeroTech/I200W/', errors: '/motors/AeroTech/I211W/', measured: '/motors/AeroTech/J415W/' },
+    'mobile-safari': { warnings: '/motors/AeroTech/I284W/', errors: '/motors/AeroTech/I285R/', measured: '/motors/AeroTech/J180T/' },
   })[which];
   const header = 'H123W 38 152 6-10 0.1 0.2 AT\n';
   const clean = header + '0.1 150\n1.0 120\n1.2 0';
@@ -1114,7 +1114,7 @@ test.describe('simfiles', () => {
     return page.locator('#simfile-list tbody tr').count();
   }
 
-  async function contribute(page: Page, motorUrl: string, data: string) {
+  async function contribute(page: Page, motorUrl: string, data: string, measuredDate = '') {
     await page.goto(motorUrl);
     await page.getByRole('link', { name: 'contribute it' }).click();
     await expect(page).toHaveTitle(/Contribute Data File • ThrustCurve/);
@@ -1122,6 +1122,7 @@ test.describe('simfiles', () => {
     await form.locator('select[name="format"]').selectOption('RASP');
     await form.locator('select[name="dataSource"]').selectOption('user');
     await form.locator('textarea[name="data"]').fill(data);
+    await form.locator('input[name="measuredDate"]').fill(measuredDate);
     await form.locator('button[type="submit"]').click();
   }
 
@@ -1165,12 +1166,57 @@ test.describe('simfiles', () => {
     expect(await fileCount(page, motorUrl)).toBe(before);
   });
 
+  test('the measured date is optional, and the API returns it', async ({ page }) => {
+    const motorUrl = motorFor('measured');
+    const before = await fileCount(page, motorUrl);
+    let id: string | undefined;
+    try {
+      await contribute(page, motorUrl, clean);
+      await page.waitForURL(/result=created/);
+      id = idFrom(page.url());
+
+      const motorId = await page.locator('input[name="motorId"]').inputValue();
+      const measured = page.locator('input[name="measuredDate"]');
+      const apiFile = async () => {
+        const response = await page.request.get(`/api/v1/download.json?motorId=${motorId}`);
+        return (await response.json()).results.find((file: { simfileId: string }) => file.simfileId === id);
+      };
+      const save = async (date: string, result: string) => {
+        await page.goto(`/simfiles/${id}/edit.html`);
+        await measured.fill(date);
+        await page.locator('form[name="edit-simfile"] button[type="submit"]').click();
+        await page.waitForURL(new RegExp(`result=${result}`));
+        await expect(measured).toHaveValue(date);
+      };
+      await expect(measured).toHaveValue('');
+      expect((await apiFile()).uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(await apiFile()).not.toHaveProperty('measuredDate');
+
+      await save('2020-01-31', 'saved');
+      await save('2020-01-31', 'unchanged');
+      expect((await apiFile()).measuredDate).toBe('2020-01-31');
+      const xml = await page.request.get(`/api/v1/download.xml?motor-id=${motorId}`);
+      expect(await xml.text()).toContain('<measured-date>2020-01-31</measured-date>');
+      await page.goto(`/simfiles/${id}/`);
+      await expect(page.getByText('January 31, 2020')).toBeVisible();
+
+      // posted, since WebKit finds a date input invalid once a script clears it, though not when typing does
+      const cleared = await page.request.post(`/simfiles/${id}/edit.html`, { form: { measuredDate: '' } });
+      expect(cleared.url()).toContain('result=saved');
+      expect(await apiFile()).not.toHaveProperty('measuredDate');
+    } finally {
+      if (id)
+        await page.goto(`/simfiles/${id}/delete.html`);
+    }
+    expect(await fileCount(page, motorUrl)).toBe(before);
+  });
+
   test('a data file with errors is not saved, new or edited', async ({ page }) => {
     const motorUrl = motorFor('errors');
     const before = await fileCount(page, motorUrl);
 
     // a new file is refused and the form keeps what was entered
-    await contribute(page, motorUrl, badThrust);
+    await contribute(page, motorUrl, badThrust, '2020-01-31');
     await expect(page).toHaveTitle(/Contribute Data File • ThrustCurve/);
     await expect(page.locator('.alert-danger').first()).toContainText('Invalid simulator data; the file was not saved.');
     await expect(page.locator('ol.alert-danger li')).toHaveText([badThrustError]);
@@ -1178,6 +1224,7 @@ test.describe('simfiles', () => {
     const form = page.locator('form[name="edit-simfile"]');
     await expect(form.locator('select[name="format"]')).toHaveValue('RASP');
     await expect(form.locator('textarea[name="data"]')).toHaveValue(badThrust);
+    await expect(form.locator('input[name="measuredDate"]')).toHaveValue('2020-01-31');
     expect(await fileCount(page, motorUrl)).toBe(before);
 
     // an existing file keeps its data when an edit has errors
@@ -1306,6 +1353,17 @@ test.describe('admin', () => {
       await page.goto(detailsUrl);
       await expect(detail('Nozzle Type')).toHaveText('Medusa: center + 2 outer open');
       await expect(detail('Nozzle Exit')).toHaveText('4.78 mm');
+
+      const search = await page.request.get(`/api/v1/search.json?manufacturer=AeroTech&designation=${designation}`);
+      expect((await search.json()).results[0])
+        .toMatchObject({ nozzleInfo: 'Medusa: center + 2 outer open', nozzleExitDiameter: 4.78 });
+      const legacy = await page.request.post('/servlets/search', {
+        headers: { 'Content-Type': 'text/xml' },
+        data: `<search-request><manufacturer>AeroTech</manufacturer><designation>${designation}</designation></search-request>`,
+      });
+      const legacyText = await legacy.text();
+      expect(legacyText).toContain(`<designation>${designation}</designation>`);
+      expect(legacyText).not.toContain('nozzle');
 
       await page.goto(editUrl);
       await form.locator('input[name="nozzleType"]').fill('');

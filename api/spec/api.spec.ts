@@ -1,6 +1,7 @@
 import { ThrustCurveAPI, BASE_URL } from '../src/api.js';
 
 const ID_RE = /^[0-9a-f]{24}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function captureHeaders(api: ThrustCurveAPI): Promise<Record<string, string>> {
   const original = globalThis.fetch;
@@ -150,6 +151,16 @@ describe('ThrustCurveAPI', () => {
       });
     });
 
+    it('nozzle info', async () => {
+      const rsp = await api.searchMotors({
+        manufacturer: 'AeroTech',
+        designation: 'K780R'
+      });
+      expect(rsp.results.length).toBe(1);
+      expect(rsp.results[0].nozzleInfo).toBe('Medusa: center + 2 outer open');
+      expect(rsp.results[0].nozzleExitDiameter).toBe(27.76);
+    });
+
     it('Estes N motors', async () => {
       const rsp = await api.searchMotors({
         manufacturer: 'Estes',
@@ -180,6 +191,10 @@ describe('ThrustCurveAPI', () => {
         expect(r.simfileId).toMatch(ID_RE);
         expect(typeof r.format).toBe('string');
         expect(typeof r.source).toBe('string');
+        expect(r.uploadDate).toMatch(DATE_RE);
+        // unknown for most files
+        if (r.measuredDate !== undefined)
+          expect(r.measuredDate).toMatch(DATE_RE);
         expect(typeof r.data).toBe('string');
         expect(Array.isArray(r.samples)).toBe(true);
         expect(r.samples?.length).toBeGreaterThan(10);
@@ -187,6 +202,8 @@ describe('ThrustCurveAPI', () => {
         expect(r.infoUrl).toBe(url);
         expect(r.dataUrl).toMatch(new RegExp('^' + url + 'download/data.[a-z]+$'));
       });
+      const uploaded = rsp.results.map(r => r.uploadDate);
+      expect(uploaded).toEqual([...uploaded].sort().reverse());
     });
   });
 

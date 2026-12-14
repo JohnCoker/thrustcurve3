@@ -66,6 +66,8 @@ Some sample data has been saved in
 format for local testing.
 It contains all available Estes and AeroTech motors as of January 2016, plus (OOP) Kosdon motors.
 
+One Estes C6 data file has a measured date, which is made up for the tests.
+
 Note that there is no real user data. Three example contributors are defined:
   - **busy.joe@gmail.com**
     contributed all the data files and notes, and one public rocket,

@@ -43,6 +43,15 @@
       </div>
       {{/if}}
 
+      {{#if simfile.measuredDate}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Measured</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatDate simfile.measuredDate}}</p>
+        </div>
+      </div>
+      {{/if}}
+
       <div class="form-group">
         <label class="col-sm-6 control-label">Submitted</label>
         <div class="col-sm-6">

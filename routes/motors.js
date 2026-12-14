@@ -14,6 +14,7 @@ const _ = require('underscore'),
       metadata = require('../lib/metadata'),
       units = require('../lib/units'),
       helpers = require('../lib/helpers'),
+      { toFracMM, fromFracMM } = require('../lib/number'),
       ranking = require('../database/ranking'),
       parsers = require('../simulate/parsers'),
       analyze = require('../simulate/analyze'),
@@ -22,6 +23,7 @@ const _ = require('underscore'),
       designfiles = require('../simulate/designfiles'),
       rocketdesign = require('../lib/rocketdesign'),
       locals = require('./locals.js'),
+      setDate = require('./setdate.js'),
       authorized = require('./authorized.js'),
       authenticated = require('./authenticated.js'),
       { sameId } = require('../lib/ids');
@@ -1423,18 +1425,6 @@ function toMMGS(v) {
     return v * 1000;
 }
 
-// small diameters (nozzle exits) are edited in mm to 0.01
-function toFracMM(v) {
-  if (v == null || typeof v != 'number' || !(v > 0))
-    return;
-  else
-    return Math.round(v * 100000) / 100;
-}
-
-function fromFracMM(n) {
-  return Math.round(n * 100) / 100000;
-}
-
 router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, res, next) {
   metadata.get(req, function(caches) {
     if (!req.params.mfr || req.params.mfr == '-') {
@@ -1580,25 +1570,8 @@ function doSubmit(req, res, motor) {
     }
   }
 
-  // date values
-  [ 'certDate',
-  ].forEach(function(p) {
-    if (req.hasBodyProperty(p)) {
-      const s = req.body[p].trim();
-      if (s === '') {
-        if (motor[p] != null) {
-          motor[p] = undefined;
-          isChanged = true;
-        }
-      } else {
-        const d = new Date(s + 'Z');
-        if (motor[p] == null || motor[p].toISOString() != d.toISOString().replace(/T.*$/, '')) {
-          motor[p] = d;
-          isChanged = true;
-        }
-      }
-    }
-  });
+  if (setDate(req, motor, 'certDate'))
+    isChanged = true;
 
   // numeric values
   [ 'avgThrust',

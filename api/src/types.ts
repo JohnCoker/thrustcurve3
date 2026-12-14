@@ -63,6 +63,8 @@ export interface SearchResult {
   delayAdjustable?: boolean;
   caseInfo?: string;
   propInfo?: string;
+  nozzleInfo?: string;
+  nozzleExitDiameter?: number;
   sparky: boolean;
   updatedOn: string;
   availability: 'regular' | 'occasional' | 'OOP';
@@ -98,6 +100,8 @@ export interface DownloadResult {
   format: 'RASP' | 'RockSim';
   source: 'cert' | 'mfr' | 'user';
   license: 'PD' | 'free' | 'other';
+  uploadDate: string;
+  measuredDate?: string;
   data?: string;
   samples?: DataSample[];
   infoUrl: string;

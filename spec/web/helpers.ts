@@ -1,4 +1,4 @@
-import { test as base, expect, Locator, Page } from '@playwright/test';
+import { APIRequestContext, test as base, expect, Locator, Page } from '@playwright/test';
 import fs from 'fs/promises';
 import path from 'path';
 import standInPort from '../support/port';
@@ -8,17 +8,23 @@ import { removeAccount } from './records';
 export const Samples = {
   G75J: '56a409280002310000000064',
   C6: '56a409280002310000000015',
+  Fred: '5f70fe6be645437e11edd06a',
   /** Fred's rocket */
   AlphaIII: '5f70ff46e645437e11edd06b',
   /** a public rocket with a 24mm mount and an 18mm adapter */
   Versatile: '5f711cc28a854d83fee8efd9',
+  /** Fred's rocket that is not public */
+  SecretProject: '5f70fff1e645437e11edd06c',
+  SimFile: '56a409280002e90000000005',
+  /** Joe, who contributed all the data files */
+  Contributor: '56a409280004bb0000000001',
 };
 
 /** Query for the pages that take a list of motors. */
 export const G75JandC6 = `motors=${Samples.G75J}&motors=${Samples.C6}`;
 
 /** Sites with libraries that pages need to work. */
-const LibraryHosts = ['maxcdn.bootstrapcdn.com', 'cdnjs.cloudflare.com'];
+const LibraryHosts = ['cdnjs.cloudflare.com'];
 
 interface Library {
   contentType: string;
@@ -78,7 +84,7 @@ function library(url: string) {
 export const test = base.extend<{
   onlyThisSite: void;
   scriptErrors: void;
-  /** Get an address to register, with this prefix and unique to the project. The account is removed after the test. */
+  /** Get an address to register, with this prefix and unique among the tests running at once. The account is removed after the test. */
   newEmail: (prefix: string) => Promise<string>;
 }>({
   onlyThisSite: [async ({ context }, use) => {
@@ -97,10 +103,10 @@ export const test = base.extend<{
     await use();
     expect(errors, 'script errors').toEqual([]);
   }, { auto: true }],
-  newEmail: async ({}, use, { project }) => {
+  newEmail: async ({}, use, { project, parallelIndex }) => {
     const emails: string[] = [];
     await use(async prefix => {
-      const email = `${prefix}.${project.name}@example.com`;
+      const email = `${prefix}.${project.name}.${parallelIndex}@example.com`;
       // in case an earlier run was interrupted
       await removeAccount(email);
       emails.push(email);
@@ -112,7 +118,7 @@ export const test = base.extend<{
 
 /**
  * Show the extra fields of the attribute search form. On phones they start hidden behind a toggle, unless one of them
- * is set; on wider screens they are always shown.
+ * is set; on larger screens they are always shown.
  */
 export async function showMoreOptions(page: Page) {
   const toggle = page.getByRole('button', { name: 'More options' });
@@ -121,9 +127,14 @@ export async function showMoreOptions(page: Page) {
   await expect(page.locator('#more-options')).toBeVisible();
 }
 
-/** Log in as one of the test users, who all have the same password. */
+/** Log in as one of the test users, from any page. */
 export async function login(page: Page, email: string) {
   await page.goto('/mystuff/login.html');
+  await submitLogin(page, email);
+}
+
+/** Fill in the login page that is showing as one of the test users, who all have the same password, and go on from it. */
+export async function submitLogin(page: Page, email: string) {
   const loginForm = page.locator('form[name="login"]');
   await loginForm.locator('input[name="username"]').fill(email);
   await loginForm.locator('input[name="password"]').fill('secret');
@@ -131,6 +142,13 @@ export async function login(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.includes('login'), { timeout: 15000 });
   await openMenu(page);
   await expect(page.getByRole('button', { name: /My Stuff/ })).toBeVisible();
+}
+
+/** Send the registration form. The captcha comes from another site, so this cannot be done from the page. */
+export async function registerAccount(request: APIRequestContext, email: string, captcha: string, redirect = '') {
+  const response = await request.post('/mystuff/register.html', { form: {
+    name: 'ZZ e2e Account', email, password: 'first', password2: 'first', 'g-recaptcha-response': captcha, redirect } });
+  return { path: new URL(response.url()).pathname, text: await response.text() };
 }
 
 /** The newest email the site sent to this address, which the test server keeps (see spec/support/standins.js). */
@@ -188,19 +206,29 @@ export async function runGuide(page: Page, rocketId: string) {
   await page.waitForURL(/\/summary\.html/);
 }
 
+/** The path of another page or file of the same guide results as this URL, such as "top.html". */
+export function guideResultsPath(url: string, file: string) {
+  return new URL(file, url).pathname;
+}
+
 /**
  * The widest values of manufacturers still in production, since search shows only their motors unless asked for all:
  * a Hypertek designation, which the test database does not have and which can only break at its hyphen,
  * and the widest manufacturer abbreviation. Those of manufacturers out of production, such as "Roadrunner", are wider.
+ * Fliers name their own rockets, so that one is as long as the longest they have used without a space.
  */
-const WidestValues = { designation: '2800CC172LFX-L570FX', manufacturer: 'AeroTech' };
+const WidestValues = {
+  'designation': '2800CC172LFX-L570FX',
+  'manufacturer': 'AeroTech',
+  'rocket-name': 'ScratchBuiltTwoStageMinimumDiameter54',
+};
 
 /** The narrowest widths of the two desktop layouts, where the sidebar leaves the least room in each. */
 export const DesktopWidths = [992, 1200];
 
 /**
  * Check that the page does not scroll sideways, which puts part of it off a phone's screen, and that nothing runs
- * past the main column, since on a desktop it goes under the sidebar instead.
+ * past the main column, since on a desktop it goes under the sidebar instead, or is cut off at the edge of its own element.
  * Tables are checked with the widest values in the database, which this leaves in each row that came first
  * in any order it was sorted by.
  * Sortable tables are also checked sorted by each column that shows, since the sorted column is wider for its arrow,
@@ -209,7 +237,7 @@ export const DesktopWidths = [992, 1200];
  * since a title set in from its values looks out of place (centered columns, and those of icons and check boxes, are not checked).
  */
 export async function expectFitsScreen(page: Page) {
-  const { content, screen, over, arrows, misaligned } = await page.evaluate(widest => {
+  const { content, screen, over, cutOff, arrows, misaligned } = await page.evaluate(widest => {
     const fillWidest = () => {
       for (const row of document.querySelectorAll('table > tbody > tr:first-child')) {
         for (const [column, value] of Object.entries(widest)) {
@@ -231,12 +259,13 @@ export async function expectFitsScreen(page: Page) {
     };
     const main = document.querySelector('.main');
     const over: Record<string, number> = {};
+    const cutOff: Record<string, number> = {};
     const arrows: Record<string, string> = {};
     const misaligned: Record<string, number> = {};
     if (main) {
       const column = main.getBoundingClientRect().right;
       const content = column - parseFloat(getComputedStyle(main).paddingRight);
-      // content that an element between it and the column cuts off at its edge does not show
+      // content that an element between it and the column cuts off at its edge does not show, but is in "cutOff" instead
       const isClipped = (element: Element) => {
         for (let parent = element.parentElement; parent && parent !== main; parent = parent.parentElement) {
           if (getComputedStyle(parent).overflowX !== 'visible')
@@ -255,6 +284,15 @@ export async function expectFitsScreen(page: Page) {
             if (!outside.has(element.parentElement!))
               over[describe(element) + order] = past;
           }
+        }
+      };
+      const addCutOff = (order: string) => {
+        // not inside the note editor, which is not ours
+        for (const element of main.querySelectorAll<HTMLElement>(':not(.cke, .cke *)')) {
+          const past = element.scrollWidth - element.clientWidth;
+          // text for screen readers only is in elements a pixel wide
+          if (past > 1 && element.clientWidth > 1 && ['hidden', 'clip'].includes(getComputedStyle(element).overflowX) && element.innerText?.trim())
+            cutOff[`${describe(element)} ${element.innerText.trim()}${order}`] = past;
         }
       };
       // pixels by which each title is set in from the edge its values line up on
@@ -286,6 +324,7 @@ export async function expectFitsScreen(page: Page) {
       const checkLayout = (order = '') => {
         fillWidest();
         addOverflow(order);
+        addCutOff(order);
         addMisaligned(order);
       };
       checkLayout();
@@ -333,6 +372,7 @@ export async function expectFitsScreen(page: Page) {
       content: document.documentElement.scrollWidth,
       screen: document.documentElement.clientWidth,
       over,
+      cutOff,
       arrows,
       misaligned,
     };
@@ -340,6 +380,7 @@ export async function expectFitsScreen(page: Page) {
   // soft, so that a test of many pages reports each one that does not fit
   expect.soft(content, `width of ${page.url()}`).toBeLessThanOrEqual(screen);
   expect.soft(over, `pixels past the main column of ${page.url()}`).toEqual({});
+  expect.soft(cutOff, `pixels of text cut off in ${page.url()}`).toEqual({});
   expect.soft(arrows, `sort arrows of ${page.url()}`).toEqual({});
   expect.soft(misaligned, `pixels by which titles are set in from their values in ${page.url()}`).toEqual({});
 }

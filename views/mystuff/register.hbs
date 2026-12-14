@@ -16,7 +16,7 @@ Basic features work without an account, but more is available if you are logged 
   <div class="form-group">
     <label for="name" class="col-sm-3 control-label">Full Name</label>
     <div class="col-sm-9">
-      <input type="text" name="name" class="form-control" required value="{{info.name}}" />
+      <input type="text" name="name" class="form-control" required data-first-screen value="{{info.name}}" />
       <span class="help-block with-errors"></span>
     </div>
   </div>
@@ -25,7 +25,7 @@ Basic features work without an account, but more is available if you are logged 
     <div class="col-sm-9">
       <input type="email" name="email" class="form-control" required value="{{info.email}}" />
       <span class="help-block with-errors"></span>
-      <input type="checkbox" name="showEmail" {{#if info.showEmail}}checked{{/if}}> Show email address publicly
+      <label class="check-label"><input type="checkbox" name="showEmail" {{#if info.showEmail}}checked{{/if}}> Show email address publicly</label>
     </div>
   </div>
   <div class="form-group">

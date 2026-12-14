@@ -28,7 +28,7 @@ advanced search below to search by various attributes.
   <div class="form-group manufacturer">
     <label for="manufacturer" class="col-sm-3 control-label">Manufacturer</label>
     <div class="col-sm-9">
-      <select class="form-control" name="manufacturer">
+      <select class="form-control" name="manufacturer" data-first-screen>
         <option value="">(all)</option>
         {{#each allMotors.manufacturers}}
         <option {{#equal ../params.manufacturer abbrev}}selected{{/equal}} value="{{abbrev}}">{{name}}</option>
@@ -101,7 +101,7 @@ advanced search below to search by various attributes.
          ><span class="when-collapsed">More options</span><span class="when-expanded">Fewer options</span></a>
     </div>
   </div>
-  <div id="more-options" class="collapse">
+  <div id="more-options" class="more-fields collapse">
     <div class="form-group length">
       <label for="length" class="col-xs-12 col-sm-3 control-label">Length ({{formUnits.length}})</label>
       <div class="col-xs-5 col-sm-4">
@@ -285,8 +285,9 @@ advanced search below to search by various attributes.
   </div>
   <div class="form-group form-actions">
     <div class="col-sm-offset-3 col-sm-9 form-submit">
-      <button type="submit" class="btn btn-primary">Submit</button>
+      <button type="submit" data-first-screen class="btn btn-primary">Submit</button>
       <a class="btn btn-default" href="/motors/search.html">Clear</a>
+      <button type="button" class="btn btn-link more-below" hidden>Scroll for more <i class="fa fa-arrow-down" aria-hidden="true"></i></button>
     </div>
   </div>
 </form>
@@ -303,6 +304,7 @@ advanced search below to search by various attributes.
     $('[href="#more-options"]').attr('aria-expanded', 'true');
   }
 })();
+setupFormActions();
 $('form input[type=text]').blur(function(e) {
   this.value = $.trim(this.value).toUpperCase();
 });
@@ -358,7 +360,7 @@ $(document).ready(function(e) {
 
 {{#if results}}
 <table id="result-list" class="table table-bordered">
-  <thead>
+  <thead data-first-screen>
     <tr>
      <th>{{abbreviate "Designation" "Motor"}}</th>
      <th>{{abbreviate "Manufacturer" "Mfr"}}</th>

@@ -12,6 +12,7 @@ const express = require('express'),
       errors = require('../lib/errors'),
       parsers = require('../simulate/parsers'),
       guiderun = require('../simulate/guiderun'),
+      redirectSaved = require('./redirectsaved'),
       locals = require('./locals.js');
 
 const defaults = {
@@ -115,7 +116,7 @@ router.get('/outbox/add/:id/', function(req, res, next) {
       req.session.touch();
     }
   }
-  res.redirect(303, outboxLink);
+  redirectSaved(req, res, next, 303, outboxLink);
 });
 
 /*
@@ -130,7 +131,7 @@ router.get('/outbox/remove/:id/', function(req, res, next) {
       req.session.touch();
     }
   }
-  res.redirect(303, outboxLink);
+  redirectSaved(req, res, next, 303, outboxLink);
 });
 
 /*
@@ -142,7 +143,7 @@ router.get('/outbox/clear', function(req, res, next) {
     req.session.outbox = [];
     req.session.touch();
   }
-  res.redirect(303, outboxLink);
+  redirectSaved(req, res, next, 303, outboxLink);
 });
 
 /*

@@ -36,7 +36,7 @@ See the <A HREF="#Download">download options</a> at the bottom of this page.
 <p>
 There are five steps in using TCtracer to make a motor data file:
 </p>
-<ol>
+<ol class="tap-lines">
   <li>
   <a href="#OpenImage">Open Image</a>
   loads an image file of the thrust curve to be traced.
@@ -57,7 +57,7 @@ There are five steps in using TCtracer to make a motor data file:
 
 <hr/>
 <div class="row">
-  <div class="col-md-6">
+  <div class="col-sm-6 half-short">
     <p>
     Tim Van Milligan of
     <a href="http://www.apogeerockets.com/" target="_blank">Apogee Rockets</a>
@@ -73,7 +73,7 @@ There are five steps in using TCtracer to make a motor data file:
     (including one on extracting data from a NAR certification document).
     </p>
   </div>
-  <div class="col-md-6">
+  <div class="col-sm-6 half-short">
     <video controls="controls" width="320" name="TCTracer Demo" src="https://www.apogeerockets.com/downloads/video/Tripoli_Motor_data.mov"></video>
   </div>
 </div>
@@ -262,6 +262,12 @@ table.downloads th {
 }
 table.downloads td {
   padding: 0.5em;
+}
+@media screen and (max-width: 767px) {
+  table.downloads {
+    margin-left: 0;
+    margin-right: 0;
+  }
 }
 </style>
 <table class="downloads">

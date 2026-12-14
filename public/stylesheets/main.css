@@ -8,7 +8,13 @@ html {
 }
 body {
   padding-top: 55px;
+  /* room for the bar across the bottom, which only desktop layouts have */
   padding-bottom: 50px;
+}
+@media screen and (max-width: 991px) {
+  body {
+    padding-bottom: 10px;
+  }
 }
 h1:first-child {
   margin-top: 0;
@@ -263,6 +269,10 @@ form p.form-control-static.id {
 .form-actions .btn + .btn {
   margin-left: 16px;
 }
+/* says that there are fields below, where the buttons are pinned over them */
+.form-actions .more-below {
+  display: none;
+}
 /* forms stop at the width of a detail page's main column, so that on table pages their fields stay near their labels */
 .form-horizontal {
   max-width: 900px;
@@ -285,11 +295,26 @@ input[type="file"][hidden] {
   outline-offset: 6px;
   background-color: #fbf6f6;
 }
-label.design-file {
+/* a section of a form, below any columns before it, and its title */
+fieldset {
+  clear: both;
+}
+legend {
+  margin-bottom: 10px;
+  padding-bottom: 3px;
+  font-size: 18px;
+  border-bottom-color: #ccc;
+}
+
+/* labels that look like the text around them; put "check-label" around a check box and its words, so both work it */
+label.design-file,
+label.check-label {
   display: inline;
   font-weight: inherit;
   margin-bottom: 0;
   cursor: pointer;
+}
+label.design-file {
   color: #9e1a20;
 }
 label.design-file:hover {
@@ -341,9 +366,20 @@ ol.alert {
   width: 100%;
 }
 
+/* stays in sight below the title bar, since the connection can be lost while further down the page */
+#offline.connection-lost {
+  position: sticky;
+  top: 55px;
+  z-index: 20;
+}
+
 a.disabled {
   pointer-events: none;
   color: #999;
+}
+/* links to pages that are not saved when there is no connection, including menus and buttons with their own colors */
+a[aria-disabled=true] {
+  opacity: 0.45;
 }
 
 blockquote.note {
@@ -371,8 +407,9 @@ blockquote.important > i.fa {
   text-align: center !important;
 }
 
-/* a few designations, such as Hypertek's "2800CC172LFX-L570FX", are wider than the column, so they wrap */
-.table td.designation {
+/* a few designations, such as Hypertek's "2800CC172LFX-L570FX", are wider than the column, so they wrap, as do long rocket names */
+.table td.designation,
+.table td.rocket-name {
   overflow-wrap: anywhere;
 }
 
@@ -387,7 +424,8 @@ blockquote.important > i.fa {
 }
 
 /*
- * The toggle for a long form's extra options: a rule across the form with "More options" or "Fewer options" in it.
+ * The toggle for the less important part of a long form or list of details, which is a "more-fields collapse" element:
+ * a rule across the page with, for example, "More options" or "Fewer options" in it.
  * The whole row is the link, at least 44px tall so that it is easy to tap.
  */
 .more-toggle a {
@@ -414,9 +452,9 @@ blockquote.important > i.fa {
   display: none;
 }
 
-/* wider than phones: long forms fit, so their extra options are always shown and need no toggle */
-@media screen and (min-width: 768px) {
-  #more-options.collapse {
+/* wider than upright phones, and on paper: the extra fields are always shown and need no toggle */
+@media screen and (min-width: 768px), screen and (min-width: 600px) and (max-height: 500px), print {
+  .more-fields.collapse {
     display: block;
     height: auto !important;
   }
@@ -425,8 +463,40 @@ blockquote.important > i.fa {
   }
 }
 
-/* phones: keep tables and code within the screen, and the buttons of long forms on it */
-@media screen and (max-width: 767px) {
+/*
+ * Lists with a link or check box on each line are dense for a mouse, but fingers need them at least 24px apart.
+ * Mark tables, lists and groups of fields like this "tap-lines"; lists of "checkboxes" always are.
+ */
+@media screen and (pointer: coarse) {
+  ul.checkboxes > li,
+  .tap-lines td,
+  .tap-lines > :is(div, li) {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+
+/* icons that work on a row of a table, far enough apart for fingers; upright phones have room for only two across */
+.row-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 28px;
+  justify-content: center;
+}
+.row-actions a {
+  line-height: 26px;
+  text-align: center;
+}
+@media screen and (max-width: 599px) {
+  .row-actions {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, 28px);
+    min-width: 56px;
+  }
+}
+
+/* phones, upright or sideways (see "hidden-short" below): keep the buttons of long forms on the screen */
+@media screen and (max-width: 767px), screen and (min-width: 600px) and (max-height: 500px) {
   .form-actions {
     position: sticky;
     bottom: 0;
@@ -436,7 +506,15 @@ blockquote.important > i.fa {
     background-color: #fff;
     border-top: 1px solid #ddd;
   }
+  .form-actions .more-below:not([hidden]) {
+    display: block;
+    float: right;
+    margin-right: 0;
+  }
+}
 
+/* phones: keep tables and code within the screen */
+@media screen and (max-width: 767px) {
   .main code {
     overflow-wrap: anywhere;
   }
@@ -465,6 +543,147 @@ blockquote.important > i.fa {
   }
   .table {
     --cell-pad-x: 3px;
+  }
+}
+
+/*
+ * Phones turned sideways have plenty of width but little height, so the title bar scrolls away with the page, headings
+ * are smaller and anything marked "hidden-short" is hidden, to bring what the page is for onto the first screen.
+ * This goes by height since sideways phones are wide enough for the phone, tablet or even desktop layout.
+ * Pages with their own rules for these screens use the same query.
+ */
+@media screen and (min-width: 600px) and (max-height: 500px) {
+  body {
+    padding-bottom: 10px;
+  }
+  .navbar-fixed-top {
+    position: absolute;
+  }
+  #offline.connection-lost {
+    top: 0;
+  }
+  h1 {
+    font-size: 24px;
+    margin-bottom: 5px;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  h3 {
+    font-size: 18px;
+  }
+  legend {
+    font-size: 16px;
+  }
+  .hidden-short {
+    display: none !important;
+  }
+  /* a page's main column, where the one beside it is "hidden-short" */
+  .full-short {
+    width: 100%;
+  }
+  /* half of a pair, such as details and a table about them, which is side by side as on desktops */
+  .half-short {
+    float: left;
+    width: 50%;
+  }
+  .half-short:nth-child(odd) {
+    clear: left;
+  }
+  /* a list of details in two columns, down the first and then the second, with any note after them across both */
+  .columns-short {
+    max-width: none;
+    column-count: 2;
+    column-gap: 30px;
+  }
+  .columns-short .form-group {
+    break-inside: avoid;
+    /* long values, such as links, would run into the next column or off the screen */
+    overflow-wrap: anywhere;
+  }
+  .form-horizontal.columns-short .control-label,
+  .form-horizontal.columns-short .control-label + div {
+    width: 50%;
+  }
+  .columns-short > p {
+    column-span: all;
+    margin-top: 10px;
+  }
+  /* pictures and charts are sized by the width, so keep them from being taller than the screen, in proportion */
+  .main img,
+  .main svg {
+    max-height: calc(100vh - 20px);
+    object-fit: contain;
+  }
+}
+/*
+ * Upright phones have no room for labels beside fields, but do for labels beside the short values of a record's details,
+ * which would otherwise take two lines each.
+ */
+@media screen and (max-width: 599px) {
+  .form-condensed .control-label,
+  .form-condensed .control-label + div {
+    float: left;
+  }
+  .form-condensed .control-label {
+    width: 45%;
+    margin-bottom: 0;
+    text-align: right;
+  }
+  .form-condensed .control-label + div {
+    width: 55%;
+    overflow-wrap: anywhere;
+  }
+}
+/*
+ * Screens narrower than the tablet layout, such as phones turned sideways, can still have the width for labels beside
+ * their fields and values instead of above them, so forms get the columns that Bootstrap starts at 768px.
+ * These are the sizes that forms use.
+ */
+@media screen and (min-width: 600px) and (max-width: 767px) {
+  .form-horizontal .control-label {
+    margin-bottom: 0;
+    padding-top: 7px;
+    text-align: right;
+  }
+  .form-horizontal.form-condensed .control-label {
+    padding-top: 2px;
+  }
+  .form-horizontal [class*="col-sm-"] {
+    float: left;
+  }
+  .form-horizontal .col-sm-1 {
+    width: calc(100% * 1 / 12);
+  }
+  .form-horizontal .col-sm-2 {
+    width: calc(100% * 2 / 12);
+  }
+  .form-horizontal .col-sm-3 {
+    width: calc(100% * 3 / 12);
+  }
+  .form-horizontal .col-sm-4 {
+    width: calc(100% * 4 / 12);
+  }
+  .form-horizontal .col-sm-6 {
+    width: calc(100% * 6 / 12);
+  }
+  .form-horizontal .col-sm-8 {
+    width: calc(100% * 8 / 12);
+  }
+  .form-horizontal .col-sm-9 {
+    width: calc(100% * 9 / 12);
+  }
+  .form-horizontal .col-sm-10 {
+    width: calc(100% * 10 / 12);
+  }
+  .form-horizontal .col-sm-12 {
+    width: calc(100% * 12 / 12);
+  }
+  .form-horizontal .col-sm-offset-3 {
+    margin-left: calc(100% * 3 / 12);
+  }
+  .form-horizontal .col-sm-offset-4 {
+    margin-left: calc(100% * 4 / 12);
   }
 }
 

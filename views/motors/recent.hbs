@@ -11,11 +11,9 @@ You can also permanently mark motors as <a href="/mystuff/favorites.html">Favori
 
 {{#if motors}}
 <p>
-Here are {{length motors}} motors you've viewed recently.  You can use the link in the Designation
-column to view the details again or compare several motors by selecting the check boxes and using the
-<b>Compare</b> button at the bottom.
+Here are {{length motors}} motors you've viewed recently.
 {{#if suggestClasses}}
-<br/>Or start with:
+<br/>Select only:
 {{#each suggestClasses}}
 <a class="impulseClass" href="#{{letter}}">{{letter}} motors ({{count}})</a>
 {{#unless @last}}&bullet;{{/unless}}
@@ -24,7 +22,7 @@ column to view the details again or compare several motors by selecting the chec
 </p>
 <form name="compare" method="get" action="/motors/compare.html">
 <table id="recent-list" class="table table-bordered">
-  <thead>
+  <thead data-first-screen>
     <tr>
      <th title="Select" class="action no-sort"><input type="checkbox" name="all"/></th>
      <th>{{abbreviate "Designation" "Motor"}}</th>
@@ -51,8 +49,8 @@ column to view the details again or compare several motors by selecting the chec
   {{/each}}
   </tbody>
 </table>
-<button type="submit" class="btn btn-default hidden-print" id="compare">Compare Selected Motors</button>
-<button class="btn btn-default hidden-print" id="merge">Merge Selected Motors</button>
+<button type="submit" class="btn btn-default hidden-print" id="compare">Compare<span class="hidden-xs"> Selected Motors</span></button>
+<button class="btn btn-default hidden-print" id="merge">Merge<span class="hidden-xs"> Selected Motors</span></button>
 </form>
 
 <script type="text/javascript">

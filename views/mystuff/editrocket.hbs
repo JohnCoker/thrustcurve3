@@ -68,12 +68,14 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
   <div class="form-group">
     <label for="name" class="col-sm-3 control-label">Rocket Name</label>
     <div class="col-sm-9">
-      <input type="text" class="form-control" name="name" required
+      <input type="text" class="form-control" name="name" required data-first-screen
              placeholder="" value="{{rocket.name}}">
       <span class="help-block with-errors"></span>
-      <input type="checkbox" name="public"
-             {{#if rocket.public}}checked{{/if}}>
-      Allow others to see this rocket
+      <label class="check-label">
+        <input type="checkbox" name="public"
+               {{#if rocket.public}}checked{{/if}}>
+        Allow others to see this rocket
+      </label>
     </div>
   </div>
 

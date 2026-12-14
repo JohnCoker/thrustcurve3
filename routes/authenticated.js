@@ -4,6 +4,8 @@
  */
 'use strict';
 
+const toLogin = require('./tologin');
+
 /**
  * Middleware function that ensures a user is autenticated before proceeding.
  * @param {object} req request object
@@ -14,6 +16,5 @@ module.exports = function(req, res, next) {
   if (req.isAuthenticated())
     return next();
 
-  req.session.loginRedirect = req.originalUrl;
-  res.redirect('/mystuff/login.html');
+  toLogin(req, res, next);
 };

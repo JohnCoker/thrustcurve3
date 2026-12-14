@@ -368,6 +368,8 @@ $(document).ready(function() {
       name: 'Thrust (Ns)',
     },
     series: []
- });
+  });
+  // such as when a phone is turned
+  $(window).on('resize', () => chart.resize());
 });
 </script>

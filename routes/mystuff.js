@@ -45,22 +45,33 @@ const defaults = {
   forgotLink: forgotLink,
 };
 
+/**
+ * Get the page to go to after logging in or registering, for the form to send back.
+ * It is kept in the session for going between the login and register pages, or back to one after an error.
+ * @return {string|undefined} undefined to go to the profile page
+ */
 function getRedirect(req) {
-  let referer, redirect;
+  const referer = req.header('Referer') || '';
+  let redirect;
 
-  // get page to redirect to after login
   if (req.session.loginRedirect) {
     // use the defined redirect page
     redirect = req.session.loginRedirect;
     delete req.session.loginRedirect;
-  } else if ((referer = req.header('Referer')) &&
-             (/^https?:\/\/(www\.)?thrustcurve\.org\//.test(referer) ||
+  } else if (/(login|register)\.html/.test(referer)) {
+    // still on the way to the same page
+    redirect = req.session.formRedirect;
+  } else if ((/^https?:\/\/(www\.)?thrustcurve\.org\//.test(referer) ||
               /^http:\/\/localhost:\d+\//.test(referer)) &&
-             !/(login|register)\.html/.test(referer)) {
-    // use the referrer, since it's on the site
+             !/\/sw\.js$/.test(referer)) {
+    // use the referrer, since it's a page on the site (Safari gives the service worker if there is none)
     redirect = referer;
   }
 
+  if (redirect)
+    req.session.formRedirect = redirect;
+  else
+    delete req.session.formRedirect;
   return redirect;
 }
 
@@ -152,6 +163,7 @@ router.post(registerLink, function(req, res, next) {
       info: info,
       errors: errors,
       submitLink: registerLink,
+      redirect: req.body.redirect,
     }));
   }
   if (errors.length > 0) {

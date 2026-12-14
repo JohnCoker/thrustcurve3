@@ -1,0 +1,93 @@
+<h1>{{title}}</h1>
+
+<p>
+Motors and motor guide results that you view are saved on this device automatically,
+so you can open them again without a connection, such as at a launch site.
+</p>
+
+<p id="none-saved">
+Nothing is saved yet.
+</p>
+<table id="saved-list" class="table table-bordered hidden">
+  <thead>
+    <tr>
+     <th>Page</th>
+     <th>Kind</th>
+     <th>Saved</th>
+    </tr>
+  </thead>
+  <tbody>
+  </tbody>
+</table>
+
+{{! only for phones and tablets, until this is opened from the home screen }}
+<div id="install" class="hidden">
+<p>
+Add this site to your home screen to open it like an app.
+<span id="install-ios" class="hidden">Tap Share, then Add to Home Screen.
+Do this before a launch and view your motors from there,
+since Safari discards what it saved for sites you haven&rsquo;t used in a week.</span>
+<span id="install-menu" class="hidden">Look for Install or Add to Home Screen in the browser&rsquo;s menu.</span>
+</p>
+<p>
+<button type="button" id="install-button" class="btn btn-primary hidden">Install</button>
+</p>
+</div>
+
+<script type="text/javascript">
+(function() {
+  // without a connection, this page takes the place of any that is not saved
+  if (savedDate() != null) {
+    const { pathname } = window.location;
+    if (pathname === '/motors/search.html')
+      offlineAlert('searching isn’t available. You can open the pages below.');
+    else if (['/', '/motors/saved.html'].includes(pathname))
+      offlineAlert('you can open the pages below.');
+    else
+      offlineAlert('that page isn’t saved. You can open the pages below.');
+  }
+
+  const isInstalled = window.matchMedia('(display-mode: standalone)').matches;
+  if (window.matchMedia('(pointer: coarse)').matches && !isInstalled) {
+    // iPads say they are Macs
+    const isApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+    $(isApple ? '#install-ios' : '#install-menu').removeClass('hidden');
+    $('#install').removeClass('hidden');
+
+    // only some browsers have this, once they find that the site can be installed
+    let offer;
+    const showButton = isOffered => {
+      $('#install-button').toggleClass('hidden', !isOffered);
+      $('#install-menu').toggleClass('hidden', isOffered);
+    };
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      offer = e;
+      showButton(true);
+    });
+    $('#install-button').on('click', () => {
+      // each offer only works once; the browser may make another
+      offer.prompt();
+      showButton(false);
+    });
+    window.addEventListener('appinstalled', () => $('#install').addClass('hidden'));
+  }
+
+  savedPages().then(saved => {
+    if (saved.length < 1)
+      return;
+    $('#saved-list tbody').append(saved.map(page => {
+      // titles have HTML entities
+      const title = $('<textarea></textarea>').html(page.title).text();
+      const when = new Date(page.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      return $('<tr></tr>').append(
+        $('<td></td>').append($('<a></a>').attr('href', page.href).text(title)),
+        $('<td></td>').text(page.isGuide ? 'guide results' : 'motor'),
+        $('<td></td>').attr('data-sort', page.time).text(when));
+    }));
+    $('#none-saved').addClass('hidden');
+    $('#saved-list').removeClass('hidden');
+    setupTable('#saved-list', { order: [[2, 'desc']] });
+  });
+})();
+</script>

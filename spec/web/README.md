@@ -29,8 +29,19 @@ list of these errors, even if all tests passed. See `spec/support/uncaught.js`.
 can load with every cell blank or a dash. The smoke test uses it on every page and lists what the sample data
 does not have.
 
-`layout.spec.ts` checks that pages fit phone and tablet screens without scrolling sideways, and which
+`layout.spec.ts` checks that pages fit phone and tablet screens without scrolling sideways or
+cutting off text, with phones both upright and sideways (`PhoneFits`), and which
 columns the main tables show at each size. List new pages with tables there.
+It also checks that the home page's cards all show without scrolling at every size, and that what people come to
+each page for shows on a phone's first screen, upright and sideways. To include a new page, add `data-first-screen`
+to that one element in its template, such as the first field or the table's `thead`, and list the page in
+`firstScreenPages`. Leave out pages that are for reading. If one fails only sideways, add the class `hidden-short`
+to what can be spared above the element (see `main.css`).
+Lists with a link or check box on each line are checked for room between them on touch screens, which the class
+`tap-lines` adds.
+
+`offline.spec.ts` checks what the service worker (`public/sw.js`) saves and shows without a connection.
+It goes through a proxy that it can stop, since the server is shared. The service worker is blocked in other tests.
 
 A script error on any page fails the test that visited it. This comes from the `test` in `helpers.ts`,
 so import that instead of Playwright's; a smoke test checks that every spec does.

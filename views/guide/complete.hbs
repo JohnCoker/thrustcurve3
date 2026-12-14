@@ -18,7 +18,7 @@
 </div>
 {{/each}}
 
-<div role="form" class="form-horizontal form-condensed">
+<div role="form" class="form-horizontal form-condensed columns-short">
   {{#if result.rocket}}
   <div class="form-group">
     <label class="col-sm-3 control-label">Rocket</label>
@@ -27,6 +27,13 @@
     </div>
   </div>
   {{/if}}
+  <div class="form-group more-toggle">
+    <div class="col-xs-12">
+      <a role="button" data-toggle="collapse" href="#guide-inputs" aria-expanded="false" aria-controls="guide-inputs"
+         ><span class="when-collapsed">Show inputs</span><span class="when-expanded">Hide inputs</span></a>
+    </div>
+  </div>
+  <div id="guide-inputs" class="more-fields collapse">
   <div class="form-group">
     <label class="col-sm-3 control-label">Body Diameter</label>
     <div class="col-sm-9">
@@ -79,6 +86,7 @@
     </div>
   </div>
   {{/if}}
+  </div> <!-- guide-inputs -->
   <div class="form-group">
     <label class="col-sm-3 control-label">Motors Searched</label>
     <div class="col-sm-9">
@@ -86,51 +94,6 @@
     </div>
   </div>
 </div>
-
-<table id="mmt-list" class="table table-bordered">
-  <thead>
-    <tr>
-     <th title="motor mount tube">MMT</th>
-     <th class="number" title="inside diameter">Diameter</th>
-     <th class="number" title="available length">Length</th>
-     <th class="number" title="motors that fit">Fit</th>
-     <th class="number" title="motors simulated">Sims</th>
-     <th class="number" title="motors that passed">Pass</th>
-     <th class="number" title="motors that failed">Fail</th>
-    </tr>
-  </thead>
-  <tbody>
-  {{#each result.mmts}}
-    <tr>
-      <td>{{name}}{{#if ../result.inputs.cluster}} ×{{formatInt ../../result.inputs.cluster}}{{/if}}</td>
-      <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
-      <td class="number" data-sort="{{formatSort length}}">{{formatLength length}}</td>
-      <td class="number">{{formatInt fit}}</td>
-      <td class="number">{{formatInt sim}}</td>
-      <td class="number">{{formatInt pass}}</td>
-      <td class="number">{{formatInt fail}}</td>
-    </tr>
-  {{/each}}
-  </tbody>
-  {{#if multiMMT}}
-  <tfoot>
-    <tr>
-      <td>total</td>
-      <td class="number"></td>
-      <td class="number"></td>
-      <td class="number">{{formatInt result.fit}}</td>
-      <td class="number">{{formatInt result.sim}}</td>
-      <td class="number">{{formatInt result.pass}}</td>
-      <td class="number">{{formatInt result.fail}}</td>
-    </tr>
-  <tfoot>
-  {{/if}}
-</table>
-<script type="text/javascript">
-setupTable('#mmt-list', {
-  order: [[1, 'desc']]
-});
-</script>
 
 <h2>Complete Results</h2>
 
@@ -181,3 +144,49 @@ see the <a href="{{summaryLink}}">summary results</a> for just motors that work 
 <a href="{{spreadsheetLink}}">download a spreadsheet</a>
 (or <a href="{{csvLink}}">CSV file</a>).
 </p>
+
+<h2>Motor Mounts</h2>
+<table id="mmt-list" class="table table-bordered">
+  <thead>
+    <tr>
+     <th title="motor mount tube">MMT</th>
+     <th class="number" title="inside diameter">Diameter</th>
+     <th class="number" title="available length">Length</th>
+     <th class="number" title="motors that fit">Fit</th>
+     <th class="number" title="motors simulated">Sims</th>
+     <th class="number" title="motors that passed">Pass</th>
+     <th class="number" title="motors that failed">Fail</th>
+    </tr>
+  </thead>
+  <tbody>
+  {{#each result.mmts}}
+    <tr>
+      <td>{{name}}{{#if ../result.inputs.cluster}} ×{{formatInt ../../result.inputs.cluster}}{{/if}}</td>
+      <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
+      <td class="number" data-sort="{{formatSort length}}">{{formatLength length}}</td>
+      <td class="number">{{formatInt fit}}</td>
+      <td class="number">{{formatInt sim}}</td>
+      <td class="number">{{formatInt pass}}</td>
+      <td class="number">{{formatInt fail}}</td>
+    </tr>
+  {{/each}}
+  </tbody>
+  {{#if multiMMT}}
+  <tfoot>
+    <tr>
+      <td>total</td>
+      <td class="number"></td>
+      <td class="number"></td>
+      <td class="number">{{formatInt result.fit}}</td>
+      <td class="number">{{formatInt result.sim}}</td>
+      <td class="number">{{formatInt result.pass}}</td>
+      <td class="number">{{formatInt result.fail}}</td>
+    </tr>
+  </tfoot>
+  {{/if}}
+</table>
+<script type="text/javascript">
+setupTable('#mmt-list', {
+  order: [[1, 'desc']]
+});
+</script>

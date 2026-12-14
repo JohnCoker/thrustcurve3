@@ -10,7 +10,6 @@ This page lists ideas for new features.
    (convert the existing index with collMod first)
  * recompute asset versions (`?v=` hashes) on each request outside production, so CSS/JS edits show without a restart
  * list Q-Jets under one manufacturer, or add a product-line field to filter on
- * offline use at launch sites without cell coverage (in place of the old phone app)
  * "occasional" production status for motors made in intermittent runs
  * "buy me a coffee" style donation link
 

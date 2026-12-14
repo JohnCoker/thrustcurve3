@@ -17,8 +17,8 @@
 
 <div class="row">
   <!-- left col -->
-  <div class="col-md-8">
-    <div role="form" class="form-horizontal form-condensed">
+  <div class="col-md-8 full-short">
+    <div role="form" class="form-horizontal form-condensed columns-short">
       <div class="form-group">
         <label class="col-sm-6 control-label">Manufacturer</label>
         <div class="col-sm-6">
@@ -35,7 +35,7 @@
       </div>
       {{/if}}
 
-      <div class="form-group">
+      <div class="form-group" data-first-screen>
         <label class="col-sm-6 control-label">Designation</label>
         <div class="col-sm-6">
           <p class="form-control-static">{{motorDesignation motor}}</p>
@@ -153,6 +153,13 @@
         </div>
       </div>
 
+      <div class="form-group more-toggle">
+        <div class="col-xs-12">
+          <a role="button" data-toggle="collapse" href="#more-details" aria-expanded="false" aria-controls="more-details"
+             ><span class="when-collapsed">More details</span><span class="when-expanded">Fewer details</span></a>
+        </div>
+      </div>
+      <div id="more-details" class="more-fields collapse">
       {{#if motor.isp}}
       <div class="form-group" title="specific impulse">
         <label class="col-sm-6 control-label">I<small><sub>SP</sub></small></label>
@@ -288,6 +295,25 @@
       </div>
       {{/if}}
 
+      </div> <!-- more-details -->
+
+      {{!-- the rest always show: failures are a warning, and the favorite is also the button to add or remove it --}}
+      {{#if mess}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Failures</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">
+          {{#if mess.failureCount}}
+            <a href="{{mess.searchUrl}}" target="_blank" title="see them on motorcato.org">{{mess.failureCount}} reported</a>
+          {{else}}
+            none reported
+          {{/if}}
+            (<a href="{{mess.reportUrl}}" target="_blank" title="report a failure on motorcato.org">report one</a>)
+          </p>
+        </div>
+      </div>
+      {{/if}}
+
       {{#if username}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Favorite</label>
@@ -309,8 +335,8 @@
     </div>
   </div> <!-- left col -->
 
-  <!-- right col -->
-  <div class="col-md-4">
+  {{!-- right col, only where it is beside the left one, since below it these are a lot to scroll past to the thrust curve --}}
+  <div class="col-md-4 visible-md visible-lg hidden-short">
     {{#if isCompare}}
     <p><a href="/info/motorstats.html#motor-comparison">Compared</a>
     with all {{classCount}} <b>{{motor.impulseClass}}</b> motors:</p>
@@ -350,23 +376,6 @@
 <a href="{{addCertLink}}">Upload cert doc.</a>
 {{/hasPerm}}
 </p>
-
-{{#if mess}}
-<div id="mess">
-  <img class="pull-left" src="https://www.motorcato.org/images/logo64.png" height="40" style="margin-right: 1em;">
-  <p>
-  There are
-  {{#if mess.failureCount}}
-    <a href="{{mess.searchUrl}}" target="_blank">{{mess.failureCount}} reported failures</a>
-  {{else}}
-  no reported failures
-  {{/if}}
-  of this motor in the <b>MESS</b> database.
-  <br/>
-  If you have had a failure, <a href="{{mess.reportUrl}}" target="_blank">please report it on <b>motorcato.org</b></a>.
-  </p>
-</div>
-{{/if}}
 
 {{#if thrustCurveLink}}
 <div id="thrustcurve">

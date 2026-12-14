@@ -1,0 +1,15 @@
+{{! which motors to run the guide on, checked as "allMotors" and "favoriteMotors"; goes in a "tap-lines" element }}
+<div class="form-check">
+  <label class="check-label">
+    <input type="checkbox" class="form-check-input" name="allMotors" {{#if allMotors}}checked{{/if}}>
+    Include out-of-production motors
+  </label>
+</div>
+{{#hasLogin}}
+<div class="form-check">
+  <label class="check-label">
+    <input type="checkbox" class="form-check-input" name="favoriteMotors" {{#if favoriteMotors}}checked{{/if}}>
+    Limit to favorite motors
+  </label>
+</div>
+{{/hasLogin}}

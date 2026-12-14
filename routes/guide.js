@@ -134,6 +134,29 @@ function dfltStableVel(velUnit) {
   return units.convertUnitFromMKS(STABLE_VEL_MS, 'velocity', velUnit);
 }
 
+/** The launch conditions the forms start with, in the user's units. */
+function dfltConditions() {
+  const temperatureUnit = units.getUnitPref('temperature').label;
+  const stableVelUnit = units.getUnitPref('velocity').label;
+  return {
+    temperature: dfltTemperature(temperatureUnit),
+    temperatureUnit,
+    altitude: 0,
+    altitudeUnit: units.getUnitPref('altitude').label,
+    stableVel: dfltStableVel(stableVelUnit),
+    stableVelUnit,
+  };
+}
+
+/** The types and manufacturers of the motors that fit a rocket, selected unless the user's preferences ignore them. */
+function motorChoices(user, fit) {
+  const { ignoreTypes, ignoreManufacturers } = user?.preferences ?? {};
+  return {
+    types: fit.types.map(t => ({ value: t, selected: !ignoreTypes?.includes(t) })),
+    manufacturers: fit.manufacturers.map(m => ({ value: m, selected: !ignoreManufacturers?.includes(m.abbrev) })),
+  };
+}
+
 function doEntryPage(req, res, rockets) {
   metadata.getAvailableMotors(req, function(available) {
     const q = { public: true };
@@ -144,9 +167,7 @@ function doEntryPage(req, res, rockets) {
                  .populate('_contributor').exec(req.success(function(pubRockets) {
       const lengthUnit = units.getUnitPref('length').label,
           massUnit = units.getUnitPref('mass').label,
-          tempUnit = units.getUnitPref('temperature').label,
-          altUnit = units.getUnitPref('altitude').label,
-          velUnit = units.getUnitPref('velocity').label,
+          conditions = dfltConditions(),
           guideDefault = units.defaultGuideLength();
 
       res.render('guide/entry', locals(req, defaults, {
@@ -162,14 +183,7 @@ function doEntryPage(req, res, rockets) {
           guideLength: guideDefault.value,
           guideLengthUnit: guideDefault.unit,
         },
-        conditions: {
-          temperature: dfltTemperature(tempUnit),
-          temperatureUnit: tempUnit,
-          altitude: 0,
-          altitudeUnit: altUnit,
-          stableVel: dfltStableVel(velUnit),
-          stableVelUnit: velUnit,
-        },
+        conditions: conditions,
         schema: schema,
         metadata: available,
         lengthUnits: units.length,
@@ -180,7 +194,6 @@ function doEntryPage(req, res, rockets) {
         mmtDiametersMM: available.diametersMM(),
         finishes: metadata.CdFinishes,
         submitLink: guidePage,
-        rocketsLink: '/mystuff/rockets.html',
         publicCount: pubRockets.length,
         publicRockets: pubRockets,
       }));
@@ -191,19 +204,10 @@ function doEntryPage(req, res, rockets) {
 function doRocketPage(req, res, rockets, rocket) {
   const mount = mounts.launchMount(rocket);
   const { mmtDiameter, mmtLength } = mounts.mountMKS(mount);
-  const tempUnit = units.getUnitPref('temperature').label;
-  const altUnit = units.getUnitPref('altitude').label;
-  const velUnit = units.getUnitPref('velocity').label;
-  let ignoreTypes, ignoreManufacturers;
-  if (req.user != null && req.user.preferences != null) {
-    ignoreTypes = req.user.preferences.ignoreTypes || [];
-    ignoreManufacturers = req.user.preferences.ignoreManufacturers || [];
-  } else {
-    ignoreTypes = [];
-    ignoreManufacturers = [];
-  }
+  const conditions = dfltConditions();
 
   metadata.getRocketMotors(req, rocket, function(fit) {
+    const choices = motorChoices(req.user, fit);
     let editLink;
     if (req.user && sameId(req.user._id, rocket._contributor))
       editLink = '/mystuff/rocket/' + rocket._id + '/edit.html';
@@ -215,14 +219,7 @@ function doRocketPage(req, res, rockets, rocket) {
       mmtDiameter: mmtDiameter,
       mmtLength: mmtLength,
       fit: fit,
-      conditions: {
-        temperature: dfltTemperature(tempUnit),
-        temperatureUnit: tempUnit,
-        altitude: 0,
-        altitudeUnit: altUnit,
-        stableVel: dfltStableVel(velUnit),
-        stableVelUnit: velUnit,
-      },
+      conditions: conditions,
       temperatureUnits: units.temperature,
       altitudeUnits: units.altitude,
       velocityUnits: units.velocity,
@@ -236,22 +233,16 @@ function doRocketPage(req, res, rockets, rocket) {
       types: fit.types,
       typeCount: fit.types.length,
       singleType: fit.types.length == 1 ? fit.types[0] : undefined,
-      chosenTypes: fit.types.map(t => {
-        return {
-          value: t,
-          selected: ignoreTypes.indexOf(t) < 0,
-        };
-      }),
+      chosenTypes: choices.types,
 
       manufacturers: fit.manufacturers,
       manufacturerCount: fit.manufacturers.length,
       singleManufacturer: fit.manufacturers.length == 1 ? fit.manufacturers[0] : undefined,
-      chosenManufacturers: fit.manufacturers.map(m => {
-        return {
-          value: m,
-          selected: ignoreManufacturers.indexOf(m.abbrev) < 0,
-        };
-      }),
+      chosenManufacturers: choices.manufacturers,
+
+      // as checked on the entry page
+      allMotors: req.query.allMotors != null,
+      favoriteMotors: req.query.favoriteMotors != null,
 
       submitLink: guidePage,
       editLink: editLink,
@@ -260,21 +251,28 @@ function doRocketPage(req, res, rockets, rocket) {
   });
 }
 
+/**
+ * Load a rocket to run the guide on, which has to be public or the user's own.
+ * @param cb called with the rocket, or null if there is none or it is private
+ */
+function loadRocket(req, id, cb) {
+  const visible = [{ public: true }];
+  if (req.user)
+    visible.push({ _contributor: req.user._id });
+  req.db.Rocket.findOne({ _id: id, $or: visible }, req.success(cb));
+}
+
 router.get(guidePage, function(req, res, next) {
   if (req.user) {
     req.db.Rocket.find({ _contributor: req.user._id }, schema.RocketListFields, { sort: { name: 1 } }, req.success(function(rockets) {
       if (req.db.isId(req.query.rocket)) {
         // logged in and have starting rocket
-        req.db.Rocket.findOne({ _id: req.query.rocket }, req.success(function(rocket) {
-          if (rocket != null &&
-              !sameId(rocket._contributor, req.user._id) &&
-              !rocket.public)
-            rocket = undefined;
+        loadRocket(req, req.query.rocket, function(rocket) {
           if (rocket)
             doRocketPage(req, res, rockets, rocket);
           else
             doEntryPage(req, res, rockets);
-        }));
+        });
       } else {
         // logged in, but no starting rocket
         doEntryPage(req, res, rockets);
@@ -282,14 +280,12 @@ router.get(guidePage, function(req, res, next) {
     }));
   } else if (req.db.isId(req.query.rocket)) {
     // not logged in, but have starting rocket
-    req.db.Rocket.findOne({ _id: req.query.rocket }, req.success(function(rocket) {
-      if (rocket != null && !rocket.public)
-        rocket = undefined;
+    loadRocket(req, req.query.rocket, function(rocket) {
       if (rocket)
         doRocketPage(req, res, undefined, rocket);
       else
         doEntryPage(req, res);
-    }));
+    });
   } else {
     // not logged in and no starting rocket
     doEntryPage(req, res);
@@ -419,7 +415,12 @@ function getMMTs(rocket, adapters, errors) {
   return mmts;
 }
 
-function doRunGuide(req, res, rocket) {
+/**
+ * Run the guide and go to the results.
+ * @param entered the fields of the form: conditions, adapters and which motors to run
+ * @param ignored types and IDs of manufacturers to leave out, if the form does not say which to run
+ */
+function doRunGuide(req, res, rocket, entered = req.body, ignored = { types: [], manufacturers: [] }) {
   // get metadata on available motors
   metadata.getAvailableMotors(req, function(available) {
     const errors = [],
@@ -435,9 +436,9 @@ function doRunGuide(req, res, rocket) {
 
     // collect launch conditions
     const conditions = {
-      temp: units.convertUnitToMKS(req.body.temperature, 'temperature', req.body.temperatureUnit),
-      baseAlt: units.convertUnitToMKS(req.body.altitude, 'altitude', req.body.altitudeUnit),
-      stableVel: units.convertUnitToMKS(req.body.stableVel, 'velocity', req.body.stableVelUnit),
+      temp: units.convertUnitToMKS(entered.temperature, 'temperature', entered.temperatureUnit),
+      baseAlt: units.convertUnitToMKS(entered.altitude, 'altitude', entered.altitudeUnit),
+      stableVel: units.convertUnitToMKS(entered.stableVel, 'velocity', entered.stableVelUnit),
     };
     if (conditions.temp == null || isNaN(conditions.temp))
       conditions.temp = flightsim.DefaultConditions.temp;
@@ -448,7 +449,7 @@ function doRunGuide(req, res, rocket) {
     Object.freeze(conditions);
 
     // collect selected MMT and adapters
-    const mmts = getMMTs(rocket, req.body.adapters, errors);
+    const mmts = getMMTs(rocket, entered.adapters, errors);
     if (mmts == null || mmts.length < 1)
       errors.push('No MMT dimensions and no adapters specified.');
 
@@ -458,44 +459,48 @@ function doRunGuide(req, res, rocket) {
       let filterCount = 0;
 
       // add selected impulse class(es) to filter
-      if (req.body.classes && req.body.classes.length > 0) {
-        if (Array.isArray(req.body.classes))
-          filter.impulseClass = { $in: req.body.classes };
+      if (entered.classes && entered.classes.length > 0) {
+        if (Array.isArray(entered.classes))
+          filter.impulseClass = { $in: entered.classes };
         else
-          filter.impulseClass = req.body.classes;
-      } else if (req.body.class)
-        filter.impulseClass = req.body.class;
+          filter.impulseClass = entered.classes;
+      } else if (entered.class)
+        filter.impulseClass = entered.class;
       if (filter.impulseClass)
         filterCount++;
   
       // add selected motor type(s) to filter
-      if (req.body.types && req.body.types.length > 0) {
-        if (Array.isArray(req.body.types))
-          filter.type = { $in: req.body.types };
+      if (entered.types && entered.types.length > 0) {
+        if (Array.isArray(entered.types))
+          filter.type = { $in: entered.types };
         else
-          filter.type = req.body.types;
-      } else if (req.body.type)
-        filter.type = req.body.type;
+          filter.type = entered.types;
+      } else if (entered.type)
+        filter.type = entered.type;
+      else if (ignored.types.length > 0)
+        filter.type = { $nin: ignored.types };
       if (filter.type)
         filterCount++;
   
       // add selected manufacturer(s) to filter
-      if (req.body.manufacturers && req.body.manufacturers.length > 0) {
-        if (Array.isArray(req.body.manufacturers))
-          filter._manufacturer = { $in: req.body.manufacturers };
+      if (entered.manufacturers && entered.manufacturers.length > 0) {
+        if (Array.isArray(entered.manufacturers))
+          filter._manufacturer = { $in: entered.manufacturers };
         else
-          filter._manufacturer = req.body.manufacturers;
-      } else if (req.body.manufacturer)
-        filter._manufacturer = req.body.manufacturer;
+          filter._manufacturer = entered.manufacturers;
+      } else if (entered.manufacturer)
+        filter._manufacturer = entered.manufacturer;
+      else if (ignored.manufacturers.length > 0)
+        filter._manufacturer = { $nin: ignored.manufacturers };
       if (filter._manufacturer)
         filterCount++;
   
       // limit to available motors
-      if (!req.body.allMotors)
+      if (!entered.allMotors)
         filter.availability = { $in: schema.MotorAvailableEnum };
   
       // limit to favorites
-      if (req.user != null && req.body.favoriteMotors) {
+      if (req.user != null && entered.favoriteMotors) {
         req.db.FavoriteMotor.find({ _contributor: req.user._id })
                             .exec(req.success(function(favorites) {
           filter._id = { $in: favorites.map(f => f._motor) };
@@ -625,14 +630,61 @@ function doRunGuide(req, res, rocket) {
   });
 }
 
+/**
+ * Get the types and manufacturers that the user's preferences ignore, whether or not any of their motors are in production.
+ * As on the options page, either is empty if leaving them out would leave none of the motors that fit the rocket.
+ * @param fitCount number of motors that fit
+ * @param cb called with the types and the IDs of the manufacturers
+ */
+function ignoredMotors(req, rocket, fitCount, cb) {
+  const { ignoreTypes, ignoreManufacturers } = req.user?.preferences ?? {};
+  const unlessAll = (field, ignored, next) => {
+    if (ignored.length < 1 || fitCount < 1)
+      next(ignored);
+    else
+      metadata.countRocketMotors(req, rocket, { [field]: { $nin: ignored } }, count => next(count > 0 ? ignored : []));
+  };
+  metadata.getManufacturers(req, function(all) {
+    const ids = all.filter(m => ignoreManufacturers?.includes(m.abbrev)).map(m => m._id);
+    unlessAll('type', [...(ignoreTypes ?? [])], types =>
+      unlessAll('_manufacturer', ids, manufacturers => cb({ types, manufacturers })));
+  });
+}
+
+/**
+ * Run the guide for a saved rocket with the launch conditions, adapters and motors that its options page starts with.
+ * That page only lists what has motors in production, so this finds more if those out of production are included.
+ */
+function doRunDefaults(req, res, rocket) {
+  const { allMotors, favoriteMotors } = req.body;
+  const entered = {
+    allMotors,
+    favoriteMotors,
+    ...dfltConditions(),
+    // the motor mount itself and every adapter
+    adapters: ['-', ...(mounts.launchMount(rocket).adapters ?? []).keys()],
+  };
+  metadata.countRocketMotors(req, rocket, {}, function(fitCount) {
+    if (fitCount < 1 && !allMotors) {
+      // the options page explains that nothing fits
+      res.redirect(guidePage + '?rocket=' + rocket._id);
+      return;
+    }
+
+    ignoredMotors(req, rocket, fitCount, ignored => doRunGuide(req, res, rocket, entered, ignored));
+  });
+}
+
 router.post(guidePage, function(req, res, next) {
   if (req.db.isId(req.body.rocket)) {
-    req.db.Rocket.findOne({ _id: req.body.rocket }, req.success(function(rocket) {
+    loadRocket(req, req.body.rocket, function(rocket) {
       if (rocket == null)
         res.redirect(guidePage);
+      else if (req.body.choices === 'default')
+        doRunDefaults(req, res, rocket);
       else
         doRunGuide(req, res, rocket);
-    }));
+    });
   } else {
     // build a rocket from the entered values
     const entered = {
@@ -710,11 +762,19 @@ function loadGuideResult(req, res, cb) {
   }));
 }
 
+/** What tells the rocket in this result from others: its name, or its mount and weight if it was not saved. */
+function rocketSummary(result) {
+  if (result.rocket && result.rocket.name)
+    return result.rocket.name;
+  return _.pluck(result.mmts, 'name').join('/') + ' ' + helpers.formatMass(result.inputs.rocketMass);
+}
+
 function doSummaryPage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
     const passResults = _.where(result.results, { pass: true });
     res.render('guide/summary', locals(req, defaults, {
       title: "Motor Guide Results",
+      tabTitle: rocketSummary(result) + ' Motor Guide Results',
       rockets: rockets,
       result: result,
       anyResults: result.results.length > 0,

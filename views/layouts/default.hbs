@@ -6,15 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="title" content="ThrustCurve Hobby Rocket Motor Data">
     <meta name="description" content="Model and high-power hobby rocket motor data for flight simulation and reference.">
-    <title>{{title}} • ThrustCurve</title>
+    <title>{{#if tabTitle}}{{tabTitle}}{{else}}{{title}}{{/if}} • ThrustCurve</title>
     {{#if path}}<link rel="canonical" href="https://www.thrustcurve.org{{path}}" />{{/if}}
     <link rel="shortcut icon" href="/favicon.ico" type="image/vnd.microsoft.icon" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="ThrustCurve">
     <link rel="stylesheet" href="/stylesheets/bootstrap.min.css" />
     <link rel="stylesheet" href="/stylesheets/bootstrap-theme.min.css" />
     <link rel="stylesheet" href="/stylesheets/dataTables.bootstrap.min.css" />
     <link rel="stylesheet" href="/stylesheets/dataTables.fontAwesome.css" />
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.5.0/css/font-awesome.min.css" />
+    <link rel="stylesheet" href="/stylesheets/font-awesome.min.css?v=4.5.0" />
     <link rel="stylesheet" href="/stylesheets/main.css?v={{mainCssVersion}}" />
   </head>
   <body>
@@ -53,6 +55,7 @@
                 <li><a href="/motors/browser.html">Browse by Type</a></li>
                 <li><a href="/motors/popular.html">Most Popular</a></li>
                 <li><a href="/motors/recent.html">Recently Viewed</a></li>
+                <li><a href="/motors/saved.html">Saved Pages</a></li>
               </ul>
             </li>
             <li class="dropdown" title="rocket motor information">
@@ -124,7 +127,7 @@
     {{{body}}}
     </div>
 
-    <nav class="navbar navbar-default navbar-footer navbar-fixed-bottom hidden-xs hidden-sm">
+    <nav class="navbar navbar-default navbar-footer navbar-fixed-bottom hidden-xs hidden-sm hidden-short">
       <div class="container">
         <div id="footernav">
           <img class="navbar-brand" src="/images/footer-logo.png" alt="thrustcurve.org motor rocket motor performance data" />

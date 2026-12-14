@@ -4,7 +4,8 @@
  */
 'use strict';
 
-const schema = require('../database/schema');
+const schema = require('../database/schema'),
+      toLogin = require('./tologin');
 
 /**
  * Middleware function generator that ensures a user has specified permission(s) before proceeding.
@@ -36,8 +37,7 @@ module.exports = function() {
   return function(req, res, next) {
     // user must be authenticated
     if (!req.isAuthenticated()) {
-      req.session.loginRedirect = req.originalUrl;
-      res.redirect('/mystuff/login.html');
+      toLogin(req, res, next);
       return;
     }
 

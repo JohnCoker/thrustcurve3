@@ -18,15 +18,15 @@ import { OldRocketId, Temp, TempEmail, insertRecords, removeRankings, removeReco
 /** Sample records in the test database. */
 const Motor = Samples.G75J,
       OtherMotor = Samples.C6,
-      SimFile = '56a409280002e90000000005',
+      SimFile = Samples.SimFile,
       MotorNote = '56a409280003e70000000008',
       RockSimFile = '56a409280002e9000000036d',
       /** has no data files */
       MotorWithoutData = '56a409280002310000000346',
       SimFileNote = '56a4092800049f0000000007',
-      Contributor = '56a409280004bb0000000001',
+      Contributor = Samples.Contributor,
       Estes = '56a4092800050d0000000007',
-      Fred = '5f70fe6be645437e11edd06a',
+      Fred = Samples.Fred,
       Rocket = Samples.AlphaIII,
       RocketWithAdapters = Samples.Versatile;
 
@@ -108,7 +108,7 @@ const visitorLoads: Load[] = [
 
   ...pages('/motors/AeroTech/G75J/', '/motors/Estes/C6/', '/motors/AeroTech/G75J/cert.html',
            '/motors/search.html', '/motors/search.html?manufacturer=Estes&certOrg=NAR', '/motors/browser.html',
-           '/motors/missingdata.html', '/motors/missingstats.html', '/motors/recent.html', '/motors/updates.html',
+           '/motors/missingdata.html', '/motors/missingstats.html', '/motors/recent.html', '/motors/updates.html', '/motors/saved.html',
            `/motors/compare.html?motors=${Motor}&motors=${OtherMotor}`, '/motors/merge.html'),
   ...['impulseBurnTime', 'impulseAvgThrust', 'thrustCurve'].map(name =>
     download(`/motors/compare-${name}.svg?motors=${Motor}&motors=${OtherMotor}`, SVG)),

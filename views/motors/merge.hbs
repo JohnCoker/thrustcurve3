@@ -19,7 +19,7 @@ table.info th {
 <div class="alert alert-danger" role="alert">{{this}}</div>
 {{/each}}
 
-<p>
+<p {{#if merged}}class="hidden-short"{{/if}}>
 {{#unless inputs}}
 You haven't selected any motors to merge.
 As you view details of different motors, the ones you've seen most recently will be visible in
@@ -50,8 +50,11 @@ td.input input {
     width: 3.5em;
   }
 }
-td.action a:not(:first-of-type) {
-  margin-left: 0.2em;
+#motor-list td {
+  vertical-align: middle;
+}
+.curve {
+  margin-bottom: 10px;
 }
 </style>
 
@@ -77,16 +80,13 @@ td.action a:not(:first-of-type) {
       <td class="input offset"><input type="number" min="0" step="any" name="offset{{n}}" value="{{offset}}"/></td>
       <td class="action">
         <input type="hidden" name="motor{{n}}" value="{{motorId}}"/>
-        <a href="#" class="move-up" title="move up"><i class="fa fa-arrow-up"></i></a>
-        <a href="#" class="move-down" title="move down"><i class="fa fa-arrow-down"></i></a>
-        <a href="#" class="duplicate" title="duplicate this motor"><i class="fa fa-clone"></i></a>
-        <a href="#" class="delete" title="remove this motor"><i class="fa fa-trash"></i></a>
+        {{> row-actions canArrange=true}}
       </td>
     </tr>
   {{/each}}
   </tbody>
 </table>
-<button type="button" class="btn btn-secondary add">Add Motor</button>
+<button type="button" class="btn btn-default add">Add Motor</button>
 <button type="submit" class="btn btn-primary">Merge Motors</button>
 </form>
 <script type="text/javascript">
@@ -186,10 +186,7 @@ $(document).ready(function() {
         <td class="input offset"><input type="number" min="0" step="any" name="" value="0"/></td>
         <td class="action">
           <input type="hidden" name="" value="${id}"/>
-          <a href="#" class="move-up" title="move up"><i class="fa fa-arrow-up"></i></a>
-          <a href="#" class="move-down" title="move down"><i class="fa fa-arrow-down"></i></a>
-          <a href="#" class="duplicate" title="duplicate this motor"><i class="fa fa-clone"></i></a>
-          <a href="#" class="delete" title="remove this motor"><i class="fa fa-trash"></i></a>
+          {{> row-actions canArrange=true}}
         </td>
       </tr>`);
       $('table#motor-list tbody').append(row);
@@ -203,8 +200,10 @@ $(document).ready(function() {
 });
 </script>
 
+<div class="row">
 {{#if merged}}
-<h2>Merged Motor Summary</h2>
+<div class="col-xs-12 half-short">
+<h2>Merged Motor</h2>
 <table class="info">
   <tr>
     <th>Designation</th>
@@ -235,14 +234,17 @@ $(document).ready(function() {
     <td>{{formatDuration merged.info.burnTime}}</td>
   </tr>
 </table>
+</div>
 {{/if}}
-
 {{#if curveUrl}}
+<div class="col-xs-12 half-short">
 <h2>Thrust Curve</h2>
 <div class="curve">
   <img title="merged thrust curve" src="{{{curveUrl}}}"/>
 </div>
+</div>
 {{/if}}
+</div>
 {{#if simfiles}}
 <p>
 {{#each simfiles}}

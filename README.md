@@ -37,6 +37,14 @@ The other directories are small modules next to that:
 - `mobile` is the Cordova app (unmaintained).
 - `spec` holds the API and UI tests.
 
+## Offline Use
+
+The service worker in `public/sw.js` saves motor pages and motor guide results as they are viewed, to show when the
+site can't be reached. `/motors/saved.html` lists those, and takes the place of any page that isn't saved.
+The "Motors" menu links to it as "Saved Pages".
+`public/manifest.webmanifest` lets people add the site to their home screen.
+Service workers need HTTPS, except on localhost.
+
 ## Tests
 
 `npm run test:lib` runs the unit tests.

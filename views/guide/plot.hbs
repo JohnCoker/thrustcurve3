@@ -48,7 +48,7 @@ div.axes button {
 <div class="axes form-inline hidden-print">
   <div class="form-group">
     <label for="y-axis" class="control-label">Vertical (Y)</label>
-    <select id="y-axis" name="y-axis" class="form-control" autocomplete="off">
+    <select id="y-axis" name="y-axis" class="form-control" autocomplete="off" data-first-screen>
       {{#each stats}}
       <option {{#if first}}selected{{/if}}>{{label}}</option>
       {{/each}}

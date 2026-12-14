@@ -21,6 +21,20 @@ table.endpoint td {
 a.copy {
   margin: 0 0.5em;
 }
+/* upright phones only have room for the names, so that the copy icons stay beside the paths */
+@media screen and (max-width: 599px) {
+  table.endpoint th {
+    padding: 2pt 0.5em;
+  }
+  table.endpoint th:after {
+    content: ":";
+  }
+  table.endpoint td {
+    padding-right: 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
 </style>
 
 <p>
@@ -41,7 +55,7 @@ The "compatible endpoints" listed are those that were supported by the v2 site.
 <p>
 There are six actions supported:
 </p>
-<ul>
+<ul class="tap-lines">
 <li><a href="#metadata">metadata</a>: get search criteria</li>
 <li><a href="#search">search</a>: find matching motors</li>
 <li><a href="#download">download</a>: retrieve simulator data files</li>
@@ -122,7 +136,7 @@ more frequenly than 1Hz over a sustained period, handle 429 errors as back-off s
 The metadata API doesn't return stats or data on individual motors, but instead is used to find out what actual criteria exist for doing a search.
 </p>
 
-<ul>
+<ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/metadata" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2014/metadata-request.xsd" target="_blank">XSD for the XML API request</a>
 <li><a href="/2008/metadata-response.xsd" target="_blank">XSD for the XML API response</a>
@@ -159,7 +173,7 @@ The search API is where it starts to get more interesting. This is the first API
 returns data on specific motors in the the database. This API could be used to drive you own search front-end.
 </p>
 
-<ul>
+<ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/search" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2020/search-request.xsd" target="_blank">XSD for the XML API request</a>
 <li><a href="/2026/search-response.xsd" target="_blank">XSD for the XML API response</a>
@@ -186,7 +200,7 @@ The download API is used to pull data files for motors you've previously found v
 The request specifies one or more motors and may also specify criteria for the simulator files.
 </p>
 
-<ul>
+<ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/download" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2020/download-request.xsd" target="_blank">XSD for the XML API request</a>
 <li><a href="/2026/download-response.xsd" target="_blank">XSD for the XML API response</a>
@@ -221,7 +235,7 @@ Note that if a password is not specified, you can download the <i>public</i> roc
 any user whose email address you know.
 </p>
 
-<ul>
+<ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/account/post_getrockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2015/getrockets-request.xsd" target="_blank">XSD for the XML API request</a>
 <li><a href="/2020/getrockets-response.xsd" target="_blank">XSD for the XML API response</a>
@@ -242,7 +256,7 @@ The request specifies the email address and password in the POST body, along wit
 of rockets to save.
 </p>
 
-<ul>
+<ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/account/post_saverockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2020/saverockets-request.xsd" target="_blank">XSD for the XML API request</a>
 <li><a href="/2020/saverockets-response.xsd" target="_blank">XSD for the XML API response</a>
@@ -264,7 +278,7 @@ The request specifies key information on the rocket (same the info entered into 
 guide page).
 </p>
 
-<ul>
+<ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/guide/post_motorguide_json" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2014/motorguide-request.xsd" target="_blank">XSD for the XML API request</a>
 <li><a href="/2020/motorguide-response.xsd" target="_blank">XSD for the XML API response</a>
@@ -273,7 +287,7 @@ guide page).
 
 <a name="clients"></a>
 <h2>Clients</h2>
-<ul>
+<ul class="tap-lines">
 <li>
 <a href="https://www.npmjs.com/package/@thrustcurve/api1">@thrustcurve/api1</a> TypeScript
 </li>

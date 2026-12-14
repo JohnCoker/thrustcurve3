@@ -6,6 +6,19 @@ p.column-links {
   font-size: 14pt;
   margin: 0;
 }
+p.column-links .level {
+  white-space: nowrap;
+}
+/* single letters are too narrow and close together for fingers, but all the levels still fit on a line of most phones */
+@media screen and (pointer: coarse) {
+  p.column-links {
+    padding: 4px 0;
+  }
+  p.column-links a {
+    display: inline-block;
+    min-width: 20px;
+  }
+}
 </style>
 
 <p>
@@ -19,11 +32,11 @@ If none of these is quite right, try going to the <a href="{{advancedLink}}">adv
 </p>
 
 <a name="impulse"></a>
-<h2>Impluse Classes</h2>
+<h2>Impulse Classes</h2>
 
 <p>Start out by selecting a category of total impulse (size or power):</p>
 
-<div class="row hidden-xs">
+<div class="row hidden-xs hidden-short">
   <div class="col-sm-3">
     <a href="{{categoryLink}}=lpr"><img class="img-responsive" src="/images/browser/lpr.jpg"></a>
   </div>
@@ -36,7 +49,7 @@ If none of these is quite right, try going to the <a href="{{advancedLink}}">adv
 </div>
 <div class="row">
   <div class="col-sm-3">
-    <p class="column-title"><a href="{{categoryLink}}=lpr">Low Power</a></p>
+    <p class="column-title" data-first-screen><a href="{{categoryLink}}=lpr">Low Power</a></p>
     <p class="column-links">
       <a href="{{classLink}}=A" title="A impulse motors">A</a>
       <a href="{{classLink}}=B" title="B impulse motors">B</a>
@@ -55,19 +68,25 @@ If none of these is quite right, try going to the <a href="{{advancedLink}}">adv
   <div class="col-sm-6">
     <p class="column-title"><a href="{{categoryLink}}=hpr">High Power</a></p>
     <p class="column-links">
-      <a href="{{categoryLink}}=L1" title="level 1 motors">L1</a>:
-      <a href="{{classLink}}=H" title="H impulse motors">H</a>
-      <a href="{{classLink}}=I" title="I impulse motors">I</A>
+      <span class="level">
+        <a href="{{categoryLink}}=L1" title="level 1 motors">L1</a>:
+        <a href="{{classLink}}=H" title="H impulse motors">H</a>
+        <a href="{{classLink}}=I" title="I impulse motors">I</a>
+      </span>
       &nbsp;
-      <a href="{{categoryLink}}=L2" title="level 2 motors">L2</a>:
-      <a href="{{classLink}}=J" title="J impulse motors">J</a>
-      <a href="{{classLink}}=K" title="K impulse motors">K</a>
-      <a href="{{classLink}}=L" title="L impulse motors">L</a>
+      <span class="level">
+        <a href="{{categoryLink}}=L2" title="level 2 motors">L2</a>:
+        <a href="{{classLink}}=J" title="J impulse motors">J</a>
+        <a href="{{classLink}}=K" title="K impulse motors">K</a>
+        <a href="{{classLink}}=L" title="L impulse motors">L</a>
+      </span>
       &nbsp;
-      <a href="{{categoryLink}}=L3" title="level 3 motors">L3</a>:
-      <a href="{{classLink}}=M" title="M impulse motors">M</a>
-      <a href="{{classLink}}=N" title="N impulse motors">N</a>
-      <a href="{{classLink}}=O" title="O impulse motors">O</a>
+      <span class="level">
+        <a href="{{categoryLink}}=L3" title="level 3 motors">L3</a>:
+        <a href="{{classLink}}=M" title="M impulse motors">M</a>
+        <a href="{{classLink}}=N" title="N impulse motors">N</a>
+        <a href="{{classLink}}=O" title="O impulse motors">O</a>
+      </span>
     </p>
   </div>
 </div>

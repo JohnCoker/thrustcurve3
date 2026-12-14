@@ -165,8 +165,8 @@
     </div>
   </div> <!-- left col -->
 
-  <!-- right col -->
-  <div class="col-md-4">
+  {{!-- right col, only where it is beside the left one, since below it these are a lot to scroll past --}}
+  <div class="col-md-4 visible-md visible-lg">
     {{#if isCompare}}
     <p>Compared with all {{allResults.sim}} simulations:</p>
 

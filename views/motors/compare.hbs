@@ -8,7 +8,7 @@ img.chart, svg {
 }
 </style>
 
-<p>
+<p {{#if canCompare}}class="hidden-short"{{/if}}>
 {{#unless motors}}
 You haven't selected any motors for comparison.
 As you view details of different motors, the ones you've seen most recently will be visible in
@@ -51,13 +51,13 @@ Use the <b>Add Motor</b> button to select more motors.
       <td class="number hidden-xs" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
       <td class="action">
         <input type="hidden" name="motors" value="{{_id}}"/>
-        <a href="#" class="delete" title="remove this motor"><i class="fa fa-trash"></i></a>
+        {{> row-actions}}
       </td>
     </tr>
   {{/each}}
   </tbody>
 </table>
-<button type="button" class="btn btn-secondary add">Add Motor</button>
+<button type="button" class="btn btn-default add">Add Motor</button>
 <button type="submit" class="btn btn-primary">Compare Motors</button>
 </form>
 
@@ -92,7 +92,7 @@ $(document).ready(function() {
         <td class="number hidden-xs"></td>
         <td class="action">
           <input type="hidden" name="motors" value="${id}"/>
-          <a href="#" class="delete" title="remove this motor"><i class="fa fa-trash"></i></a>
+          {{> row-actions}}
         </td>
       </tr>`);
       $('table#motor-list tbody').append(row);
@@ -115,13 +115,13 @@ $(document).ready(function() {
   </div>
 </div>
 <div class="row">
-  <div class="col-md-6">
+  <div class="col-md-6 half-short">
     <h2>Burn Time vs Impulse</h2>
     {{#if impulseBurnTimeImg}}
     <img class="chart" id="impulseBurnTime" src="{{impulseBurnTimeImg}}" />
     {{/if}}
   </div>
-  <div class="col-md-6">
+  <div class="col-md-6 half-short">
     <h2>Avg Thrust vs Impulse</h2>
     {{#if impulseAvgThrustImg}}
     <img class="chart" id="impulseAvgThrust" src="{{impulseAvgThrustImg}}" />

@@ -1,6 +1,6 @@
 import { expect, APIRequestContext, Page } from '@playwright/test';
-import { editorReady, expectValues, followMotorsLink, G75JandC6, lastEmail, login, openMenu, openRocketComplete, Samples, showMoreOptions, test } from './helpers';
-import { isDesignHeld } from './records';
+import { editorReady, expectValues, followMotorsLink, G75JandC6, guideResultsPath, lastEmail, login, openMenu, openRocketComplete, registerAccount, runGuide, Samples, showMoreOptions, submitLogin, test } from './helpers';
+import { addRocket, ignoreManufacturers, isDesignHeld } from './records';
 
 /**
  * E2E tests for ThrustCurve, translated from Selenium IDE (ThrustCurve.side).
@@ -28,14 +28,58 @@ function designFileName(rocketName: string) {
   return `${rocketName.toLowerCase().replaceAll(' ', '-')}.ork`;
 }
 
-/** Send the registration form. The captcha comes from another site, so this cannot be done from the page. */
-async function registerAccount(request: APIRequestContext, email: string, captcha: string) {
-  const response = await request.post('/mystuff/register.html', { form: {
-    name: 'ZZ e2e Account', email, password: 'first', password2: 'first', 'g-recaptcha-response': captcha } });
-  return { path: new URL(response.url()).pathname, text: await response.text() };
-}
-
 test.describe('account', () => {
+  test('logging in or signing up goes on to the page that needed it', async ({ page, newEmail }) => {
+    const redirect = page.locator('input[name="redirect"]');
+    const newRocket = '/mystuff/rocket/new/edit.html';
+    await page.goto(newRocket);
+    await expect(page).toHaveURL(/login\.html/);
+    await expect(redirect).toHaveValue(newRocket);
+
+    await page.getByRole('link', { name: 'Sign Up', exact: true }).click();
+    await expect(page).toHaveURL(/register\.html/);
+    await expect(redirect).toHaveValue(newRocket);
+
+    // not once they have gone elsewhere
+    await page.goto('/motors/popular.html');
+    await page.goto('/mystuff/register.html');
+    await expect(redirect).toHaveCount(0);
+
+    const email = await newEmail('zz.e2e.redirect');
+    expect((await registerAccount(page.request, email, 'human', newRocket)).path).toBe(newRocket);
+  });
+
+  test('logging in or signing up from the motor guide comes back to it', async ({ page, newEmail }) => {
+    const guide = '/motors/guide.html';
+    const redirect = page.locator('input[name="redirect"]');
+    const startLogin = async () => {
+      await page.goto(guide);
+      await page.getByRole('link', { name: 'Log In or Sign Up' }).click();
+      await expect(page).toHaveURL(/login\.html/);
+      await expect(redirect).toHaveValue(new RegExp(`${guide}$`));
+    };
+
+    // someone with rockets can choose one
+    await startLogin();
+    await submitLogin(page, 'flier.fred@gmail.com');
+    await expect(page).toHaveURL(new RegExp(`${guide}$`));
+    await expect(page.locator('select[name="rocket"]')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create a Rocket' })).toHaveCount(0);
+    await page.goto('/mystuff/logout.html');
+
+    // someone new can create one
+    await startLogin();
+    await page.getByRole('link', { name: 'Sign Up', exact: true }).click();
+    await expect(page).toHaveURL(/register\.html/);
+    const email = await newEmail('zz.e2e.guide');
+    expect((await registerAccount(page.request, email, 'human', await redirect.inputValue())).path).toBe(guide);
+    await page.goto(guide);
+    await expect(page.getByRole('link', { name: 'Create a Rocket' })).toBeVisible();
+    await expect(page.locator('form[name="guide"]')).toBeHidden();
+    await page.getByRole('button', { name: 'enter one without saving it' }).click();
+    await expect(page.locator('form[name="guide"]')).toBeVisible();
+  });
+
   test('register, verify the email address and reset the password', async ({ page, newEmail }) => {
     const email = await newEmail('zz.e2e');
     const { request } = page;
@@ -489,7 +533,7 @@ test.describe('merge', () => {
     await form.getByRole('button', { name: 'Merge Motors' }).click();
 
     // what was entered is merged and still in the form, in the same order
-    await expect(page.getByRole('heading', { name: 'Merged Motor Summary' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Merged Motor', exact: true })).toBeVisible();
     await expect(names).toHaveText(['F25W', 'C6']);
     await expect(rows.nth(1).locator('.count input')).toHaveValue('2');
     await expect(rows.nth(1).locator('.offset input')).toHaveValue('1.5');
@@ -560,9 +604,11 @@ test.describe('recent', () => {
     const all = list.locator('thead input[type="checkbox"]');
     const select = (designation: string) =>
       list.locator('tbody tr', { hasText: designation }).locator('input[name="motors"]');
-    const compare = page.getByRole('button', { name: 'Compare Selected Motors' });
-    const merge = page.getByRole('button', { name: 'Merge Selected Motors' });
+    const compare = page.getByRole('button', { name: /^Compare( Selected Motors)?$/ });
+    const merge = page.getByRole('button', { name: /^Merge( Selected Motors)?$/ });
     await expect(list.locator('tbody tr')).toHaveCount(3);
+    // on one line, even on upright phones
+    expect((await merge.boundingBox())!.y).toBe((await compare.boundingBox())!.y);
     await expect(compare).toBeDisabled();
     await expect(merge).toBeDisabled();
 
@@ -595,7 +641,7 @@ test.describe('recent', () => {
     await expect(page.locator('#recent-list tbody input:checked')).toHaveCount(3);
     await expect(rows.filter({ hasText: 'C6' }).locator('input')).not.toBeChecked();
     await expect(page.locator('#recent-list thead input')).toBeChecked({ indeterminate: true });
-    await expect(page.getByRole('button', { name: 'Compare Selected Motors' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /^Compare( Selected Motors)?$/ })).toBeEnabled();
   });
 });
 
@@ -661,6 +707,126 @@ test.describe('guide', () => {
       await expect(page.locator('#result-list th', { hasText: 'Apogee' })).toHaveClass(/sorting_asc/);
       await expectValues(page);
     }
+  });
+
+  test('saved rockets come before the one-time form', async ({ page }) => {
+    await login(page, 'flier.fred@gmail.com');
+    await page.goto('/motors/guide.html');
+    const oneTime = page.locator('form[name="guide"]');
+    await expect(oneTime).toBeHidden();
+    await page.getByRole('button', { name: 'enter one without saving it' }).click();
+    await expect(oneTime).toBeVisible();
+
+    const saved = page.locator('form[name="my-rockets"]');
+    await saved.locator('select[name="rocket"]').selectOption(Samples.Versatile);
+    await saved.getByText('Limit to favorite motors').click();
+    await saved.getByRole('button', { name: 'More Options' }).click();
+    await expect(page.locator('h1')).toHaveText('Versatile');
+    await expect(page.locator('input[name="favoriteMotors"]')).toBeChecked();
+    await expect(page.locator('input[name="allMotors"]')).not.toBeChecked();
+  });
+
+  test('contributor pages show only public rockets', async ({ page }) => {
+    const fred = `/contributors/${Samples.Fred}`;
+    await page.goto(`${fred}/rockets/${Samples.AlphaIII}`);
+    await expect(page.locator('h1')).toHaveText('Alpha III');
+    await page.goto(`${fred}/rockets/${Samples.SecretProject}`);
+    await expect(page).toHaveURL(/\/contributors\/$/);
+    await page.goto(`${fred}/`);
+    await expect(page.locator('.main')).toContainText('Alpha III');
+    await expect(page.locator('.main')).not.toContainText('Secret Project');
+  });
+
+  test('only their owner can run private rockets', async ({ page, newEmail }) => {
+    const expectRun = async (who: string, runs: boolean) => {
+      for (const choices of ['', 'default']) {
+        const response = await page.request.post('/motors/guide.html', { form: { rocket: Samples.SecretProject, choices } });
+        expect(new URL(response.url()).pathname, `${who}, choices "${choices}"`)
+          .toMatch(runs ? /\/summary\.html$/ : /^\/motors\/guide\.html$/);
+        expect((await response.text()).includes('Secret Project'), `${who} sees its name`).toBe(runs);
+      }
+    };
+    await expectRun('a visitor', false);
+    // registering also logs in
+    await registerAccount(page.request, await newEmail('zz.e2e.private'), 'human');
+    await expectRun('another user', false);
+    await page.goto('/mystuff/logout.html');
+    await login(page, 'flier.fred@gmail.com');
+    await expectRun('its owner', true);
+  });
+
+  test('submitting a saved rocket leaves out ignored manufacturers that are out of production', async ({ page, newEmail }) => {
+    const email = await newEmail('zz.e2e.oop');
+    await registerAccount(page.request, email, 'human');
+    // long enough for motors by Kosdon, which is out of production, and some that are not
+    const rocket = await addRocket(email, 29, 250);
+    /** Manufacturers in the links to motors, since the table only shows some rows at a time. */
+    const manufacturers = async () => {
+      const response = await page.request.post('/motors/guide.html', { form: { rocket, choices: 'default', allMotors: 'on' } });
+      const html = await (await page.request.get(guideResultsPath(response.url(), 'complete.html'))).text();
+      return [...html.matchAll(/<td class="designation"><a href="\/motors\/([^/]+)\//g)].map(match => match[1]);
+    };
+    expect(await manufacturers()).toContain('Kosdon');
+    await ignoreManufacturers(email, ['Kosdon']);
+    const others = await manufacturers();
+    expect(others).toContain('AeroTech');
+    expect(others).not.toContain('Kosdon');
+  });
+
+  test.describe('submitting a saved rocket is the same as its options page without changes', () => {
+    /** The motors in the summary results that are showing, with all their values. */
+    const resultRows = async (page: Page) => {
+      await page.waitForURL(/\/summary\.html/);
+      const id = page.url().split('/').at(-2)!;
+      const html = await (await page.request.get(page.url())).text();
+      const rows = /<tbody>[^]*?<\/tbody>/.exec(html)?.[0].replaceAll(id, '');
+      expect(rows).toContain('<tr');
+      return rows!;
+    };
+
+    test('with an adapter', async ({ page }) => {
+      await login(page, 'flier.fred@gmail.com');
+      await page.goto('/motors/guide.html');
+      const saved = page.locator('form[name="my-rockets"]');
+      await saved.locator('select[name="rocket"]').selectOption(Samples.Versatile);
+      await saved.getByRole('button', { name: 'Submit' }).click();
+      const submitted = await resultRows(page);
+      await runGuide(page, Samples.Versatile);
+      expect(submitted).toBe(await resultRows(page));
+    });
+
+    test('with a manufacturer ignored', async ({ page, newEmail }) => {
+      // an account of its own, since other tests use the preferences of the others
+      await registerAccount(page.request, await newEmail('zz.e2e.ignore'), 'human');
+      const submit = async () => {
+        const response = await page.request.post('/motors/guide.html', { form: { rocket: Samples.AlphaIII, choices: 'default' } });
+        await page.goto(response.url());
+        return resultRows(page);
+      };
+      expect(await submit()).toContain('Estes');
+
+      const form = new URLSearchParams([['chooseManufacturers', 'AeroTech'], ...['SU', 'reload', 'hybrid'].map(type => ['chooseTypes', type])]);
+      // as a string, since "form" does not take repeated names
+      const saved = await page.request.post('/mystuff/preferences.html',
+        { data: form.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      expect(saved.url()).toContain('result=saved');
+      const submitted = await submit();
+      expect(submitted).not.toContain('Estes');
+      await runGuide(page, Samples.AlphaIII);
+      expect(submitted).toBe(await resultRows(page));
+    });
+
+    test('with everything that fits ignored', async ({ page, newEmail }) => {
+      const email = await newEmail('zz.e2e.ignoreall');
+      await registerAccount(page.request, email, 'human');
+      await ignoreManufacturers(email, ['AeroTech', 'Estes']);
+      const response = await page.request.post('/motors/guide.html', { form: { rocket: Samples.AlphaIII, choices: 'default' } });
+      await page.goto(response.url());
+      const submitted = await resultRows(page);
+      expect(submitted).toContain('Estes');
+      await runGuide(page, Samples.AlphaIII);
+      expect(submitted).toBe(await resultRows(page));
+    });
   });
 
   test('guide with saved rocket (requires test user)', async ({ page, isMobile }) => {

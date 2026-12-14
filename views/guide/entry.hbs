@@ -25,62 +25,91 @@
 <p>
 The motor guide allows you to quickly find motors that will work for a rocket;
 <a href="guidehelp.html">see the help page</a> for more info.
-{{#if rockets}}
-Running it on one of your <a href="{{rocketsLink}}">existing rockets</a> is easier and you will have more options.
 </p>
-<form role="form" class="form-horizontal" name="my-rockets" action="/motors/guide.html" method="get">
+{{#if rockets}}
+<h2 class="hidden-short">Your Rockets</h2>
+<form role="form" class="form-horizontal" name="my-rockets" action="{{submitLink}}" method="post">
   <div class="form-group">
-    <label for="rocket" class="col-sm-3 control-label">Rocket</label>
+    <label for="my-rocket" class="col-sm-3 control-label">Rocket</label>
     <div class="col-sm-6">
-      <select class="form-control" name="rocket">
-	{{#each rockets}}
-	<option value="{{_id}}">{{name}}</option>
-	{{/each}}
+      <select class="form-control" id="my-rocket" name="rocket" data-first-screen>
+        {{#each rockets}}
+        <option value="{{_id}}">{{name}}</option>
+        {{/each}}
       </select>
     </div>
-    <div class="col-sm-3">
-      <button type="submit" class="btn btn-primary">Choose</button>
+  </div>
+  <div class="form-group">
+    <div class="col-sm-9 col-sm-offset-3 tap-lines">
+      {{> motor-options}}
+    </div>
+  </div>
+  <div class="form-group">
+    <div class="col-sm-offset-3 col-sm-9 form-submit">
+      <button type="submit" class="btn btn-primary" name="choices" value="default">Submit</button>
+      {{! goes to the page for the chosen rocket, with these boxes as checked, instead of running it }}
+      <button type="submit" class="btn btn-default" formmethod="get">More Options</button>
     </div>
   </div>
 </form>
-{{else}}
+<p>
+Not listed?
+<a href="/mystuff/rocket/new/edit.html">Save another rocket</a> or
+<a role="button" data-toggle="collapse" href="#one-time" aria-expanded="false" aria-controls="one-time">enter one without saving it</a>.
 </p>
+{{else}}
+<style type="text/css">
+/* the button is beside the text, which is shorter on phones to leave room for it */
+.guide-rocket-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 1em;
+}
+.guide-rocket-banner > p {
+  flex: 1 1 auto;
+  margin: 0;
+}
+/* phones turned sideways: smaller, so that the form starts on the first screen (see "hidden-short" in main.css) */
+@media screen and (min-width: 600px) and (max-height: 500px) {
+  .guide-rocket-banner {
+    margin-bottom: 10px;
+    padding: 5px 10px;
+  }
+  .guide-rocket-banner + #one-time > h2 {
+    margin-top: 0;
+  }
+}
+</style>
 <div class="alert alert-info guide-rocket-banner" role="alert">
-  <h4><i class="fa fa-rocket"></i> Save your rocket for better results</h4>
-  <p>
-  {{#noLogin}}
-  Log in and create a rocket to re-run the guide any time and get more options
-  than the one-time entry below.
-  {{/noLogin}}
-  {{#hasLogin}}
-  Create a rocket to re-run the guide any time and get more options
-  than the one-time entry below.
-  {{/hasLogin}}
-  </p>
-  <p>
-  {{#noLogin}}
-  <a class="btn btn-primary" href="/mystuff/rocket/new/edit.html">Log In &amp; Create a Rocket</a>
-  <a class="btn btn-default" href="/mystuff/register.html">Register</a>
-  {{/noLogin}}
-  {{#hasLogin}}
-  <a class="btn btn-primary" href="/mystuff/rocket/new/edit.html">Create a Rocket</a>
-  {{/hasLogin}}
-  </p>
+  <p>Save your rocket<span class="hidden-xs"> to re-run the guide any time and get more options</span>.</p>
+  {{! logging in comes back to this page, which then has the menu of any rockets they already have }}
+  {{#noLogin}}<a class="btn btn-primary" href="/mystuff/login.html">Log In or Sign Up</a>{{/noLogin}}
+  {{#hasLogin}}<a class="btn btn-primary" data-first-screen href="/mystuff/rocket/new/edit.html">Create a Rocket</a>{{/hasLogin}}
 </div>
+{{#hasLogin}}
+<p>
+You can also
+<a role="button" data-toggle="collapse" href="#one-time" aria-expanded="false" aria-controls="one-time">enter one without saving it</a>.
+</p>
+{{/hasLogin}}
 {{/if}}
 
+{{! folded for anyone who can save a rocket instead }}
+<div id="one-time" {{#hasLogin}}class="collapse"{{/hasLogin}}>
 <h2>One-Time Entry</h2>
-<p>
-Otherwise, you can try the guide out by entering the info here.
+{{#noLogin}}
+<p class="hidden-short">
+You can try the guide out by entering the info here.
 </p>
+{{/noLogin}}
 
 <form role="form" class="form-horizontal" name="guide" action="{{submitLink}}" method="post" data-toggle="validator">
-  <p class="col-sm-offset-3 col-sm-9 form-control-static">Rocket Information</p>
   <div class="form-group">
     <label for="bodyDiameter" class="col-sm-3 control-label" title="diameter of main/largest body tube">Body Diameter</label>
     <div class="col-sm-6">
       <input type="number" class="form-control" name="bodyDiameter"
-             step="0.001" min="0.001" required
+             step="0.001" min="0.001" required {{#noLogin}}data-first-screen{{/noLogin}}
              value="{{rocket.bodyDiameter}}">
       <span class="help-block with-errors"></span>
     </div>
@@ -173,7 +202,16 @@ Otherwise, you can try the guide out by entering the info here.
     </div>
   </div>
 
-  <p class="col-sm-offset-3 col-sm-9 form-control-static">Launch Conditions</p>
+  {{! these have defaults, so upright phones start with them folded }}
+  <div class="form-group more-toggle">
+    <div class="col-xs-12">
+      <a role="button" data-toggle="collapse" href="#more-options" aria-expanded="false" aria-controls="more-options"
+         ><span class="when-collapsed">Launch conditions and filters</span><span class="when-expanded">Hide conditions and filters</span></a>
+    </div>
+  </div>
+  <div id="more-options" class="more-fields collapse">
+  <fieldset>
+  <legend>Launch Conditions</legend>
   <div class="form-group">
     <label for="temperature" class="col-sm-3 control-label" title="air temperature at launch site">Temperature</label>
     <div class="col-sm-6">
@@ -222,8 +260,10 @@ Otherwise, you can try the guide out by entering the info here.
       </select>
     </div>
   </div>
+  </fieldset>
 
-  <p class="col-sm-offset-3 col-sm-9 form-control-static">Filter Motors</p>
+  <fieldset>
+  <legend>Filter Motors</legend>
   <div class="form-group">
     <label for="class" class="col-sm-3 control-label">Impulse Class</label>
     <div class="col-sm-9">
@@ -258,26 +298,24 @@ Otherwise, you can try the guide out by entering the info here.
     </div>
   </div>
   <div class="form-group">
-    <div class="col-sm-9 col-sm-offset-3">
-      <input type="checkbox" class="form-check-input" name="allMotors">
-      Include out-of-production motors
+    <div class="col-sm-9 col-sm-offset-3 tap-lines">
+      {{> motor-options}}
     </div>
-    {{#hasLogin}}
-    <div class="col-sm-9 col-sm-offset-3">
-      <input type="checkbox" class="form-check-input" name="favoriteMotors">
-      Limit to favorite motors
-    </div>
-    {{/hasLogin}}
   </div>
+  </fieldset>
+  </div> <!-- more-options -->
 
-  <div class="form-group">
+  <div class="form-group form-actions">
     <div class="col-sm-offset-3 col-sm-9 form-submit">
       <button type="submit" class="btn btn-primary">Submit</button>
       <button type="reset" class="btn btn-default">Reset</button>
+      <button type="button" class="btn btn-link more-below" hidden>Scroll for more <i class="fa fa-arrow-down" aria-hidden="true"></i></button>
     </div>
   </div>
 </form>
+</div> <!-- one-time -->
 <script type="text/javascript">
+setupFormActions();
 $('input[name=cd]').blur(function(e) {
   var cd = parseFloat($(this).val());
 
@@ -307,20 +345,20 @@ Here are the {{publicCount}} most recently created public rockets entered by oth
       <th class="number">Weight</th>
       <th class="number">{{abbreviate "MMT Diam" "MMT"}}</th>
       <th class="number">{{abbreviate "MMT Len" "Len"}}</th>
-      <th>Owner</th>
+      <th class="hidden-xs">Owner</th>
     </tr>
   </thead>
   <tbody>
   {{#each publicRockets}}
     <tr>
-      <td><a href="/motors/guide.html?rocket={{_id}}">{{name}}</a></td>
+      <td class="rocket-name"><a href="/motors/guide.html?rocket={{_id}}">{{name}}</a></td>
       <td class="number" data-sort="{{formatSort bodyDiameter 'length' bodyDiameterUnit}}">{{formatLength bodyDiameter bodyDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
       {{#with (launchMount this)}}
       <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
       {{/with}}
-      <td>{{_contributor.name}}</td>
+      <td class="hidden-xs">{{_contributor.name}}</td>
     </tr>
   {{/each}}
   </tbody>

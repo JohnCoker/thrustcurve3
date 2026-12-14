@@ -133,11 +133,11 @@ router.get('/contribsearch.jsp', function(req, res, next) {
 
 /*
  * /contributors/:id/rockets/:id
- * Details of a rocket, renders with mystuff/rocketdetails.hbs template.
+ * Details of a public rocket, renders with mystuff/rocketdetails.hbs template.
  */
 router.get('/contributors/:cid/rockets/:rid', function(req, res, next) {
   if (req.db.isId(req.params.cid) && req.db.isId(req.params.rid)) {
-    req.db.Rocket.findOne({ _contributor: req.params.cid, _id: req.params.rid }).populate('_contributor').exec(req.success(function(rocket) {
+    req.db.Rocket.findOne({ _contributor: req.params.cid, _id: req.params.rid, public: true }).populate('_contributor').exec(req.success(function(rocket) {
       if (rocket == null) {
         res.redirect(302, listLink);
         return;
@@ -167,7 +167,7 @@ router.get('/contributors/:cid/rockets/:rid', function(req, res, next) {
           manufacturerCount: fit.manufacturers.length,
           singleManufacturer: fit.manufacturers.length == 1 ? fit.manufacturers[0] : undefined,
 
-          designFileUrl: rocket.public ? designFileUrl(rocket) : undefined,
+          designFileUrl: designFileUrl(rocket),
           guideLink: '/motors/guide.html'
         }));
       });

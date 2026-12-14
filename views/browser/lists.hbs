@@ -26,6 +26,19 @@ ul.trail li.current .name {
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the columns share the width by how long their values are, but a few of them do not spread across it */
+@media (min-width: 768px) {
+  .lists {
+    display: flex;
+  }
+  .lists > div {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 25%;
+  }
 }
 </style>
 
@@ -46,7 +59,7 @@ ul.trail li.current .name {
 <div class="row lists">
   {{#each lists}}
   <div class="col-sm-2">
-    <p class="column-title">{{label}}</p>
+    <p class="column-title" {{#if @first}}data-first-screen{{/if}}>{{label}}</p>
     <ul class="checkboxes">
       {{#each values}}
       <li><a href="{{link}}" title="{{label}}">{{label}}</a></li>

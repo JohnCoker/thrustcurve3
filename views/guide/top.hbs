@@ -44,6 +44,10 @@ table.top td {
   white-space: nowrap;
   overflow: hidden;
 }
+table.top td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 td.bar {
   width: 100px;
   padding: 0px;
@@ -62,9 +66,9 @@ div.bar {
 
 <div class="row">
   {{#each tables}}
-  <div class="col col-md-6">
-    <p class="title">{{label}}</p>
-    <table class="top">
+  <div class="col col-md-6 half-short">
+    <p class="title" {{#if @first}}data-first-screen{{/if}}>{{label}}</p>
+    <table class="top tap-lines">
       {{#each rows}}
       <tr>
         <td><a href="{{detailsLink}}">{{manufacturer.abbrev}} {{motor.designation}}</a></td>

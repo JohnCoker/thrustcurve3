@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { MongoClient, ObjectId, Db } from 'mongodb';
 import { DELETED_USER_EMAIL } from '../../lib/contributors';
-import { openRocketComplete } from './helpers';
+import { openRocketComplete, Samples } from './helpers';
 
 /** IDs of the temporary records, all distinct from anything in the sample database. */
 export const Temp = {
@@ -46,10 +46,36 @@ async function withDatabase<T>(run: (db: Db) => Promise<T>) {
   }
 }
 
-/** Remove an account that a test registered, which has nothing else of its own. */
+/** Remove an account that a test registered, with its rockets and guide results. */
 export function removeAccount(email: string) {
   return withDatabase(async db => {
-    await db.collection('contributors').deleteOne({ email });
+    const account = await db.collection('contributors').findOne({ email });
+    if (account == null)
+      return;
+    await Promise.all(['rockets', 'guideresults'].map(name => db.collection(name).deleteMany({ _contributor: account._id })));
+    await db.collection('contributors').deleteOne({ _id: account._id });
+  });
+}
+
+/**
+ * Give an account that a test registered a rocket like the sample one, but with this motor mount (in mm).
+ * @return the rocket's ID
+ */
+export function addRocket(email: string, mmtDiameter: number, mmtLength: number) {
+  return withDatabase(async db => {
+    const account = await db.collection('contributors').findOne({ email });
+    const sample = await db.collection('rockets').findOne({ _id: new ObjectId(Samples.Versatile) });
+    const mount = { mmtDiameter, mmtDiameterUnit: 'mm', mmtLength, mmtLengthUnit: 'mm', mmtCount: 1, adapters: [] };
+    const rocket = { ...sample, _id: new ObjectId(), _contributor: account!._id, public: false, stages: [{ mmts: [mount] }] };
+    await db.collection('rockets').insertOne(rocket);
+    return rocket._id.toString();
+  });
+}
+
+/** Have an account ignore manufacturers, including those out of production, which the preferences page does not list. */
+export function ignoreManufacturers(email: string, abbrevs: string[]) {
+  return withDatabase(async db => {
+    await db.collection('contributors').updateOne({ email }, { $set: { 'preferences.ignoreManufacturers': abbrevs } });
   });
 }
 

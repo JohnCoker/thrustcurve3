@@ -13,6 +13,8 @@ import type {
   MotorGuideResponse
 } from './types.js';
 
+export type * from './types.js';
+
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => {
     setTimeout(resolve, ms);

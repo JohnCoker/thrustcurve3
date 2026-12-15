@@ -81,6 +81,9 @@ jobs:
       - run: npm ci
         working-directory: api
 
+      - run: npm run lint
+        working-directory: api
+
       - run: npm run test:client
 
   api:

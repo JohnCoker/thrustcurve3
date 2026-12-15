@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 <p>
@@ -8,6 +9,11 @@ This page shows the unique propellant types by manufacturer for all motors
 <style type="text/css">
 #propellant-list>tbody>tr>td {
   vertical-align: middle;
+}
+/* the color fields fit the column instead of setting its width, which is too wide beside the sidebar */
+#propellant-list td.input input {
+  width: 100%;
+  min-width: 5em;
 }
 #propellant-list td.check {
   text-align: center;

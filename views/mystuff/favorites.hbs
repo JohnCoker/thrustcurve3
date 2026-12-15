@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 {{#unless favorites}}
@@ -11,24 +12,24 @@ click the <i class="fa fa-thumbs-o-up" title="thumbs up"></i> button to mark it.
 <table id="favorite-list" class="table table-bordered">
   <thead>
     <tr>
-     <th>Designation</th>
-     <th>Manufacturer</th>
-     <th class="number hidden-xs">Diam</th>
-     <th class="number">Impulse</th>
+     <th>{{abbreviate "Designation" "Motor"}}</th>
+     <th>{{abbreviate "Manufacturer" "Mfr"}}</th>
+     <th class="number">Diam</th>
+     <th class="number">{{abbreviate "Impulse" "Imp"}}</th>
      <th class="number hidden-xs">Avg Thr</th>
-     <th class="number hidden-xs">Burn</th>
+     <th class="number hidden-narrow">Burn</th>
      <th>Liked</th>
     </tr>
   </thead>
   <tbody>
   {{#each favorites}}
     <tr>
-      <td><a href="{{motorLink _motor}}">{{motorDesignation _motor}}</td>
-      <td>{{_motor._manufacturer.abbrev}}</td>
-      <td class="number hidden-xs" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
+      <td class="designation"><a href="{{motorLink _motor}}">{{motorDesignation _motor}}</td>
+      <td class="manufacturer">{{_motor._manufacturer.abbrev}}</td>
+      <td class="number" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
       <td class="number" data-sort="{{formatSort _motor.totalImpulse}}">{{formatImpulse _motor.totalImpulse}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort _motor.avgThrust}}">{{formatForce _motor.avgThrust}}</td>
-      <td class="number hidden-xs" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
+      <td class="number hidden-narrow" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
       <td data-sort="{{formatSort updatedAt}}">
         {{formatDate updatedAt 'short'}}
         <a class="favorite" href="/mystuff/removefavorite.html?motor={{_motor._id}}" title="remove favorite"><i class="fa fa-thumbs-o-down"></i></a>
@@ -53,24 +54,24 @@ Here are other motors you've recently viewed; maybe some of these are should be 
 <table id="recent-list" class="table table-bordered">
   <thead>
     <tr>
-     <th>Designation</th>
-     <th>Manufacturer</th>
-     <th class="number hidden-xs">Diam</th>
-     <th class="number">Impulse</th>
+     <th>{{abbreviate "Designation" "Motor"}}</th>
+     <th>{{abbreviate "Manufacturer" "Mfr"}}</th>
+     <th class="number">Diam</th>
+     <th class="number">{{abbreviate "Impulse" "Imp"}}</th>
      <th class="number hidden-xs">Avg Thr</th>
-     <th class="number hidden-xs">Burn</th>
+     <th class="number hidden-narrow">Burn</th>
      <th>Viewed</th>
     </tr>
   </thead>
   <tbody>
   {{#each recents}}
     <tr>
-      <td><a href="{{motorLink _motor}}">{{motorDesignation _motor}}</td>
-      <td>{{_motor._manufacturer.abbrev}}</td>
-      <td class="number hidden-xs" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
+      <td class="designation"><a href="{{motorLink _motor}}">{{motorDesignation _motor}}</td>
+      <td class="manufacturer">{{_motor._manufacturer.abbrev}}</td>
+      <td class="number" data-sort="{{formatSort _motor.diameter}}">{{formatMMT _motor.diameter}}</td>
       <td class="number" data-sort="{{formatSort _motor.totalImpulse}}">{{formatImpulse _motor.totalImpulse}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort _motor.avgThrust}}">{{formatForce _motor.avgThrust}}</td>
-      <td class="number hidden-xs" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
+      <td class="number hidden-narrow" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
       <td data-sort="{{formatSort updatedAt}}">
         {{formatDate updatedAt 'short'}}
         <a class="favorite" href="/mystuff/addfavorite.html?motor={{_motor._id}}" title="add favorite"><i class="fa fa-thumbs-o-up"></i></a>

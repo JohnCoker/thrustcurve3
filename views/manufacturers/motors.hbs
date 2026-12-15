@@ -3,23 +3,23 @@
 <table id="motor-list" class="table table-bordered">
   <thead>
     <tr>
-     <th>Designation</th>
+     <th>{{abbreviate "Designation" "Motor"}}</th>
      <th>Type</th>
      <th>Diam</th>
-     <th class="number">Impulse</th>
+     <th class="number">{{abbreviate "Impulse" "Imp"}}</th>
      <th class="number hidden-xs">Avg Thr</th>
-     <th class="number hidden-xs">Burn</th>
+     <th class="number hidden-narrow">Burn</th>
     </tr>
   </thead>
   <tbody>
   {{#each motors}}
     <tr class="{{#unless isAvailable}}unavailable{{/unless}}" data-id="{{_id}}">
-      <td><a href="{{motorLink ../manufacturer this}}">{{motorDesignation this}}</td>
-      <td>{{formatType type}}</td>
+      <td class="designation"><a href="{{motorLink ../manufacturer this}}">{{motorDesignation this}}</td>
+      <td>{{abbreviate (formatType type) type "lg"}}</td>
       <td>{{formatMMT diameter}}</td>
       <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
-      <td class="number hidden-xs" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
+      <td class="number hidden-narrow" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
     </tr>
   {{/each}}
   </tbody>

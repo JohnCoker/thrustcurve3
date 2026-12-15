@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 {{#if isDeleted}}
@@ -25,10 +26,14 @@ If you add rockets, you can easily find motors for them using the Motor Guide.
   <thead>
     <tr>
      <th>Name</th>
-     <th class="number">Body Diam</th>
+     <th class="number">{{abbreviate "Body Diam" "Body"}}</th>
      <th class="number">Weight</th>
-     <th class="number">MMT Diam</th>
-     <th class="number">MMT Len</th>
+     <th class="number">{{abbreviate "MMT Diam" "MMT"}}</th>
+     <th class="number">{{abbreviate "MMT Len" "Len"}}</th>
+     <th class="number hidden-xs">C<sub>D</sub></th>
+     <th class="number hidden-xs">{{abbreviate "Guide Len" "Guide" "md"}}</th>
+     <th class="hidden-xs hidden-sm">Updated</th>
+     <th class="visible-lg">Public</th>
     </tr>
   </thead>
   <tbody>
@@ -41,6 +46,10 @@ If you add rockets, you can easily find motors for them using the Motor Guide.
       <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
       {{/with}}
+      <td class="number hidden-xs" data-sort="{{formatSort cd}}">{{formatCD cd}}</td>
+      <td class="number hidden-xs" data-sort="{{formatSort guideLength 'length' guideLengthUnit}}">{{formatLength guideLength guideLengthUnit}}</td>
+      <td class="hidden-xs hidden-sm" data-sort="{{formatSort updatedAt}}">{{formatDate updatedAt 'short'}}</td>
+      <td class="visible-lg">{{#if public}}yes{{else}}no{{/if}}</td>
     </tr>
   {{/each}}
   </tbody>

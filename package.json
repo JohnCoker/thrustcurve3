@@ -20,6 +20,7 @@
     "test:e2e": "playwright test",
     "test:e2e:failures": "playwright test --project=failures --no-deps",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:linux": "sh spec/web/linux.sh",
     "coverage:lib": "c8 --config config/c8/lib.json npm run test:lib",
     "lint": "eslint . --max-warnings 0"
   },

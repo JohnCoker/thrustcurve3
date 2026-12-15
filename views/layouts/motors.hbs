@@ -1,9 +1,10 @@
 {{!< default}}
+<div class="{{#block "page-width"}}detail-page{{/block}}">
 <row>
-  <div class="col-md-8 col-lg-9 main">
+  <div class="col-md-9 col-lg-10 main">
     {{{body}}}
   </div>
-  <div class="col-md-3 col-lg-2 col-md-offset-1 sidebar sidebar-right hidden-xs hidden-sm">
+  <div class="col-md-3 col-lg-2 sidebar sidebar-right hidden-xs hidden-sm">
     <h2>Rocket Motors</h2>
     <ul class="links">
       <li><a href="/motors/search.html">Attribute Search</a></li>
@@ -25,6 +26,7 @@
     {{/block}}
   </div>
 </row>
+</div>
 
 <div class="modal" id="select-motor" tabindex="-1">
   <div class="modal-dialog modal-sm">

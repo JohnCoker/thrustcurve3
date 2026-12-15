@@ -27,57 +27,69 @@ With well over a thousand data files contributed by many users, you've come to t
 <big>Welcome to ThrustCurve.org; let's get started!</big>
 </p>
 
-<div class="hidden-xs">
-  <style type="text/css">
-  table.features {
-    width: 80%;
-    margin-left: auto;
-    margin-right: auto;
-  }
-  table.features th,
-  table.features td {
-    width: 20%;
-    text-align: center;
-    padding: 1em;
-    border-left: 1px solid #9e1a20;
-    border-right: 1px solid #9e1a20;
-  }
-  </style>
-  <table class="features">
-    <tr>
-      <th><a href="/motors/search.html" class="btn btn-primary">Search Motors</a></th>
-      <th><a href="/motors/guide.html" class="btn btn-primary">Match a Rocket</a></th>
-      <th><a href="/motors/browser.html" class="btn btn-primary">Browse by Type</a></th>
-      <th><a href="/motors/popular.html" class="btn btn-primary">Most Popular</a></th>
-      {{#canCompare}}
-      <th><a href="/motors/recent.html" class="btn btn-primary">Compare</a></th>
-      {{/canCompare}}
-    </tr>
-    <tr>
-      <td>Traditional search based on name and other properties of rocket motors.</td>
-      <td>Enter simple information about your rocket and get a listing of the motors that work.</td>
-      <td>Find motors of interest by successively narrowing down categories.</td>
-      <td>See the motors other people are looking at and which are their favorite.</td>
-      {{#canCompare}}
-      <td>Compare the {{recentSuffix}} motors you've recently viwed.</td>
-      {{/canCompare}}
-    </tr>
-  </table>
+<style type="text/css">
+/* two columns at every size of Bootstrap thumbnails, each a button above what it does, all as tall as the tallest */
+.features {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1em;
+  max-width: 75ch;
+  margin: 1.5em 0;
+  text-align: center;
+}
+/* each card is one link, with Bootstrap's border highlight and the look of its button's hover */
+.features .thumbnail {
+  margin: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.features .thumbnail:is(:hover, :focus) .btn-primary {
+  background-color: #1f2e5e;
+  background-position: 0 -15px;
+  border-color: #19244b;
+}
+/* an icon above each button where the cards are wide enough to look squat without one */
+.features .fa {
+  display: block;
+  margin: 0.25em 0 0.4em;
+  font-size: 40px;
+  color: #9e1a20;
+}
+.features p {
+  margin: 0.5em 0 0;
+}
+.compare {
+  max-width: 75ch;
+  text-align: center;
+}
+</style>
+<div class="features">
+  <a href="/motors/search.html" class="thumbnail"><div class="caption">
+    <i class="fa fa-search hidden-xs" aria-hidden="true"></i>
+    <span class="btn btn-primary">Search Motors</span>
+    <p>Traditional search based on name and other properties of rocket motors.</p>
+  </div></a>
+  <a href="/motors/guide.html" class="thumbnail"><div class="caption">
+    <i class="fa fa-rocket hidden-xs" aria-hidden="true"></i>
+    <span class="btn btn-primary">Match a Rocket</span>
+    <p>Enter simple information about your rocket and get a listing of the motors that work.</p>
+  </div></a>
+  <a href="/motors/browser.html" class="thumbnail"><div class="caption">
+    <i class="fa fa-sitemap hidden-xs" aria-hidden="true"></i>
+    <span class="btn btn-primary">Browse by Type</span>
+    <p>Find motors of interest by successively narrowing down categories.</p>
+  </div></a>
+  <a href="/motors/popular.html" class="thumbnail"><div class="caption">
+    <i class="fa fa-thumbs-o-up hidden-xs" aria-hidden="true"></i>
+    <span class="btn btn-primary">Most Popular</span>
+    <p>See the motors other people are looking at and which are their favorite.</p>
+  </div></a>
 </div>
-<div class="hidden-sm hidden-md hidden-lg">
-  <p class="img">
-  <a href="/motors/search.html" class="btn btn-primary">Search Motors</a>
-  </p>
-  <p class="img">
-  <a href="/motors/guide.html" class="btn btn-primary">Match a Rocket</a>
-  </p>
-  <p class="img">
-  <a href="/motors/browser.html" class="btn btn-primary">Browse by Type</a>
-  </p>
-  <p class="img">
-  <a href="/motors/popular.html" class="btn btn-primary">Most Popular</a>
-  </p>
-</div>
+{{#canCompare}}
+<p class="compare">
+<a href="/motors/recent.html">Compare the{{recentSuffix}} motors</a> you've recently viewed.
+</p>
+{{/canCompare}}
 
 <hr/>
 <p>

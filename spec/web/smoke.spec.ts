@@ -2,7 +2,7 @@ import { expect, APIRequestContext, APIResponse, Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { DELETED_USER_EMAIL } from '../../lib/contributors';
-import { expectValues, login, openPage, openRocketComplete, Samples, test } from './helpers';
+import { DesktopWidths, expectFitsScreen, expectValues, login, openPage, openRocketComplete, Samples, test } from './helpers';
 import { OldRocketId, Temp, TempEmail, insertRecords, removeRankings, removeRecords, sessionIndexes } from './records';
 
 /**
@@ -674,14 +674,20 @@ const OptionalValues = [
   'table ±',
 ];
 
-/** Open the pages among these in the browser, to run their scripts and check what they show. */
+/** Open the pages among these in the browser, to run their scripts and check what they show and that it fits a desktop. */
 async function openPages(page: Page, loads: Load[], ids: Record<string, string> = {}) {
   // there are many, and CI is slower
   test.slow();
   for (const load of loads.filter(isPage))
     await test.step(load.path, async () => {
+      // opened at the narrowest, since some pages, such as charts, set their width when they load
+      await page.setViewportSize({ width: DesktopWidths[0], height: 872 });
       await openPage(page, resolve(load.path, ids));
       await expectValues(page, [...OptionalValues, ...load.missing ?? []]);
+      for (const width of DesktopWidths) {
+        await page.setViewportSize({ width, height: 872 });
+        await expectFitsScreen(page);
+      }
     });
 }
 
@@ -772,7 +778,7 @@ test.describe('smoke', () => {
     await loadAll(request, apiLoads);
   });
 
-  test('pages and forms that change data', { tag: '@failures' }, async ({ page, request }) => {
+  test('pages and forms that change data', { tag: ['@failures', '@changes-data'] }, async ({ page, request }) => {
     // the site keeps some lists in memory, so have it read them before the temporary records exist
     await page.request.get('/motors/search.html');
     await insertRecords();

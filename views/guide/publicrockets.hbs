@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 {{#if publicRockets}}
@@ -8,10 +9,10 @@ Here are the rockets that matched your search. Click on the name to run the moto
   <thead>
     <tr>
       <th>Name</th>
-      <th class="number">Body Diam</th>
+      <th class="number">{{abbreviate "Body Diam" "Body"}}</th>
       <th class="number">Weight</th>
-      <th class="number">MMT Diam</th>
-      <th class="number hidden-xs">Max Len</th>
+      <th class="number">{{abbreviate "MMT Diam" "MMT"}}</th>
+      <th class="number">{{abbreviate "Max Len" "Len"}}</th>
       <th>Owner</th>
     </tr>
   </thead>
@@ -23,7 +24,7 @@ Here are the rockets that matched your search. Click on the name to run the moto
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
       {{#with (launchMount this)}}
       <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
-      <td class="number hidden-xs" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
+      <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
       {{/with}}
       <td>{{_contributor.name}}</td>
     </tr>

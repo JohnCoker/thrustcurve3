@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 <p>
@@ -13,8 +14,8 @@ See also <a href="missingdata.html">motors without data</a>.
 <table id="result-list" class="table table-bordered">
   <thead>
     <tr>
-     <th>Designation</th>
-     <th>Manufacturer</th>
+     <th>{{abbreviate "Designation" "Motor"}}</th>
+     <th>{{abbreviate "Manufacturer" "Mfr"}}</th>
      <th>Type</th>
      <th>Missing Stats</th>
     </tr>
@@ -22,9 +23,9 @@ See also <a href="missingdata.html">motors without data</a>.
   <tbody>
   {{#each results}}
     <tr class="{{#unless isAvailable}}unavailable{{/unless}}" data-id="{{_id}}">
-      <td><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
-      <td>{{_manufacturer.abbrev}}</td>
-      <td>{{formatType type}}</td>
+      <td class="designation"><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
+      <td class="manufacturer">{{_manufacturer.abbrev}}</td>
+      <td>{{abbreviate (formatType type) type "lg"}}</td>
       <td>{{missingStatNames}}</td>
     </tr>
   {{/each}}

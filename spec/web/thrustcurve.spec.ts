@@ -154,17 +154,19 @@ test.describe('search', () => {
     await expect(page.locator('.img > img')).toBeVisible();
   });
 
-  test('search results have the right values in the preferred units', async ({ page }) => {
+  test('search results have the right values in the preferred units', async ({ page, isMobile }) => {
     const cells = page.locator('#result-list tbody tr', { has: page.getByRole('link', { name: 'C6', exact: true }) }).locator('td');
     const openResults = () => page.goto('/motors/search.html?manufacturer=Estes&availability=all');
+    // as shown, since the type is abbreviated on smaller screens
+    const type = isMobile ? 'SU' : 'single-use';
 
     await openResults();
-    await expect(cells).toHaveText(['C6', 'Estes', 'single-use', '18 mm', '70 mm', '8.8 Ns', '4.7 N', '14.1 N', '1.9 s', '']);
+    await expect(cells).toHaveText(['C6', 'Estes', type, '18 mm', '70 mm', '8.8 Ns', '4.7 N', '14.1 N', '1.9 s', ''], { useInnerText: true });
 
     // Fred prefers inches for lengths, but motor diameters are always in millimeters
     await login(page, 'flier.fred@gmail.com');
     await openResults();
-    await expect(cells).toHaveText(['C6', 'Estes', 'single-use', '18 mm', '2.76 in', '8.8 Ns', '4.7 N', '14.1 N', '1.9 s', '']);
+    await expect(cells).toHaveText(['C6', 'Estes', type, '18 mm', '2.76 in', '8.8 Ns', '4.7 N', '14.1 N', '1.9 s', ''], { useInnerText: true });
   });
 
   test('search by type and impulse class with compare', async ({ page }) => {
@@ -546,9 +548,9 @@ test.describe('guide', () => {
     await guideForm.locator('select[name="guideLengthUnit"]').selectOption('meters');
     await guideForm.locator('button[type="submit"]').click();
 
-    await expect(page.locator('.col-md-8 > p').first()).toContainText(/motors fit[\s\S]*the rocket/);
+    await expect(page.locator('.main > p').first()).toContainText(/motors fit[\s\S]*the rocket/);
     await expect(page.getByRole('link', { name: 'C11' })).toHaveText('C11');
-    await expect(page.locator('.odd').first().locator('.visible-md')).toHaveText('Estes');
+    await expect(page.locator('.odd').first().locator('.manufacturer')).toHaveText('Estes');
     await expect(page.locator('.odd').first()).toContainText('10:1');
     await expectValues(page);
 
@@ -566,7 +568,7 @@ test.describe('guide', () => {
     await page.getByRole('link', { name: 'summary results' }).click();
     await page.locator('#result-list_filter input').fill('F24');
     await expect(page.getByRole('link', { name: 'F24W' })).toHaveText('F24W');
-    await expect(page.locator('.odd').locator('.visible-md')).toContainText('AeroTech');
+    await expect(page.locator('.odd').locator('.manufacturer')).toContainText('AeroTech');
     await expect(page.locator('#result-list_info')).toContainText(/filtered from/);
 
     // F24W has a newer RASP file and an older RockSim file with different apogees;
@@ -626,7 +628,7 @@ test.describe('guide', () => {
     await expect(page).toHaveTitle(/Motor Guide Results • ThrustCurve/);
     await expect(page.locator('.main')).toContainText(/motors fit[\s\S]*Alpha III/);
     await expect(page.getByRole('link', { name: 'C6' })).toHaveText('C6');
-    await expect(page.locator('#result-list tr').filter({ has: page.getByRole('link', { name: 'C6' }) }).locator('.visible-md')).toHaveText('Estes');
+    await expect(page.locator('#result-list tr').filter({ has: page.getByRole('link', { name: 'C6' }) }).locator('.manufacturer')).toHaveText('Estes');
 
     await page.getByRole('link', { name: 'C6' }).click();
     await expect(page).toHaveTitle(/Estes C6 • ThrustCurve/);
@@ -751,7 +753,7 @@ test.describe('browser', () => {
     await page.locator('#select-all').check();
     await page.locator('#compare').click();
     await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
-    await expect(page.locator('.col-md-8 > p').first()).toContainText(/You selected[\s\S]*motors for comparison/);
+    await expect(page.locator('.main > p').first()).toContainText(/You selected[\s\S]*motors for comparison/);
 
     await page.goBack();
     await expect(page).toHaveTitle(/Motor Browser • ThrustCurve/);

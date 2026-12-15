@@ -61,6 +61,10 @@ npm run test:e2e
 
 For interactive debugging: `npm run test:e2e:ui`
 
+To run them on Linux as CI does, with Docker running and no server needed: `npm run test:e2e:linux`.
+Text there is set in other fonts than on a Mac, which can change what fits on the screen.
+Arguments go to Playwright, as in `npm run test:e2e:linux -- spec/web/layout.spec.ts`.
+
 **Note:** Run tests from a normal terminal (not inside Cursor's sandbox) so Chromium finds the
 installed browsers in `~/Library/Caches/ms-playwright`.
 
@@ -69,6 +73,8 @@ Other tests run in four projects: `chromium` and `webkit` at desktop size, `mobi
 The same flows should work on a phone, so use `openMenu` and `followMotorsLink` in `helpers.ts` to
 navigate instead of separate tests. The admin and smoke tests do not run on phones. Projects run at the
 same time, so tests that save things need separate records for each one (see `perProject`).
+A test whose records would show on the pages other tests check, such as the smoke test that changes data,
+is tagged `@changes-data` and runs on its own in the `changes-data` project, after the others.
 
 **Test suites:**
 - **account** – Register, verify the email address, reset a forgotten password

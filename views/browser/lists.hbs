@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 <style type="text/css">
@@ -62,26 +63,26 @@ ul.trail li.current .name {
 <table id="motor-list" class="table table-bordered">
   <thead>
     <tr>
-     <th>Designation</th>
-     <th>Manufacturer</th>
-     <th class="hidden-xs">Type</th>
+     <th>{{abbreviate "Designation" "Motor"}}</th>
+     <th>{{abbreviate "Manufacturer" "Mfr"}}</th>
+     <th>Type</th>
      <th class="number">Diam</th>
-     <th class="number">Impulse</th>
+     <th class="number">{{abbreviate "Impulse" "Imp"}}</th>
      <th class="number hidden-xs">Avg Thr</th>
-     <th class="number hidden-xs">Burn</th>
+     <th class="number hidden-narrow">Burn</th>
      <th class="action no-sort"><input type="checkbox" id="select-all" title="select/deselect all"/></th>
     </tr>
   </thead>
   <tbody>
   {{#each motors}}
   <tr data-id="{{_id}}">
-    <td><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
-    <td>{{_manufacturer.abbrev}}</td>
-    <td class="hidden-xs">{{formatType type}}</td>
+    <td class="designation"><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
+    <td class="manufacturer">{{_manufacturer.abbrev}}</td>
+    <td>{{abbreviate (formatType type) type "lg"}}</td>
     <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
     <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
     <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
-    <td class="number hidden-xs" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
+    <td class="number hidden-narrow" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
     <td class="action"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
   </tr>
   {{/each}}

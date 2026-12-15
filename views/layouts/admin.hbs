@@ -1,9 +1,10 @@
 {{!< default}}
+<div class="{{#block "page-width"}}detail-page{{/block}}">
 <row>
-  <div class="col-md-8 main">
+  <div class="col-md-9 col-lg-10 main">
     {{{body}}}
   </div>
-  <div class="col-md-3 col-md-offset-1 sidebar sidebar-right hidden-xs hidden-sm">
+  <div class="col-md-3 col-lg-2 sidebar sidebar-right hidden-xs hidden-sm">
     <h2>Administration</h2>
     <ul class="links">
       {{#hasPerm 'metadata'}}
@@ -22,3 +23,4 @@
     {{/block}}
   </div>
 </row>
+</div>

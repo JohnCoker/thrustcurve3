@@ -14,12 +14,36 @@ h1:first-child {
   margin-top: 0;
 }
 
-@media (max-width: 991px) {
-  .container {
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
-  }
+/*
+ * Pages fill the screen instead of Bootstrap's fixed widths, which leave wide margins,
+ * except that on the widest screens they stop growing, so that tables are not mostly empty space.
+ */
+.container {
+  width: 100%;
+  max-width: 1400px;
+}
+/*
+ * Pages keep their content and sidebar at the width it reads best at, centered, leaving the rest of a wide screen
+ * to the margins. A page names its width with {{#extend "page-width"}}; the info and home layouts are text pages,
+ * and other layouts default to detail pages.
+ * Text pages are a width at which lines of text read well. Without the sidebar, on tablets and phones,
+ * the text itself stops at that length, while tables, images and forms keep the full width.
+ * Detail pages, of one record's facts, charts, forms and short tables, are the width the site was designed for.
+ * Table pages, whose tables of many columns show more of them the wider they are, take the whole width.
+ */
+.text-page,
+.detail-page {
+  display: flow-root;
+  margin: 0 auto;
+}
+.text-page {
+  max-width: 950px;
+}
+.detail-page {
+  max-width: 1170px;
+}
+.text-page .main :is(p, ul, ol, dl, blockquote) {
+  max-width: 75ch;
 }
 
 .navbar-brand {
@@ -133,23 +157,61 @@ th.number,
 td.number {
   text-align: right;
 }
-.dataTable td.number {
-  padding-right: 1.25em;
-}
 /* DataTables sets a width in pixels from the longest values, which can be wider than a phone */
 table.dataTable.table {
   width: 100% !important;
 }
-table.dataTable thead th.sorting:after {
-  color: black;
+/* the padding around table cells in this build of Bootstrap, which phones make smaller */
+.table {
+  --cell-pad-x: 5px;
+  --cell-pad-y: 5px;
 }
-/* a sorted column also has the "sorting" class, so undo what makes the arrows on the others small and faint */
-table.dataTable thead th.sorting_asc:after,
-table.dataTable thead th.sorting_desc:after {
+/* headings stay on one line, so that the columns, not the heading row, make room for them */
+.table > thead > tr > th {
+  white-space: nowrap;
+}
+/*
+ * Only the sorted column has an arrow, beside its title, instead of in space that DataTables reserves on every column.
+ * Numbers are right-aligned, so in their columns the arrow goes before the title, which then lines up with them.
+ * A sorted column also has the "sorting" class, so undo what makes the arrows on the others small and faint.
+ */
+table.dataTable.table > thead > tr > th {
+  padding-right: var(--cell-pad-x);
+}
+table.dataTable.table > thead > tr > th.sorting:after {
+  display: none;
+}
+table.dataTable.table > thead > tr > th.sorting_asc:after,
+table.dataTable.table > thead > tr > th.sorting_desc:after,
+table.dataTable.table > thead > tr > th.number.sorting_asc:before,
+table.dataTable.table > thead > tr > th.number.sorting_desc:before {
+  position: static;
+  display: inline-block;
+  font-family: FontAwesome;
+  /* the glyph's line is taller than the title's, which would make the headings taller */
+  line-height: 1;
   color: inherit;
   font-size: inherit;
   opacity: 0.5;
   padding-top: 0;
+}
+table.dataTable.table > thead > tr > th.sorting_asc:after,
+table.dataTable.table > thead > tr > th.sorting_desc:after {
+  margin-left: 0.25em;
+}
+table.dataTable.table > thead > tr > th.number.sorting_asc:before,
+table.dataTable.table > thead > tr > th.number.sorting_desc:before {
+  margin-right: 0.25em;
+}
+table.dataTable.table > thead > tr > th.number.sorting_asc:before {
+  content: "\f0de";
+}
+table.dataTable.table > thead > tr > th.number.sorting_desc:before {
+  content: "\f0dd";
+}
+table.dataTable.table > thead > tr > th.number.sorting_asc:after,
+table.dataTable.table > thead > tr > th.number.sorting_desc:after {
+  display: none;
 }
 table td img.trend {
   width: 16px;
@@ -196,6 +258,10 @@ form p.form-control-static.id {
 }
 .form-submit {
   margin-top: 5px;
+}
+/* forms stop at the width of a detail page's main column, so that on table pages their fields stay near their labels */
+.form-horizontal {
+  max-width: 900px;
 }
 .form-horizontal .form-check-input.position-static {
   position: relative;
@@ -301,37 +367,51 @@ blockquote.important > i.fa {
   text-align: center !important;
 }
 
-/* phones: keep tables, images and videos within the screen */
+/* a few designations, such as Hypertek's "2800CC172LFX-L570FX", are wider than the column, so they wrap */
+.table td.designation {
+  overflow-wrap: anywhere;
+}
+
+/* keep images and videos within the main column */
+.main img,
+.main video {
+  max-width: 100%;
+  height: auto;
+}
+.main iframe {
+  max-width: 100%;
+}
+
+/* phones: keep tables and code within the screen */
 @media screen and (max-width: 767px) {
-  .main img {
-    max-width: 100%;
-    height: auto;
-  }
-  .main iframe {
-    max-width: 100%;
-  }
   .main code {
     overflow-wrap: anywhere;
   }
 
   .table {
     font-size: 13px;
+    --cell-pad-x: 4px;
+    --cell-pad-y: 6px;
   }
   .table > thead > tr > th,
   .table > tbody > tr > td,
   .table > tfoot > tr > td,
   table.dataTable.table > thead > tr > th {
-    padding: 6px 4px;
+    padding: var(--cell-pad-y) var(--cell-pad-x);
   }
-  /* only the sorted column has an arrow, after its title instead of in space reserved on every column */
-  table.dataTable.table > thead > tr > th.sorting:after {
-    display: none;
+}
+
+/*
+ * The narrowest phones (360px, as many Samsungs are) hide columns marked "hidden-narrow", since phones of 390px and up
+ * have room for one more, and tighten the cells so the motor guide's results fit with the sort arrow.
+ * This follows the phone rules, which it overrides.
+ */
+@media screen and (max-width: 389px) {
+  .hidden-narrow {
+    display: none !important;
   }
-  table.dataTable.table > thead > tr > th.sorting_asc:after,
-  table.dataTable.table > thead > tr > th.sorting_desc:after {
-    position: static;
-    display: inline;
-    margin-left: 0.25em;
+  .table {
+    --cell-pad-x: 3px;
   }
 }
 

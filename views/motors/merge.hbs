@@ -1,3 +1,4 @@
+{{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
 <style type="text/css">
@@ -60,8 +61,8 @@ td.action a:not(:first-of-type) {
 <table id="motor-list" class="table table-bordered">
   <thead>
     <tr>
-     <th>Designation</th>
-     <th>Manufacturer</th>
+     <th>{{abbreviate "Designation" "Motor"}}</th>
+     <th>{{abbreviate "Manufacturer" "Mfr"}}</th>
      <th title="number of motors in cluster">Count</th>
      <th title="delay in seconds in start of burn">Offset</th>
      <th>Actions</th>
@@ -70,8 +71,8 @@ td.action a:not(:first-of-type) {
   <tbody>
   {{#each inputs}}
     <tr>
-      <td>{{motorDesignation motor}}</td>
-      <td>{{motor._manufacturer.abbrev}}</td>
+      <td class="designation">{{motorDesignation motor}}</td>
+      <td class="manufacturer">{{motor._manufacturer.abbrev}}</td>
       <td class="input count"><input type="number" min="1" name="count{{n}}" value="{{count}}"/></td>
       <td class="input offset"><input type="number" min="0" step="any" name="offset{{n}}" value="{{offset}}"/></td>
       <td class="action">
@@ -179,8 +180,8 @@ $(document).ready(function() {
   form.find('button.add').click(e => {
     selectMotor((mfr, desig, id) => {
       const row = $(`<tr>
-        <td>${desig}</td>
-        <td>${mfr}</td>
+        <td class="designation">${desig}</td>
+        <td class="manufacturer">${mfr}</td>
         <td class="input count"><input type="number" min="1" name="" value="1"/></td>
         <td class="input offset"><input type="number" min="0" step="any" name="" value="0"/></td>
         <td class="action">

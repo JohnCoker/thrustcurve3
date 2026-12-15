@@ -1,5 +1,6 @@
 #!/bin/sh
 # Load the sample database, start the app, and run the given command.
+# Set TEST_DB_LOADED to skip loading, such as when MongoDB runs in another container that loaded it.
 set -eu
 
 if [ $# -eq 0 ]; then
@@ -13,7 +14,7 @@ cd "$root"
 log="$root/tmp/www-test.log"
 mkdir -p "$root/tmp"
 
-./database/testdb.sh
+[ -n "${TEST_DB_LOADED:-}" ] || ./database/testdb.sh
 ./bin/www-test >"$log" 2>&1 &
 server_pid=$!
 

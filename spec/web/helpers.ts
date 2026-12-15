@@ -177,13 +177,160 @@ export async function runGuide(page: Page, rocketId: string) {
   await page.waitForURL(/\/summary\.html/);
 }
 
-/** Check that the page does not scroll sideways, which puts part of it off a phone's screen. */
+/**
+ * The widest values of manufacturers still in production, since search shows only their motors unless asked for all:
+ * a Hypertek designation, which the test database does not have and which can only break at its hyphen,
+ * and the widest manufacturer abbreviation. Those of manufacturers out of production, such as "Roadrunner", are wider.
+ */
+const WidestValues = { designation: '2800CC172LFX-L570FX', manufacturer: 'AeroTech' };
+
+/** The narrowest widths of the two desktop layouts, where the sidebar leaves the least room in each. */
+export const DesktopWidths = [992, 1200];
+
+/**
+ * Check that the page does not scroll sideways, which puts part of it off a phone's screen, and that nothing runs
+ * past the main column, since on a desktop it goes under the sidebar instead.
+ * Tables are checked with the widest values in the database, which this leaves in each row that came first
+ * in any order it was sorted by.
+ * Sortable tables are also checked sorted by each column that shows, since the sorted column is wider for its arrow,
+ * and the arrow has to show, before or after the title, without making the headings taller. Each is left sorted as it was.
+ * In every table, each heading's title has to line up with its column's values, on the side they are aligned to,
+ * since a title set in from its values looks out of place (centered columns, and those of icons and check boxes, are not checked).
+ */
 export async function expectFitsScreen(page: Page) {
-  const { content, screen } = await page.evaluate(() => ({
-    content: document.documentElement.scrollWidth,
-    screen: document.documentElement.clientWidth,
-  }));
-  expect(content, `width of ${page.url()}`).toBeLessThanOrEqual(screen);
+  const { content, screen, over, arrows, misaligned } = await page.evaluate(widest => {
+    const fillWidest = () => {
+      for (const row of document.querySelectorAll('table > tbody > tr:first-child')) {
+        for (const [column, value] of Object.entries(widest)) {
+          const cell = row.querySelector(`td.${column}`);
+          if (cell)
+            (cell.querySelector('a') ?? cell).textContent = value;
+        }
+      }
+    };
+    const isShown = (element: Element) => element.getClientRects().length > 0;
+    const describe = (element: Element) =>
+      element.id ? `#${element.id}` : element.tagName.toLowerCase() + [...element.classList].map(c => `.${c}`).join('');
+    // the horizontal extent of what an element shows, other than its pseudo-elements, such as a sort arrow
+    const textExtent = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
+      return rects.length > 0 ? { left: Math.min(...rects.map(r => r.left)), right: Math.max(...rects.map(r => r.right)) } : null;
+    };
+    const main = document.querySelector('.main');
+    const over: Record<string, number> = {};
+    const arrows: Record<string, string> = {};
+    const misaligned: Record<string, number> = {};
+    if (main) {
+      const column = main.getBoundingClientRect().right;
+      const content = column - parseFloat(getComputedStyle(main).paddingRight);
+      // content that an element between it and the column cuts off at its edge does not show
+      const isClipped = (element: Element) => {
+        for (let parent = element.parentElement; parent && parent !== main; parent = parent.parentElement) {
+          if (getComputedStyle(parent).overflowX !== 'visible')
+            return true;
+        }
+        return false;
+      };
+      const addOverflow = (order: string) => {
+        const outside = new Set<Element>();
+        for (const element of main.querySelectorAll('*')) {
+          // grid rows reach into the column's padding, but tables are within rows and should stay out of it
+          const past = Math.round(element.getBoundingClientRect().right - (element.matches('table') ? content : column));
+          if (past > 0 && !isClipped(element)) {
+            outside.add(element);
+            // only the outermost, since what is inside goes with it
+            if (!outside.has(element.parentElement!))
+              over[describe(element) + order] = past;
+          }
+        }
+      };
+      // pixels by which each title is set in from the edge its values line up on
+      const addMisaligned = (order: string) => {
+        for (const table of main.querySelectorAll<HTMLTableElement>('table')) {
+          const headings = table.tHead?.rows[table.tHead.rows.length - 1]?.cells;
+          if (!headings || !isShown(table))
+            continue;
+          // rows such as "no matching motors" span the table
+          const rows = [...table.tBodies].flatMap(body => [...body.rows]).filter(row => isShown(row) && row.cells.length === headings.length);
+          [...headings].forEach((heading, index) => {
+            const title = isShown(heading) && heading.colSpan === 1 ? textExtent(heading) : null;
+            const cells = rows.map(row => row.cells[index]).filter(isShown);
+            if (!title || cells.length === 0)
+              return;
+            const align = getComputedStyle(cells[0]).textAlign;
+            const side = ['right', 'end'].includes(align) ? 'right' : ['left', 'start'].includes(align) ? 'left' : null;
+            const values = cells.map(textExtent).filter(extent => extent != null);
+            if (!side || values.length === 0)
+              return;
+            const inset = side === 'right'
+              ? Math.max(...values.map(value => value.right)) - title.right
+              : title.left - Math.min(...values.map(value => value.left));
+            if (Math.abs(inset) > 1)
+              misaligned[`${describe(table)} ${heading.innerText.trim()}${order}`] = Math.round(inset);
+          });
+        }
+      };
+      const checkLayout = (order = '') => {
+        fillWidest();
+        addOverflow(order);
+        addMisaligned(order);
+      };
+      checkLayout();
+
+      // the heading as it would be without the arrow, to compare its height
+      const noArrow = document.createElement('style');
+      noArrow.textContent = `
+        table.no-sort-arrow.dataTable.table > thead > tr > th { padding-right: var(--cell-pad-x) !important; }
+        table.no-sort-arrow.dataTable.table > thead > tr > th:before,
+        table.no-sort-arrow.dataTable.table > thead > tr > th:after { display: none !important; }`;
+      document.head.append(noArrow);
+      const jQuery = (window as any).jQuery;
+      for (const table of main.querySelectorAll<HTMLTableElement>('table.dataTable')) {
+        if (!isShown(table))
+          continue;
+        const api = jQuery(table).DataTable();
+        const original = api.order();
+        table.querySelectorAll<HTMLElement>('thead > tr > th').forEach((heading, index) => {
+          if (!heading.classList.contains('sorting') || !isShown(heading))
+            return;
+          api.order([index, 'asc']).draw(false);
+          const order = ` sorted by ${heading.innerText.trim() || `column ${index + 1}`}`;
+          checkLayout(order);
+          const isArrow = (pseudo: string) => {
+            const style = getComputedStyle(heading, pseudo);
+            return style.display !== 'none' && !['none', 'normal'].includes(style.content) && parseFloat(style.opacity) > 0;
+          };
+          if (!isArrow('::before') && !isArrow('::after')) {
+            arrows[`#${table.id}${order}`] = 'no arrow';
+          } else {
+            const height = table.tHead!.offsetHeight;
+            table.classList.add('no-sort-arrow');
+            const without = table.tHead!.offsetHeight;
+            table.classList.remove('no-sort-arrow');
+            if (height > without)
+              arrows[`#${table.id}${order}`] = `headings ${height - without}px taller`;
+          }
+        });
+        api.order(original).draw(false);
+      }
+      noArrow.remove();
+      fillWidest();
+    }
+    return {
+      content: document.documentElement.scrollWidth,
+      screen: document.documentElement.clientWidth,
+      over,
+      arrows,
+      misaligned,
+    };
+  }, WidestValues);
+  // soft, so that a test of many pages reports each one that does not fit
+  expect.soft(content, `width of ${page.url()}`).toBeLessThanOrEqual(screen);
+  expect.soft(over, `pixels past the main column of ${page.url()}`).toEqual({});
+  expect.soft(arrows, `sort arrows of ${page.url()}`).toEqual({});
+  expect.soft(misaligned, `pixels by which titles are set in from their values in ${page.url()}`).toEqual({});
 }
 
 /**

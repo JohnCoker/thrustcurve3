@@ -1,0 +1,274 @@
+/*
+ * Copyright 2026 John Coker for ThrustCurve.org
+ * Licensed under the ISC License, https://opensource.org/licenses/ISC
+ *
+ * Corrections from Steve Goodman's December 2026 review of motor data, limited to
+ * values that were clearly wrong or missing, plus the certification letters he
+ * linked and the TMT letters on tripoli.org that the site did not have yet. It also
+ * corrects the names of motors those letters showed were listed under the wrong
+ * designation or manufacturer.
+ *
+ * Each change names the value it expects to find. A motor whose field holds any
+ * other value is reported and left alone, so the script is safe to run on a
+ * database that has been edited since, and running it again changes nothing.
+ * Certification letters are matched by motor and file name the same way.
+ *
+ * The letters are read from certDir (default tmp/review-certs, relative to the
+ * directory mongosh runs in).
+ *
+ * Dry run:
+ *   mongosh "<connection string>" database/util/motorreview.mongo
+ * Apply:
+ *   mongosh "<connection string>" --eval 'var apply = true' database/util/motorreview.mongo
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const doApply = typeof apply !== 'undefined' && apply === true;
+const dir = typeof certDir !== 'undefined' ? certDir : 'tmp/review-certs';
+const Contributor = ObjectId('5f4294d20004bb0000000001');
+
+/*
+ * Field corrections: [manufacturer abbrev, designation, field, expected value, new value, source].
+ * An expected value of null means the field is only filled when empty.
+ */
+const Fixes = [
+  // the Contrail cert gives 2085 g total and 1814 g recovery (burnout) weight
+  ['Contrail', 'K265-SP', 'totalWeight', 1.814, 2.085, 'TRA cert K265SP'],
+
+  // the impulse was copied from the Hypertek L350; avg x burn and the cert give 2793
+  ['AeroTech', 'L339N', 'totalImpulse', 3042.9, 2792.84, 'TRA cert L339W-P, combined list L339N-P'],
+
+  // the stored values are the first of the two test firings, not the cert averages
+  ['AeroTech', 'N2700W-PS', 'totalImpulse', 10637, 10322, 'TRA cert M2700W-PS 2024 average'],
+  ['AeroTech', 'N2700W-PS', 'avgThrust', 2692.6, 2716.9, 'TRA cert M2700W-PS 2024 average'],
+  ['AeroTech', 'N2700W-PS', 'maxThrust', 5553.5, 4624.6, 'TRA cert M2700W-PS 2024 average'],
+
+  // missing peak thrust where the manufacturer value matches the peak of our cert/mfr data file
+  ['AeroTech', 'I115W', 'maxThrust', null, 166.9, 'AeroTech product page'],
+  ['AeroTech', 'I117FJ', 'maxThrust', null, 164.7, 'AeroTech product page'],
+  ['AeroTech', 'J315R', 'maxThrust', null, 376, 'AeroTech product page'],
+  ['AeroTech', 'J540R', 'maxThrust', null, 667, 'AeroTech product page'],
+  ['AeroTech', 'K828FJ', 'maxThrust', null, 1303.7, 'AeroTech product page'],
+  ['AeroTech', 'L1390G', 'maxThrust', null, 1649.8, 'AeroTech product page'],
+  ['AeroTech', 'L2200G', 'maxThrust', null, 3101.7, 'AeroTech product page'],
+  ['AeroTech', 'L900DM', 'maxThrust', null, 1054.5, 'AeroTech product page'],
+  ['AeroTech', 'M1500G', 'maxThrust', null, 1716.5, 'AeroTech product page'],
+  ['AeroTech', 'M2100G', 'maxThrust', null, 2968.1, 'AeroTech product page'],
+  ['Cesaroni', '634I540-16A', 'maxThrust', null, 625.93, 'pro38.com'],
+  ['Cesaroni', '716J280-16A', 'maxThrust', null, 321.1, 'pro38.com'],
+  ['Loki', 'H100-SF', 'maxThrust', null, 150, 'Loki motor data file 2/21/25'],
+  ['Loki', 'I316-SF', 'maxThrust', null, 500, 'Loki motor data file 2/21/25'],
+  ['Loki', 'J396-SF', 'maxThrust', null, 543.103, 'Loki motor data file 2/21/25'],
+  ['Loki', 'M2550-LB', 'maxThrust', null, 3017.24, 'Loki motor data file 2/21/25'],
+];
+
+/*
+ * Certification letters: [manufacturer abbrev, designation, cert org abbrev, test date, file].
+ * The file name is stored as given; the date is the test date on the letter.
+ */
+const Certs = [
+  ['AeroTech', 'HP-I205W', 'TRA', '2014-03-29', 'at_i205w.pdf'],
+  ['AeroTech', 'HP-K535W', 'TRA', '2014-05-04', 'at_k535w.pdf'],
+  ['AeroTech', 'HP-L1000W', 'TRA', '2014-05-04', 'at_l1000w.pdf'],
+  ['AeroTech', 'J350W', 'TRA', '1998-07-19', 'at_j350w_sm.pdf'],
+  ['AeroTech', 'J350W', 'TRA', '2002-11-02', 'at_j350w_lg.pdf'],
+  ['AeroTech', 'L339N', 'TRA', '2007-12-15', 'at_l339n.pdf'],
+  ['Contrail', 'H340-SP', 'TRA', '2006-04-15', 'ct_h340sp.pdf'],
+  ['Contrail', 'I290-SP', 'TRA', '2006-04-15', 'ct_i290sp.pdf'],
+  ['Contrail', 'J272-SP', 'TRA', '2006-03-25', 'ct_j272sp.pdf'],
+  ['Contrail', 'J292-SP', 'TRA', '2006-03-25', 'ct_j292sp.pdf'],
+  ['Contrail', 'J416-SP', 'TRA', '2006-03-25', 'ct_j416sp.pdf'],
+  ['Contrail', 'K265-SP', 'TRA', '2006-03-25', 'ct_k265sp.pdf'],
+
+  // TMT letters posted on tripoli.org that the site did not have
+  ['AeroTech', 'D22W', 'TRA', '2020-11-16', 'D22_Cert_Letter.pdf'],
+  ['AeroTech', 'F52C', 'TRA', '2020-09-10', 'F52C_cert_letter.pdf'],
+  ['AeroTech', 'G8ST', 'TRA', '2018-06-19', 'Aerotech_G8_Super_Thunder_TMT_Certification_7-4-18.pdf'],
+  ['AeroTech', 'G11', 'TRA', '2018-08-14', 'Aerotech_G11ST_TMT_Certification_Letter_8-26-18.pdf'],
+  ['AeroTech', 'G12ST', 'TRA', '2018-08-14', 'Aerotech_G12ST_TMT_Certification_Letter_8-26-18.pdf'],
+  ['AeroTech', 'G12ST', 'TRA', '2020-11-16', 'G12ST_cert_letter.pdf'],
+  ['AeroTech', 'G75M', 'TRA', '2020-04-22', 'G75M_cert_letter.pdf'],
+  ['AeroTech', 'H13ST', 'TRA', '2020-09-10', 'H13ST_cert_letter.pdf'],
+  ['AeroTech', 'H169WS-13', 'TRA', '2019-12-07', 'H169WS_cert_letter.pdf'],
+  ['AeroTech', 'J99N', 'TRA', '2020-08-14', 'J99N_cert_letter.pdf'],
+  ['AeroTech', 'K76WN-P', 'TRA', '2020-09-15', 'K76WN-P_cert_letter.pdf'],
+  ['AeroTech', 'K455NW-17', 'TRA', '2019-12-07', 'K455NW_cert_letter.pdf'],
+  ['AeroTech', 'L1256WS', 'TRA', '2019-12-07', 'L1256WS_cert_letter.pdf'],
+  ['AeroTech', 'M2050X-P', 'TRA', '2019-12-07', 'M2050X_cert_letter.pdf'],
+  ['AeroTech', 'O5500X-PS', 'TRA', '2019-12-07', 'O5280X_cert_letter.pdf'],  // as O5280X-P, its alt designation
+  ['Quest', 'C18W', 'TRA', '2020-08-02', 'C18W_cert_letter.pdf'],
+  ['Quest', 'D20W', 'TRA', '2020-07-04', 'D20W_cert_letter.pdf'],
+  ['Loki', 'J474-CT', 'TRA', '2019-04-25', 'Loki_J-474-CT_April_25_2019.pdf'],
+  ['Loki', 'J-326-LR', 'TRA', '2019-03-20', 'Loki_J-326-LR_March_22_2019.pdf'],
+
+  // nozzle change approvals (clay to phenolic), no test data; dated by the letter
+  ['Quest', 'D20W', 'TRA', '2025-09-08', 'AeroTech_D20W_Design_Change_Approval_Letter_Signed.pdf'],
+  ['Quest', 'E35W', 'TRA', '2025-08-14', 'AeroTech_E35W_Design_Change_Approval_Letter_Signed.pdf'],
+  ['Quest', 'D16', 'TRA', '2025-08-14', 'AeroTech_D16FJ_Design_Change_Approval_Letter_Signed.pdf'],
+  ['AeroTech', 'E26W', 'TRA', '2025-08-14', 'AeroTech_E26W_Design_Change_Approval_Letter_Signed.pdf'],
+];
+
+/*
+ * Motor identity: [manufacturer abbrev, designation, changes]. A wrong designation moves to
+ * altDesignation and the correct one takes its place. Motors sold under a brand are listed
+ * under the brand, with the maker as the related manufacturer. Every Q-Jet was made by
+ * AeroTech (RCS); their cert letters, back to the first in 2018, name Quest as a division of
+ * RCS. The older black powder Quest motors are not Q-Jets and are left alone.
+ */
+const Identities = [
+  // the TMT letter's motor is the G11 Super Thunder, the same series as the G8ST and G12ST
+  ['AeroTech', 'G11', { designation: 'G11ST', altDesignation: 'G11' }],
+
+  // the Q-Jet Black Max motors are FJ in their cert letters and the combined list
+  ['Quest', 'A3', { designation: 'A3FJ', altDesignation: 'A3', relatedMfr: 'AeroTech' }],
+  ['Quest', 'B4', { designation: 'B4FJ', altDesignation: 'B4', relatedMfr: 'AeroTech' }],
+  ['Quest', 'D16', { designation: 'D16FJ', altDesignation: 'D16', relatedMfr: 'AeroTech' }],
+  ['Quest', 'C12', { relatedMfr: 'AeroTech' }],
+  ['Quest', 'B6W', { relatedMfr: 'AeroTech' }],
+  ['Quest', 'C18W', { relatedMfr: 'AeroTech' }],
+  ['Quest', 'D20W', { relatedMfr: 'AeroTech' }],
+
+  // Q-Jets that were entered under AeroTech
+  ['AeroTech', 'D22W', { mfr: 'Quest', relatedMfr: 'AeroTech' }],
+  ['AeroTech', 'E26W', { mfr: 'Quest', relatedMfr: 'AeroTech' }],
+];
+
+/*
+ * The mongoose-dateonly encoding used by certDate: YYYYMMDD with a 0-based month.
+ */
+function dateOnly(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return y * 10000 + (m - 1) * 100 + d;
+}
+
+const mfrIds = {};
+function mfrId(abbrev) {
+  if (!(abbrev in mfrIds))
+    mfrIds[abbrev] = db.manufacturers.findOne({ abbrev })._id;
+  return mfrIds[abbrev];
+}
+
+/*
+ * Find a motor by the manufacturer and designation this script names it by, before or after
+ * the identity changes below: the old designation becomes the alt designation, and a motor
+ * moved to its brand keeps the old manufacturer as its related one.
+ */
+function findMotor(mfr, designation) {
+  const desig = { $or: [{ designation }, { altDesignation: designation }] };
+  return db.motors.findOne({ _manufacturer: mfrId(mfr), ...desig }) ||
+         db.motors.findOne({ _relatedMfr: mfrId(mfr), ...desig });
+}
+
+/*
+ * The Motor schema's pre-save hook derives searchDesignation (designationToSearch); updates
+ * here bypass it. For names without dashes or underscores it is just the names joined.
+ */
+function searchDesignation(designation, altDesignation) {
+  const names = [designation, altDesignation].filter(n => n != null);
+  if (names.some(n => /[-_]/.test(n)))
+    throw new Error(`searchDesignation of ${names.join('/')} needs the schema's derivation`);
+  return names.join(' ');
+}
+
+print(doApply ? 'APPLYING changes' : 'DRY RUN (pass --eval \'var apply = true\' to write)');
+
+let changed = 0, skipped = 0;
+Identities.forEach(([mfr, designation, to]) => {
+  const label = `${mfr} ${designation}`;
+  const motor = findMotor(mfr, designation);
+  if (motor == null) {
+    print(`  MISSING ${label}`);
+    skipped++;
+    return;
+  }
+  const want = {
+    designation: to.designation || motor.designation,
+    altDesignation: to.altDesignation || motor.altDesignation || null,
+    _manufacturer: to.mfr ? mfrId(to.mfr) : motor._manufacturer,
+    _relatedMfr: to.relatedMfr ? mfrId(to.relatedMfr) : motor._relatedMfr || null,
+  };
+  const has = {
+    designation: motor.designation,
+    altDesignation: motor.altDesignation || null,
+    _manufacturer: motor._manufacturer,
+    _relatedMfr: motor._relatedMfr || null,
+  };
+  const diff = Object.keys(want).filter(k => String(want[k]) !== String(has[k]));
+  if (diff.length < 1) {
+    print(`  done    ${label} identity`);
+    return;
+  }
+  if (has.altDesignation != null && has.altDesignation !== want.altDesignation) {
+    print(`  SKIP    ${label} already has alt designation ${has.altDesignation}`);
+    skipped++;
+    return;
+  }
+  const set = { ...want, searchDesignation: searchDesignation(want.designation, want.altDesignation), updatedAt: new Date() };
+  const show = v => v instanceof ObjectId ? db.manufacturers.findOne({ _id: v }).abbrev : v;
+  print(`  update  ${label} ${diff.map(k => `${k} ${show(has[k])} -> ${show(want[k])}`).join(', ')}`);
+  if (doApply)
+    db.motors.updateOne({ _id: motor._id }, { $set: set });
+  changed++;
+});
+
+Fixes.forEach(([mfr, designation, field, expected, value, source]) => {
+  const label = `${mfr} ${designation} ${field}`;
+  const motor = findMotor(mfr, designation);
+  if (motor == null) {
+    print(`  MISSING ${mfr} ${designation}`);
+    skipped++;
+    return;
+  }
+  const current = motor[field] == null ? null : motor[field];
+  if (current === value) {
+    print(`  done    ${label} = ${value}`);
+    return;
+  }
+  if (current !== expected) {
+    print(`  SKIP    ${label} is ${current}, expected ${expected}`);
+    skipped++;
+    return;
+  }
+  print(`  update  ${label} ${current} -> ${value} (${source})`);
+  if (doApply)
+    db.motors.updateOne({ _id: motor._id, [field]: motor[field] }, { $set: { [field]: value, updatedAt: new Date() } });
+  changed++;
+});
+
+const orgIds = {};
+db.certorgs.find({}, { abbrev: 1 }).forEach(o => orgIds[o.abbrev] = o._id);
+Certs.forEach(([mfr, designation, org, date, file]) => {
+  const label = `${mfr} ${designation} ${org} ${date} ${file}`;
+  const motor = findMotor(mfr, designation);
+  if (motor == null) {
+    print(`  MISSING ${mfr} ${designation}`);
+    skipped++;
+    return;
+  }
+  if (db.motorcerts.countDocuments({ _motor: motor._id, fileName: file }) > 0) {
+    print(`  done    cert ${label}`);
+    return;
+  }
+  const content = fs.readFileSync(path.join(dir, file));
+  print(`  add     cert ${label} (${content.length} bytes)`);
+  if (doApply) {
+    const now = new Date();
+    db.motorcerts.insertOne({
+      _motor: motor._id,
+      _contributor: Contributor,
+      _certOrg: orgIds[org],
+      certDate: dateOnly(date),
+      contentType: 'application/pdf',
+      fileName: file,
+      content: BinData(0, content.toString('base64')),
+      createdAt: now,
+      updatedAt: now,
+      __v: 0,
+    });
+  }
+  changed++;
+});
+
+print(`${doApply ? 'changed' : 'would change'}: ${changed}, skipped: ${skipped}`);

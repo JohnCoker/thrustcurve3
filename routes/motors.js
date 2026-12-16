@@ -83,12 +83,17 @@ function getMotor(req, res, parents, redirect, cb) {
       if (parents)
         q = q.populate('_relatedMfr _certOrg');
       q.exec(req.success(function(motor) {
-        if (motor == null) {
+        const notFound = () => {
           if (redirect)
             res.redirect(303, searchLink);
           else
             res.status(404).send('unknown motor designation ' + req.params.desig);
-        } else {
+        };
+        if (motor == null && req.method === 'GET')
+          redirectFromRelated(req, res, manufacturer, notFound);
+        else if (motor == null)
+          notFound();
+        else {
           // count all the motors in this class
           getClassCount(req, motor.impulseClass, function(classCount) {
             req.db.MotorCert.countDocuments({ _motor: motor._id }, req.success(function(certCount) {
@@ -98,6 +103,30 @@ function getMotor(req, res, parents, redirect, cb) {
         }
       }));
     }
+  }));
+}
+
+/*
+ * A motor moved to the brand it is sold under keeps its maker as the related manufacturer, so
+ * links that name the maker, /motors/:mfr/:desig/..., redirect permanently to the same page
+ * of the motor under its manufacturer and primary designation. Calls notFound otherwise.
+ */
+function redirectFromRelated(req, res, related, notFound) {
+  req.db.Motor.findOne({ _relatedMfr: related._id,
+                         $or: [
+                           { designation: req.params.desig },
+                           { altDesignation: req.params.desig },
+                         ],
+                       })
+              .populate('_manufacturer')
+              .exec(req.success(function(motor) {
+    if (motor == null || motor._manufacturer == null) {
+      notFound();
+      return;
+    }
+    // the page within the motor (with query), after /motors/:mfr/:desig/
+    const page = req.originalUrl.split('/').slice(4).join('/');
+    res.redirect(301, helpers.motorLink(motor) + page);
   }));
 }
 

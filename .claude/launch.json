@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "local",
+      "runtimeExecutable": "bin/www",
+      "runtimeArgs": [],
+      "port": 3000
+    }
+  ]
+}

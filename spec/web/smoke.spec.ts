@@ -477,6 +477,9 @@ const accountLoads: Load[] = [
   { path: '/api/v1/search.json?sparky=true', type: JSON_TYPE, contains: 'C6-NEW' },
   post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, _relatedMfr: Estes }),
   { path: '/motors/SmokeTest/C6-SMOKE/', contains: 'Estes Industries</a>' },
+  // links naming the related manufacturer go to the motor under its own
+  redirect('/motors/Estes/C6-SMOKE/', '/motors/SmokeTest/C6-SMOKE/'),
+  redirect('/motors/Estes/C6-SMOKE/cert.html', '/motors/SmokeTest/C6-SMOKE/cert.html'),
   { path: '/motors/search.html?mfr=SmokeTest&availability=all', contains: 'C6-SMOKE' },
   ...pages('/manufacturers/SmokeTest/details.html'),
   { path: '/motors/SmokeTest/C6-SMOKE/addcert.html', multipart: { certOrg: 'unknown' } },

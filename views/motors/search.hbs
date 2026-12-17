@@ -23,6 +23,8 @@ advanced search below to search by various attributes.
 
 {{#unless results}}
 <form role="form" class="form-horizontal" name="edit" action="{{submitLink}}" method="get" data-toggle="validator">
+  <input type="hidden" name="lengthUnit" value="{{formUnits.length}}">
+  <input type="hidden" name="forceUnit" value="{{formUnits.force}}">
   <div class="form-group manufacturer">
     <label for="manufacturer" class="col-sm-3 control-label">Manufacturer</label>
     <div class="col-sm-9">
@@ -93,151 +95,175 @@ advanced search below to search by various attributes.
       </select>
     </div>
   </div>
-  <div class="form-group length">
-    <label for="length" class="col-xs-12 col-sm-3 control-label">Length (mm)</label>
-    <div class="col-xs-5 col-sm-4">
-      <input type="number" step="any" min="1" class="form-control" name="length"
-             value="{{params.length.[0]}}">
-      <span class="help-block with-errors"></span>
-    </div>
-    <label for="length" class="col-xs-2 col-sm-1 control-label range-to">to</label>
-    <div class="col-xs-5 col-sm-4">
-      <input type="number" step="any" min="1" class="form-control" name="length"
-             placeholder="max 95" value="{{params.length.[1]}}">
-      <span class="help-block with-errors"></span>
+  <div class="form-group more-toggle">
+    <div class="col-xs-12">
+      <a role="button" data-toggle="collapse" href="#more-options" aria-expanded="false" aria-controls="more-options"
+         ><span class="when-collapsed">More options</span><span class="when-expanded">Fewer options</span></a>
     </div>
   </div>
-  <div class="form-group propellantInfo">
-    <label for="propellantInfo" class="col-sm-3 control-label">Propellant</label>
-    <div class="col-sm-9" style="margin-bottom: 2pt;">
-      <select class="form-control" name="propellantInfo">
-        <option value="">(all)</option>
-        {{#each allMotors.propellants}}
-        <option data-manufacturers="{{manufacturers}}" {{#equal ../params.propellantInfo name}}selected{{/equal}}>{{name}}</option>
-        {{/each}}
-      </select>
+  <div id="more-options" class="collapse">
+    <div class="form-group length">
+      <label for="length" class="col-xs-12 col-sm-3 control-label">Length ({{formUnits.length}})</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="1" class="form-control" name="length"
+               placeholder="min" value="{{params.length.[0]}}">
+        <span class="help-block with-errors"></span>
+      </div>
+      <label for="length" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="1" class="form-control" name="length"
+               placeholder="max" value="{{params.length.[1]}}">
+        <span class="help-block with-errors"></span>
+      </div>
     </div>
-    <label for="flameColor" class="col-sm-1 col-sm-offset-4 control-label">Flame</label>
-    <div class="col-sm-3">
-      <select class="form-control" name="flameColor">
-        <option value="">(all)</option>
-        {{#each flameColors}}
-        <option data-manufacturers="{{manufacturers}}" {{#equal ../params.flameColor name}}selected{{/equal}}>{{name}}</option>
-        {{/each}}
-      </select>
+    <div class="form-group propellantInfo">
+      <label for="propellantInfo" class="col-sm-3 control-label">Propellant</label>
+      <div class="col-sm-9" style="margin-bottom: 2pt;">
+        <select class="form-control" name="propellantInfo">
+          <option value="">(all)</option>
+          {{#each allMotors.propellants}}
+          <option data-manufacturers="{{manufacturers}}" {{#equal ../params.propellantInfo name}}selected{{/equal}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <label for="flameColor" class="col-sm-1 col-sm-offset-4 control-label">Flame</label>
+      <div class="col-sm-3">
+        <select class="form-control" name="flameColor">
+          <option value="">(all)</option>
+          {{#each flameColors}}
+          <option data-manufacturers="{{manufacturers}}" {{#equal ../params.flameColor name}}selected{{/equal}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <label for="smokeColor" class="col-sm-1 control-label">Smoke</label>
+      <div class="col-sm-3">
+        <select class="form-control" name="smokeColor">
+          <option value="">(all)</option>
+          {{#each smokeColors}}
+          <option data-manufacturers="{{manufacturers}}" {{#equal ../params.smokeColor name}}selected{{/equal}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </div>
     </div>
-    <label for="smokeColor" class="col-sm-1 control-label">Smoke</label>
-    <div class="col-sm-3">
-      <select class="form-control" name="smokeColor">
-        <option value="">(all)</option>
-        {{#each smokeColors}}
-        <option data-manufacturers="{{manufacturers}}" {{#equal ../params.smokeColor name}}selected{{/equal}}>{{name}}</option>
-        {{/each}}
-      </select>
+    <div class="form-group caseInfo">
+      <label for="caseInfo" class="col-sm-3 control-label">Motor Case</label>
+      <div class="col-sm-9">
+        <select class="form-control" name="caseInfo">
+          <option value="">(all)</option>
+          {{#each allMotors.cases}}
+          <option data-diameter="{{diameter}}" data-manufacturers="{{manufacturers}}" {{#equal ../params.caseInfo name}}selected{{/equal}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </div>
     </div>
-  </div>
-  <div class="form-group caseInfo">
-    <label for="caseInfo" class="col-sm-3 control-label">Motor Case</label>
-    <div class="col-sm-9">
-      <select class="form-control" name="caseInfo">
-        <option value="">(all)</option>
-        {{#each allMotors.cases}}
-        <option data-diameter="{{diameter}}" data-manufacturers="{{manufacturers}}" {{#equal ../params.caseInfo name}}selected{{/equal}}>{{name}}</option>
-        {{/each}}
-      </select>
+    <div class="form-group avgThrust">
+      <label for="avgThrust" class="col-xs-12 col-sm-3 control-label">Avg. Thrust ({{formUnits.force}})</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="0.1" class="form-control" name="avgThrust"
+               placeholder="min" value="{{params.avgThrust.[0]}}">
+        <span class="help-block with-errors"></span>
+      </div>
+      <label for="avgThrust" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="0.1" class="form-control" name="avgThrust"
+               placeholder="max" value="{{params.avgThrust.[1]}}">
+        <span class="help-block with-errors"></span>
+      </div>
     </div>
-  </div>
-  <div class="form-group avgThrust">
-    <label for="avgThrust" class="col-xs-12 col-sm-3 control-label">Avg. Thrust</label>
-    <div class="col-xs-5 col-sm-4">
-      <input type="number" step="any" min="0.1" class="form-control" name="avgThrust"
-             placeholder="244N" value="{{params.avgThrust}}">
-      <span class="help-block with-errors"></span>
+    <div class="form-group maxThrust">
+      <label for="maxThrust" class="col-xs-12 col-sm-3 control-label">Max. Thrust ({{formUnits.force}})</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="0.1" class="form-control" name="maxThrust"
+               placeholder="min" value="{{params.maxThrust.[0]}}">
+        <span class="help-block with-errors"></span>
+      </div>
+      <label for="maxThrust" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="0.1" class="form-control" name="maxThrust"
+               placeholder="max" value="{{params.maxThrust.[1]}}">
+        <span class="help-block with-errors"></span>
+      </div>
     </div>
-    <label for="avgThrust" class="col-xs-2 col-sm-1 control-label range-to">to</label>
-    <div class="col-xs-5 col-sm-4">
-      <input type="number" step="any" min="0.1" class="form-control" name="avgThrust">
-      <span class="help-block with-errors"></span>
+    <div class="form-group burnTime">
+      <label for="burnTime" class="col-xs-12 col-sm-3 control-label">Burn Time (s)</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="0.01" class="form-control" name="burnTime"
+               placeholder="min" value="{{params.burnTime.[0]}}">
+        <span class="help-block with-errors"></span>
+      </div>
+      <label for="burnTime" class="col-xs-2 col-sm-1 control-label range-to">to</label>
+      <div class="col-xs-5 col-sm-4">
+        <input type="number" step="any" min="0.01" class="form-control" name="burnTime"
+               placeholder="max" value="{{params.burnTime.[1]}}">
+        <span class="help-block with-errors"></span>
+      </div>
     </div>
-  </div>
-  <div class="form-group maxThrust">
-    <label for="maxThrust" class="col-xs-12 col-sm-3 control-label">Max. Thrust</label>
-    <div class="col-xs-5 col-sm-4">
-      <input type="number" step="any" min="0.1" class="form-control" name="maxThrust"
-             placeholder="288N" value="{{params.maxThrust}}">
-      <span class="help-block with-errors"></span>
+    <div class="form-group sparky">
+      <label for="sparky" class="col-sm-3 control-label">Sparky</label>
+      <div class="col-sm-9">
+      <p>
+        <label class="radio-inline">
+          <input type="radio" name="sparky" value="regular" {{#equal params.sparky 'regular'}}checked{{/equal}}> regular
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="sparky" value="sparky" {{#equal params.sparky 'sparky'}}checked{{/equal}}>
+          <span title="motor ejects burning sparks">sparky</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="sparky" value="all" {{#equal params.sparky 'all'}}checked{{/equal}}> both
+        </label>
+      </div>
     </div>
-    <label for="maxThrust" class="col-xs-2 col-sm-1 control-label range-to">to</label>
-    <div class="col-xs-5 col-sm-4">
-      <input type="number" step="any" min="0.1" class="form-control" name="maxThrust">
-      <span class="help-block with-errors"></span>
+    <div class="form-group class1">
+      <label for="class1" class="col-sm-3 control-label">Class 1 Motor</label>
+      <div class="col-sm-9">
+      <p>
+        <label class="radio-inline">
+          <input type="radio" name="class1" value="class1" {{#equal params.class1 'class1'}}checked{{/equal}}>
+          <span title="">under 125g</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="class1" value="regular" {{#equal params.class1 'regular'}}checked{{/equal}}>
+          <span title="motor ejects burning sparks">larger motors</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="class1" value="all" {{#equal params.class1 'all'}}checked{{/equal}}> both
+        </label>
+      </div>
     </div>
-  </div>
-  <div class="form-group sparky">
-    <label for="sparky" class="col-sm-3 control-label">Sparky</label>
-    <div class="col-sm-9">
-    <p>
-      <label class="radio-inline">
-        <input type="radio" name="sparky" value="regular" {{#equal params.sparky 'regular'}}checked{{/equal}}> regular
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="sparky" value="sparky" {{#equal params.sparky 'sparky'}}checked{{/equal}}>
-        <span title="motor ejects burning sparks">sparky</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="sparky" value="all" {{#equal params.sparky 'all'}}checked{{/equal}}> both
-      </label>
+    <div class="form-group hazmatExempt">
+      <label for="hazmatExempt" class="col-sm-3 control-label"><span title="hazardous material">HazMat</span> Shipping</label>
+      <div class="col-sm-9">
+      <p>
+        <label class="radio-inline">
+          <input type="radio" name="hazmatExempt" value="regular" {{#equal params.hazmatExempt 'regular'}}checked{{/equal}}>
+          <span title="must be shipped as hazardous material">HazMat</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="hazmatExempt" value="exempt" {{#equal params.hazmatExempt 'exempt'}}checked{{/equal}}>
+          <span title="may be shipped without restriction">exempt</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="hazmatExempt" value="all" {{#equal params.hazmatExempt 'all'}}checked{{/equal}}> both
+        </label>
+      </div>
     </div>
-  </div>
-  <div class="form-group class1">
-    <label for="class1" class="col-sm-3 control-label">Class 1 Motor</label>
-    <div class="col-sm-9">
-    <p>
-      <label class="radio-inline">
-        <input type="radio" name="class1" value="class1" {{#equal params.class1 'class1'}}checked{{/equal}}>
-        <span title="">under 125g</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="class1" value="regular" {{#equal params.class1 'regular'}}checked{{/equal}}>
-        <span title="motor ejects burning sparks">larger motors</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="class1" value="all" {{#equal params.class1 'all'}}checked{{/equal}}> both
-      </label>
-    </div>
-  </div>
-  <div class="form-group hazmatExempt">
-    <label for="hazmatExempt" class="col-sm-3 control-label"><span title="hazardous material">HazMat</span> Shipping</label>
-    <div class="col-sm-9">
-    <p>
-      <label class="radio-inline">
-        <input type="radio" name="hazmatExempt" value="regular" {{#equal params.hazmatExempt 'regular'}}checked{{/equal}}>
-        <span title="must be shipped as hazardous material">HazMat</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="hazmatExempt" value="exempt" {{#equal params.hazmatExempt 'exempt'}}checked{{/equal}}>
-        <span title="may be shipped without restriction">exempt</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="hazmatExempt" value="all" {{#equal params.hazmatExempt 'all'}}checked{{/equal}}> both
-      </label>
-    </div>
-  </div>
-  <div class="form-group csfmApproved">
-    <label for="csfmApproved" class="col-sm-3 control-label"><span title="California State Fire Marshal">CSFM</span> Approved</label>
-    <div class="col-sm-9">
-    <p>
-      <label class="radio-inline">
-        <input type="radio" name="csfmApproved" value="approved" {{#equal params.csfmApproved 'approved'}}checked{{/equal}}>
-        <span title="may be flown in California">approved</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="csfmApproved" value="unapproved" {{#equal params.csfmApproved 'unapproved'}}checked{{/equal}}>
-        <span title="may NOT be flown in California">unapproved</span>
-      </label>
-      <label class="radio-inline">
-        <input type="radio" name="csfmApproved" value="all" {{#equal params.csfmApproved 'all'}}checked{{/equal}}> both
-      </label>
+    <div class="form-group csfmApproved">
+      <label for="csfmApproved" class="col-sm-3 control-label"><span title="California State Fire Marshal">CSFM</span> Approved</label>
+      <div class="col-sm-9">
+      <p>
+        <label class="radio-inline">
+          <input type="radio" name="csfmApproved" value="approved" {{#equal params.csfmApproved 'approved'}}checked{{/equal}}>
+          <span title="may be flown in California">approved</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="csfmApproved" value="unapproved" {{#equal params.csfmApproved 'unapproved'}}checked{{/equal}}>
+          <span title="may NOT be flown in California">unapproved</span>
+        </label>
+        <label class="radio-inline">
+          <input type="radio" name="csfmApproved" value="all" {{#equal params.csfmApproved 'all'}}checked{{/equal}}> both
+        </label>
+      </div>
     </div>
   </div>
   <div class="form-group availability">
@@ -257,15 +283,26 @@ advanced search below to search by various attributes.
       </label>
     </div>
   </div>
-  <div class="form-group">
+  <div class="form-group form-actions">
     <div class="col-sm-offset-3 col-sm-9 form-submit">
       <button type="submit" class="btn btn-primary">Submit</button>
-      <button type="reset" class="btn btn-default">Reset</button>
-      {{#if isNoneFound}}<a class="btn btn-default" href="/motors/search.html?restart">Start Over</a>{{/if}}
+      <a class="btn btn-default" href="/motors/search.html">Clear</a>
     </div>
   </div>
 </form>
 <script type="text/javascript">
+(function() {
+  const more = $('#more-options');
+  const isSet = more.find('input[type=text], input[type=number], select').filter(function() {
+    return this.value !== '';
+  }).length > 0 || more.find('input[type=radio]:checked').filter(function() {
+    return this.value !== 'all';
+  }).length > 0;
+  if (isSet) {
+    more.addClass('in');
+    $('[href="#more-options"]').attr('aria-expanded', 'true');
+  }
+})();
 $('form input[type=text]').blur(function(e) {
   this.value = $.trim(this.value).toUpperCase();
 });

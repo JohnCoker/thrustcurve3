@@ -520,9 +520,13 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
 
 /*
  * /motors/search.html
- * General motor search, renders with motors/search.hbs template. Note that if a numeric search value is repeated,
- * the values are interpreted as a range. For length, either end of the range may be blank,
- * and a value that is not repeated is the maximum.
+ * General motor search, renders with motors/search.hbs template. Numeric values are read by
+ * metadata.parseSearchRange: a repeated value is a range, either end of which may be blank.
+ * For length, a value that is not repeated is the maximum.
+ *
+ * Fields with units (see metadata.SearchUnitTypes) are given in the stored MKS units, except that a length over 10 is
+ * taken as millimeters, unless a "<type>Unit" parameter such as forceUnit=lbf names other units. The form sends the
+ * preferred units this way and shows values again in them, so a search link means the same for everyone.
  */
 function doSearch(req, res, params) {
   metadata.getPropellantInfo(req, function(propInfo) {
@@ -542,8 +546,34 @@ function doSearch(req, res, params) {
           .forEach(([k, v]) => { params[k] = v; });
         params.text = parsed.text;
       }
-      let hasParams = false;
+      // the units of the numeric values, by unit type, where named by a "<type>Unit" parameter
+      const givenUnits = {};
       let failed = false;
+      new Set(Object.values(metadata.SearchUnitTypes)).forEach(type => {
+        const label = params[type + 'Unit'];
+        delete params[type + 'Unit'];
+        if (typeof label == 'string' && label.trim() !== '') {
+          givenUnits[type] = units[type].get(label.trim());
+          if (givenUnits[type] == null)
+            failed = true;
+        }
+      });
+
+      // how to read a numeric parameter in the units given and show it again in the preferred ones
+      const rangeOptions = k => {
+        const type = metadata.SearchUnitTypes[k];
+        if (type == null)
+          return {};
+        return { toStored: givenUnits[type]?.toMKS, toShown: units.getUnitPref(type).fromMKS };
+      };
+
+      // the preferred units, in which the form takes values
+      const formUnits = {
+        length: units.getUnitPref('length').label,
+        force: units.getUnitPref('force').label,
+      };
+
+      let hasParams = false;
       let isFresh = true;
       let keys = Object.keys(params);
       if (keys.length > 0)
@@ -639,27 +669,19 @@ function doSearch(req, res, params) {
           query.impulseClass = v;
 
         } else if (k == 'length') {
-          // values over 10 are taken as millimeters (no motor is 10m long)
-          let min = 9e9, max = 0;
-          (a || [v]).forEach(function(v) {
-            v = parseFloat(v);
-            if (v > 0) {
-              if (v > 10)
-                v /= 1000;
-              min = Math.min(v, min);
-              max = Math.max(v, max);
-            } else
-              failed = true;
+          // values over 10 are taken as millimeters (no motor is 10m long); a lone value is the maximum
+          const options = rangeOptions(k);
+          const range = metadata.parseSearchRange(given, {
+            ...options,
+            single: 'max',
+            toStored: options.toStored || (n => n > 10 ? n / 1000 : n),
+            tolerance: () => metadata.MotorDiameterTolerance,
           });
-          // keep both ends, so the form can show them again
-          params.length = Array.isArray(given) ? given : ['', given];
-          const isMinOnly = !a && params.length[0].trim() !== '';
-          const isMaxOnly = !a && !isMinOnly;
-          query.length = {};
-          if (!isMaxOnly)
-            query.length.$gt = min - metadata.MotorDiameterTolerance;
-          if (!isMinOnly)
-            query.length.$lt = max + metadata.MotorDiameterTolerance;
+          if (range) {
+            query.length = range.condition;
+            params.length = range.shown;
+          } else
+            failed = true;
 
         } else if (k == 'text') {
           // whatever parseSearchText did not recognize
@@ -699,34 +721,12 @@ function doSearch(req, res, params) {
 
         } else if (Object.hasOwn(req.db.Motor.schema.paths, k)) {
           if (req.db.Motor.schema.paths[k].instance == 'Number') {
-            if (a) {
-              let min = 9e9, max = 0;
-              a.forEach(function(v) {
-                v = parseFloat(v);
-                if (v > 0) {
-                  min = Math.min(v, min);
-                  max = Math.max(v, max);
-                } else
-                  failed = true;
-              });
-              query[k] = { $gt: min * 0.99, $lt: max * 1.01 };
-            } else {
-              let op = '=';
-              if (/^[<>]/.test(v)) {
-                op = v[0];
-                v = v.substring(1).trim();
-              }
-              v = parseFloat(v);
-              if (isFinite(v)) {
-                if (op == '<')
-                  query[k] = { $lt: v * 1.01 };
-                else if (op == '>')
-                  query[k] = { $gt: v * 0.99 };
-                else
-                  query[k] = { $gt: v * 0.95, $lt: v * 1.05 };
-              } else
-                failed = true;
-            }
+            const range = metadata.parseSearchRange(given, rangeOptions(k));
+            if (range) {
+              query[k] = range.condition;
+              params[k] = range.shown;
+            } else
+              failed = true;
           } else {
             query[k] = v;
           }
@@ -831,6 +831,7 @@ function doSearch(req, res, params) {
           params: params,
           multiParams: keys.length > 1,
           paramNames: paramNames,
+          formUnits,
           results: [],
           isFresh: isFresh,
           isSearchDone: true,
@@ -858,6 +859,7 @@ function doSearch(req, res, params) {
               params: params,
               multiParams: keys.length > 1,
               paramNames: paramNames,
+              formUnits,
               results: results,
               isFresh: isFresh,
               isSearchDone: true,
@@ -876,6 +878,7 @@ function doSearch(req, res, params) {
           params: params,
           multiParams: keys.length > 1,
           paramNames: paramNames,
+          formUnits,
           isFresh: isFresh,
           isSearchDone: false
         }));

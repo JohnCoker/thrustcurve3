@@ -259,6 +259,10 @@ form p.form-control-static.id {
 .form-submit {
   margin-top: 5px;
 }
+/* a button that discards what was entered stands apart from Submit, so that it is hard to hit by mistake */
+.form-actions .btn + .btn {
+  margin-left: 16px;
+}
 /* forms stop at the width of a detail page's main column, so that on table pages their fields stay near their labels */
 .form-horizontal {
   max-width: 900px;
@@ -382,8 +386,57 @@ blockquote.important > i.fa {
   max-width: 100%;
 }
 
-/* phones: keep tables and code within the screen */
+/*
+ * The toggle for a long form's extra options: a rule across the form with "More options" or "Fewer options" in it.
+ * The whole row is the link, at least 44px tall so that it is easy to tap.
+ */
+.more-toggle a {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  min-height: 44px;
+}
+.more-toggle a::before,
+.more-toggle a::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid #ddd;
+}
+.more-toggle a:hover,
+.more-toggle a:focus {
+  text-decoration: none;
+}
+.more-toggle a:focus:not(:focus-visible) {
+  outline: none;
+}
+.more-toggle a[aria-expanded="true"] .when-collapsed,
+.more-toggle a[aria-expanded="false"] .when-expanded {
+  display: none;
+}
+
+/* wider than phones: long forms fit, so their extra options are always shown and need no toggle */
+@media screen and (min-width: 768px) {
+  #more-options.collapse {
+    display: block;
+    height: auto !important;
+  }
+  .more-toggle {
+    display: none;
+  }
+}
+
+/* phones: keep tables and code within the screen, and the buttons of long forms on it */
 @media screen and (max-width: 767px) {
+  .form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin-bottom: 0;
+    padding: 8px 0;
+    background-color: #fff;
+    border-top: 1px solid #ddd;
+  }
+
   .main code {
     overflow-wrap: anywhere;
   }

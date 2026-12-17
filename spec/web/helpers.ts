@@ -110,6 +110,17 @@ export const test = base.extend<{
   },
 });
 
+/**
+ * Show the extra fields of the attribute search form. On phones they start hidden behind a toggle, unless one of them
+ * is set; on wider screens they are always shown.
+ */
+export async function showMoreOptions(page: Page) {
+  const toggle = page.getByRole('button', { name: 'More options' });
+  if (await toggle.isVisible())
+    await toggle.click();
+  await expect(page.locator('#more-options')).toBeVisible();
+}
+
 /** Log in as one of the test users, who all have the same password. */
 export async function login(page: Page, email: string) {
   await page.goto('/mystuff/login.html');

@@ -1,5 +1,5 @@
 import { expect, APIRequestContext, Page } from '@playwright/test';
-import { editorReady, expectValues, followMotorsLink, G75JandC6, lastEmail, login, openMenu, openRocketComplete, Samples, test } from './helpers';
+import { editorReady, expectValues, followMotorsLink, G75JandC6, lastEmail, login, openMenu, openRocketComplete, Samples, showMoreOptions, test } from './helpers';
 import { isDesignHeld } from './records';
 
 /**
@@ -126,7 +126,7 @@ test.describe('index', () => {
 });
 
 test.describe('search', () => {
-  test('search form and Estes manufacturer filter', async ({ page }) => {
+  test('search form and Estes manufacturer filter', async ({ page, isMobile }) => {
     await page.goto('/motors/search.html');
     await expect(page).toHaveTitle(/Attribute Search • ThrustCurve/);
 
@@ -137,7 +137,11 @@ test.describe('search', () => {
     await expect(searchForm.locator('select[name="type"]')).toBeVisible();
     await expect(searchForm.locator('select[name="impulseClass"]')).toBeVisible();
     await expect(searchForm.locator('select[name="diameter"]').first()).toBeVisible();
-    await expect(searchForm.locator('select[name="propellantInfo"]')).toBeVisible();
+    // phones show the less-used fields only after a toggle
+    const propellant = searchForm.locator('select[name="propellantInfo"]');
+    await expect(propellant).toBeVisible({ visible: !isMobile });
+    await showMoreOptions(page);
+    await expect(propellant).toBeVisible();
     await expect(searchForm.locator('.availability input[value="available"]')).toBeChecked();
     await expect(searchForm.locator('button[type="submit"]')).toBeVisible();
 
@@ -188,6 +192,7 @@ test.describe('search', () => {
   test('search by manufacturer and flame color', async ({ page }) => {
     await page.goto('/motors/search.html');
     const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
     await searchForm.locator('select[name="manufacturer"]').selectOption({ label: 'AeroTech' });
     await searchForm.locator('select[name="flameColor"]').selectOption({ label: 'green' });
     await searchForm.locator('button[type="submit"]').click();
@@ -202,6 +207,7 @@ test.describe('search', () => {
   test('search by smoke color', async ({ page }) => {
     await page.goto('/motors/search.html');
     const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
     await searchForm.locator('select[name="manufacturer"]').selectOption({ label: 'AeroTech' });
     await searchForm.locator('select[name="flameColor"]').selectOption({ label: '(all)' });
     await searchForm.locator('select[name="smokeColor"]').selectOption({ label: 'black' });
@@ -216,6 +222,7 @@ test.describe('search', () => {
   test('search by maximum length', async ({ page }) => {
     await page.goto('/motors/search.html');
     const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
     await searchForm.locator('input[name="length"]').nth(1).fill('45');
     await searchForm.locator('button[type="submit"]').click();
 
@@ -230,6 +237,7 @@ test.describe('search', () => {
   test('search by minimum length', async ({ page }) => {
     await page.goto('/motors/search.html');
     const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
     const from = searchForm.locator('input[name="length"]').first();
     const to = searchForm.locator('input[name="length"]').nth(1);
     await searchForm.locator('select[name="manufacturer"]').selectOption('Estes');
@@ -245,22 +253,82 @@ test.describe('search', () => {
 
     // a search that finds nothing shows what was entered in the same fields
     await page.goto('/motors/search.html?manufacturer=Estes&length=9000&length=');
+    await expect(from).toBeVisible();
     await expect(from).toHaveValue('9000');
     await expect(to).toHaveValue('');
     await page.goto('/motors/search.html?manufacturer=Estes&length=&length=11');
     await expect(from).toHaveValue('');
     await expect(to).toHaveValue('11');
+
+    // Clear always goes back to an empty form
+    await searchForm.getByRole('link', { name: 'Clear' }).click();
+    await expect(page).toHaveURL(/\/motors\/search\.html$/);
+    await expect(to).toHaveValue('');
+    await expect(searchForm.locator('select[name="manufacturer"]')).toHaveValue('');
   });
 
   test('search by length range', async ({ page }) => {
     await page.goto('/motors/search.html');
     const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
     await searchForm.locator('input[name="length"]').first().fill('300');
     await searchForm.locator('input[name="length"]').nth(1).fill('400');
     await searchForm.locator('button[type="submit"]').click();
 
     await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
     await expect(page.locator('#result-list_info')).toContainText(/of 35 entries/);
+  });
+
+  test('search by minimum burn time', async ({ page }) => {
+    await page.goto('/motors/search.html');
+    const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
+    const from = searchForm.locator('input[name="burnTime"]').first();
+    const to = searchForm.locator('input[name="burnTime"]').nth(1);
+    await from.fill('4');
+    await searchForm.locator('button[type="submit"]').click();
+
+    await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
+    const burnCells = page.locator('#result-list tbody td:nth-child(9)');
+    await expect(burnCells.nth(1)).toBeAttached();
+    const times = await burnCells.evaluateAll(cells => cells.map(td => Number(td.getAttribute('data-sort'))));
+    expect(Math.min(...times)).toBeGreaterThanOrEqual(3.96);
+
+    // a search that finds nothing shows either end of a numeric range again in its own field
+    await page.goto('/motors/search.html?burnTime=999&burnTime=');
+    await expect(from).toHaveValue('999');
+    await expect(to).toHaveValue('');
+    await page.goto('/motors/search.html?avgThrust=&avgThrust=0.01');
+    await expect(searchForm.locator('input[name="avgThrust"]').first()).toHaveValue('');
+    await expect(searchForm.locator('input[name="avgThrust"]').nth(1)).toHaveValue('0.01');
+  });
+
+  test('search in the preferred units', async ({ page }) => {
+    // Fred prefers inches for lengths, but newtons for force
+    await login(page, 'flier.fred@gmail.com');
+    await page.goto('/motors/search.html');
+    const searchForm = page.locator('form[name="edit"]');
+    await showMoreOptions(page);
+    const from = searchForm.locator('input[name="length"]').first();
+    const to = searchForm.locator('input[name="length"]').nth(1);
+    await expect(searchForm.locator('label[for="length"]').first()).toHaveText('Length (in)');
+    await expect(searchForm.locator('label[for="avgThrust"]').first()).toHaveText('Avg. Thrust (N)');
+
+    // 1.77 inches is the same as the 45 mm of searching by maximum length
+    await to.fill('1.77');
+    await searchForm.locator('button[type="submit"]').click();
+    await expect(page).toHaveTitle(/Search Results • ThrustCurve/);
+    await expect(page).toHaveURL(/lengthUnit=in/);
+    await expect(page.locator('#result-list tbody tr')).toHaveCount(4);
+
+    // a link without units means millimeters, shown again in inches
+    await page.goto('/motors/search.html?manufacturer=Estes&length=9000&length=');
+    await expect(from).toHaveValue('354.331');
+    await expect(to).toHaveValue('');
+
+    // a link with other units is shown again in newtons
+    await page.goto('/motors/search.html?avgThrust=&avgThrust=0.01&forceUnit=lbf');
+    await expect(searchForm.locator('input[name="avgThrust"]').nth(1)).toHaveValue('0.0444822');
   });
 
   test('choose motors on every page of the results', async ({ page }) => {

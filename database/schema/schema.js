@@ -623,31 +623,55 @@ function makeMotorViewModel(mongoose) {
 }
 
 /*
- * One free-text motor search, kept to learn how people type searches: the text as typed, the criteria it was run
- * with (those it was read as, plus any others given) and how many motors matched. Nothing identifies who searched.
- * Entries expire after SearchLogDays, so the collection stays bounded.
+ * Usage logs keep what visitors do, to learn how to improve the site; nothing identifies who did it. Entries expire
+ * after LogDays, so the collections stay bounded, and their strings are cut short at LogMaxText rather than rejected.
  */
-const SearchLogDays = 90;
-const SearchLogMaxText = 200;
+const LogDays = 90;
+const LogMaxText = 200;
+const LogString = { type: String, set: s => s == null ? s : String(s).substring(0, LogMaxText) };
 
-function makeSearchLogModel(mongoose) {
+/*
+ * The schema of a usage log with these fields plus an expiring createdAt. Its static record(entry) saves an entry,
+ * returning a promise that never rejects: a failure is only reported on the console, naming the entries by describe.
+ * Callers need not wait for it, so what is logged never fails or slows down for want of its entry.
+ */
+function logSchema(mongoose, fields, describe) {
   const schema = new mongoose.Schema({
-    createdAt: { type: Date, default: Date.now, required: true, expires: SearchLogDays * 24 * 60 * 60 },
-    text: { type: String, required: true, maxlength: SearchLogMaxText },
+    createdAt: { type: Date, default: Date.now, required: true, expires: LogDays * 24 * 60 * 60 },
+    ...fields,
+  }, stdOptions());
+  schema.statics.record = function(entry) {
+    return new this(entry).save().catch(err => console.error(`unable to record ${describe}`, err));
+  };
+  return schema;
+}
+
+/*
+ * One free-text motor search, kept to learn how people type searches: the text as typed, the criteria it was run
+ * with (those it was read as, plus any others given) and how many motors matched.
+ */
+function makeSearchLogModel(mongoose) {
+  const schema = logSchema(mongoose, {
+    text: { ...LogString, required: true },
     criteria: mongoose.Schema.Types.Mixed,
     matches: { type: Number, required: true, min: 0 },
-  }, stdOptions());
-
-  /*
-   * Save an entry without waiting for it, so a search never fails or slows down for want of its log entry.
-   * Text longer than SearchLogMaxText is cut short rather than rejected.
-   */
-  schema.statics.record = function(entry) {
-    const text = String(entry.text).substring(0, SearchLogMaxText);
-    new this({ ...entry, text }).save().catch(err => console.error('unable to record search', err));
-  };
-
+  }, 'search');
   return mongoose.model('SearchLog', schema);
+}
+
+/*
+ * One API request that was rejected (status 400), kept to learn how clients, people and agents alike, misread the
+ * API: the endpoint, the names of the parameters sent, the error messages (which quote the bad values) and the
+ * first product token of the user agent, such as "python-requests" or "Mozilla".
+ */
+function makeApiErrorModel(mongoose) {
+  const schema = logSchema(mongoose, {
+    endpoint: { type: String, required: true },
+    params: [LogString],
+    messages: [LogString],
+    client: LogString,
+  }, 'API error');
+  return mongoose.model('ApiError', schema);
 }
 
 function makeMotorRankingModel(mongoose) {
@@ -1015,6 +1039,14 @@ module.exports = {
    * @return {object} Mongoose model
    */
   SearchLogModel: makeSearchLogModel,
+
+  /**
+   * Produce a Mongoose model for the <em>apiErrors</em> collection.
+   * @function
+   * @param {object} mongoose connected Mongoose module
+   * @return {object} Mongoose model
+   */
+  ApiErrorModel: makeApiErrorModel,
 
   /**
    * Produce a Mongoose model for the <em>motorRankings</em> collection.

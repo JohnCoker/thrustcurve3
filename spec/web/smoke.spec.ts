@@ -567,6 +567,7 @@ const operationsToFail: Record<string, Record<string, string>> = {
     SimFileNote: 'find findOne',
   },
   API: {
+    ApiError: 'save',
     Contributor: 'findOne',
     IntIdMap: 'find findOne',
     Motor: 'countDocuments find',
@@ -601,9 +602,9 @@ const failedOperations = new Set<string>();
 
 /**
  * Operations whose failure the page carries on without: counting views for the popular motors and keeping the
- * search log.
+ * search and API error logs.
  */
-const OptionalOperations = new Set(['MotorView.save', 'SearchLog.save']);
+const OptionalOperations = new Set(['MotorView.save', 'SearchLog.save', 'ApiError.save']);
 
 /**
  * Send a request and return the response, in the failures project only once each database operation it makes has

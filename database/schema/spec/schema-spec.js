@@ -742,12 +742,8 @@ describe('schemas', function() {
     });
 
     it('records a search, cutting long text short', async function() {
-      SearchLogModel.record({ text: 'x'.repeat(300), criteria: { manufacturer: 'Estes' }, matches: 3 });
-      let found;
-      for (let tries = 0; found == null && tries < 50; tries++) {
-        await new Promise(resolve => setTimeout(resolve, 10));
-        found = await SearchLogModel.findOne({});
-      }
+      await SearchLogModel.record({ text: 'x'.repeat(300), criteria: { manufacturer: 'Estes' }, matches: 3 });
+      const found = await SearchLogModel.findOne({});
       expect(found.text.length).toBe(200);
       expect(found.criteria).toEqual({ manufacturer: 'Estes' });
       expect(found.matches).toBe(3);
@@ -756,6 +752,36 @@ describe('schemas', function() {
     it('expires searches after 90 days', async function() {
       await SearchLogModel.syncIndexes();
       const indexes = await SearchLogModel.collection.indexes();
+      const ttl = indexes.find(index => index.key.createdAt === 1);
+      expect(ttl.expireAfterSeconds).toBe(90 * 24 * 60 * 60);
+    });
+  });
+
+  describe('apiError', function() {
+    let ApiErrorModel;
+
+    beforeAll(function() {
+      ApiErrorModel = mongoose.models.ApiError || schema.ApiErrorModel(mongoose);
+    });
+
+    it('records a rejected request, cutting long messages short', async function() {
+      await ApiErrorModel.record({
+        endpoint: '/api/v1/search.json',
+        params: ['q', 'maxResults'],
+        messages: ['Invalid search criterion "q".', 'x'.repeat(300)],
+        client: 'python-requests',
+      });
+      const found = await ApiErrorModel.findOne({});
+      expect(found.endpoint).toBe('/api/v1/search.json');
+      expect(found.params.toObject()).toEqual(['q', 'maxResults']);
+      expect(found.messages[0]).toBe('Invalid search criterion "q".');
+      expect(found.messages[1].length).toBe(200);
+      expect(found.client).toBe('python-requests');
+    });
+
+    it('expires rejected requests after 90 days', async function() {
+      await ApiErrorModel.syncIndexes();
+      const indexes = await ApiErrorModel.collection.indexes();
       const ttl = indexes.find(index => index.key.createdAt === 1);
       expect(ttl.expireAfterSeconds).toBe(90 * 24 * 60 * 60);
     });

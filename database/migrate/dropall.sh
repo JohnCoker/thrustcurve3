@@ -27,4 +27,5 @@ db.intidmaps.drop()
 db.propellantinfos.drop()
 db.sessions.drop()
 db.searchlogs.drop()
+db.apierrors.drop()
 _EOF_

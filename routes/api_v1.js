@@ -186,10 +186,29 @@ router.get(APIPrefix + 'swagger.json', function(req, res, _next) {
 
 
 /*
+ * Report errs in the response and send it, as a failure (status 400) if any are errors rather than warnings.
+ * A failure is kept in the API error log with the names of the request's parameters, to learn how clients misread
+ * the API.
+ */
+function respond(req, res, format, errs, request) {
+  format.error(errs);
+  const failed = errs.hasErrors();
+  if (failed) {
+    req.db.ApiError.record({
+      endpoint: req.path,
+      params: Object.keys(request || {}).filter(k => k !== '$'),
+      messages: errs.errors.filter(e => !e.warning).map(e => e.message),
+      client: /^[^\s/]*/.exec(req.get('User-Agent') || '')[0] || undefined,
+    });
+  }
+  format.send(res, failed);
+}
+
+/*
  * /api/v1/metadata
  * Possible motor search criteria, either as XML or JSON.
  */
-function sendMetadata(req, res, format, metadata, errs) {
+function sendMetadata(req, res, format, request, metadata, errs) {
   format.root('metadata-response', '2008/MetadataResponse');
   format.elementList('manufacturers', _.map(metadata.manufacturers, function(m) {
     return {
@@ -206,9 +225,8 @@ function sendMetadata(req, res, format, metadata, errs) {
   format.elementList('types', metadata.types);
   format.lengthList('diameters', metadata.diameters);
   format.elementList('impulse-classes', metadata.impulseClasses);
-  format.error(errs);
   format.sourceURL(fullURL(req, '/'));
-  format.send(res, errs.hasErrors());
+  respond(req, res, format, errs, request);
 }
 
 function doMetadata(req, res, format) {
@@ -220,15 +238,15 @@ function doMetadata(req, res, format) {
     const keys = Object.keys(query);
     if (keys.length == 1 && query.availability == 'available') {
       // available motors
-      sendMetadata(req, res, format, cache.availableMotors, errs);
+      sendMetadata(req, res, format, request, cache.availableMotors, errs);
     } else if (keys.length > 0) {
       // specific motor query
       metadata.getMatchingMotors(req, query, function(metadata) {
-        sendMetadata(req, res, format, metadata, errs);
+        sendMetadata(req, res, format, request, metadata, errs);
       });
     } else {
       // all motors
-      sendMetadata(req, res, format, cache.allMotors, errs);
+      sendMetadata(req, res, format, request, cache.allMotors, errs);
     }
   });
 }
@@ -403,9 +421,8 @@ function doSearch(req, res, format) {
           info.source_url = fullURL(req, req.helpers.motorLink(mfr, motor));
         return info;
       }));
-      format.error(errs);
       format.sourceURL(fullURL(req, '/motors/search.html'));
-      format.send(res, errs.hasErrors());
+      respond(req, res, format, errs, request);
     }
 
     if (queries.length > 0) {
@@ -494,8 +511,7 @@ function doDownload(req, res, format) {
           result.source_url = fullURL(req, result["info-url"]);
         return result;
       }));
-      format.error(errs);
-      format.send(res, errs.hasErrors());
+      respond(req, res, format, errs, request);
     }
 
     if (errs.errorCount() > 0) {
@@ -833,9 +849,8 @@ function doMotorGuide(req, res, format) {
     format.elementListFull('criteria', criteriaInfo, { matches: criteriaMatches });
     format.elementListFull('results', results,
                            { 'ok-count': okCount, 'failed-count': failedCount }, true);
-    format.error(errs);
     format.sourceURL(fullURL(req, '/motors/guide.html'));
-    format.send(res, errs.hasErrors());
+    respond(req, res, format, errs, request);
   }
 
   const maxResults = api1.getMaxResults(request, errs);

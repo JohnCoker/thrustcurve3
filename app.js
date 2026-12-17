@@ -193,6 +193,7 @@ const db = Object.create(null, {
   Rocket: { value: schema.RocketModel(mongoose) },
   RocketImport: { value: schema.RocketImportModel(mongoose) },
   MotorView: { value: schema.MotorViewModel(mongoose) },
+  SearchLog: { value: schema.SearchLogModel(mongoose) },
   MotorRanking: { value: schema.MotorRankingModel(mongoose) },
   FavoriteMotor: { value: schema.FavoriteMotorModel(mongoose) },
   GuideResult: { value: schema.GuideResultModel(mongoose) },

@@ -622,6 +622,34 @@ function makeMotorViewModel(mongoose) {
   return mongoose.model('MotorView', schema);
 }
 
+/*
+ * One free-text motor search, kept to learn how people type searches: the text as typed, the criteria it was run
+ * with (those it was read as, plus any others given) and how many motors matched. Nothing identifies who searched.
+ * Entries expire after SearchLogDays, so the collection stays bounded.
+ */
+const SearchLogDays = 90;
+const SearchLogMaxText = 200;
+
+function makeSearchLogModel(mongoose) {
+  const schema = new mongoose.Schema({
+    createdAt: { type: Date, default: Date.now, required: true, expires: SearchLogDays * 24 * 60 * 60 },
+    text: { type: String, required: true, maxlength: SearchLogMaxText },
+    criteria: mongoose.Schema.Types.Mixed,
+    matches: { type: Number, required: true, min: 0 },
+  }, stdOptions());
+
+  /*
+   * Save an entry without waiting for it, so a search never fails or slows down for want of its log entry.
+   * Text longer than SearchLogMaxText is cut short rather than rejected.
+   */
+  schema.statics.record = function(entry) {
+    const text = String(entry.text).substring(0, SearchLogMaxText);
+    new this({ ...entry, text }).save().catch(err => console.error('unable to record search', err));
+  };
+
+  return mongoose.model('SearchLog', schema);
+}
+
 function makeMotorRankingModel(mongoose) {
   const schema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now, required: true },
@@ -979,6 +1007,14 @@ module.exports = {
    * @return {object} Mongoose model
    */
   MotorViewModel: makeMotorViewModel,
+
+  /**
+   * Produce a Mongoose model for the <em>searchLogs</em> collection.
+   * @function
+   * @param {object} mongoose connected Mongoose module
+   * @return {object} Mongoose model
+   */
+  SearchLogModel: makeSearchLogModel,
 
   /**
    * Produce a Mongoose model for the <em>motorRankings</em> collection.

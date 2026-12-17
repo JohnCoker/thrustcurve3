@@ -734,6 +734,33 @@ describe('schemas', function() {
     });
   });
 
+  describe('searchLog', function() {
+    let SearchLogModel;
+
+    beforeAll(function() {
+      SearchLogModel = mongoose.models.SearchLog || schema.SearchLogModel(mongoose);
+    });
+
+    it('records a search, cutting long text short', async function() {
+      SearchLogModel.record({ text: 'x'.repeat(300), criteria: { manufacturer: 'Estes' }, matches: 3 });
+      let found;
+      for (let tries = 0; found == null && tries < 50; tries++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        found = await SearchLogModel.findOne({});
+      }
+      expect(found.text.length).toBe(200);
+      expect(found.criteria).toEqual({ manufacturer: 'Estes' });
+      expect(found.matches).toBe(3);
+    });
+
+    it('expires searches after 90 days', async function() {
+      await SearchLogModel.syncIndexes();
+      const indexes = await SearchLogModel.collection.indexes();
+      const ttl = indexes.find(index => index.key.createdAt === 1);
+      expect(ttl.expireAfterSeconds).toBe(90 * 24 * 60 * 60);
+    });
+  });
+
   describe('MotorNameRegex', function() {
     ['C6', 'G100', 'M1939', 'A3', '1/2A3', '1/4A2', '1/8A0.3', '1/2A0.6', 'A0.8'].forEach(name =>
       it(`accepts ${name}`, () => expect(name).toMatch(schema.MotorNameRegex)));

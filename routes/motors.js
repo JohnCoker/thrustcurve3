@@ -531,6 +531,17 @@ function doSearch(req, res, params) {
           sort = { totalImpulse: 1, designation: 1 };
 
       params = _.extend({}, params);
+      const typed = typeof params.text === 'string' ? params.text.trim() : undefined;
+      if (typed) {
+        // words of the quick search text that name criteria become those parameters, unless already given
+        const parsed = metadata.parseSearchText(typed, all);
+        const isGiven = k => [k, k === 'manufacturer' ? 'mfr' : undefined]
+          .some(n => n != null && params[n] != null && params[n] !== '');
+        Object.entries(parsed.criteria)
+          .filter(([k]) => !isGiven(k))
+          .forEach(([k, v]) => { params[k] = v; });
+        params.text = parsed.text;
+      }
       let hasParams = false;
       let failed = false;
       let isFresh = true;
@@ -651,11 +662,8 @@ function doSearch(req, res, params) {
             query.length.$lt = max + metadata.MotorDiameterTolerance;
 
         } else if (k == 'text') {
-          const cn = v.toUpperCase();
-          if (metadata.isCommonName(cn))
-            query.$or = [ { commonName: cn }, { altName: cn } ];
-          else
-            query.$text = { $search: v };
+          // whatever parseSearchText did not recognize
+          query.$text = { $search: v };
 
         } else if (k == 'availability') {
           if (v == 'available')
@@ -746,6 +754,9 @@ function doSearch(req, res, params) {
         query.propellantInfo = { $in: matches };
       }
 
+      // the criteria as searched, before the form's defaults are filled in below
+      const searched = _.omit(params, 'text');
+
       // see if we have any selective query parameters
       keys = Object.keys(query);
       if (keys.length > 1 || (keys.length == 1 && keys[0] != 'availability'))
@@ -803,7 +814,14 @@ function doSearch(req, res, params) {
       colors(flameColors, 'flame');
       colors(smokeColors, 'smoke');
 
+      // keep the text people type, but not what crawlers follow
+      const recordSearch = matches => {
+        if (typed && !req.isBot())
+          req.db.SearchLog.record({ text: typed, criteria: searched, matches });
+      };
+
       if (failed) {
+        recordSearch(0);
         res.render('motors/search', locals(req, defaults, {
           title: 'Search Results',
           allMotors: all,
@@ -821,6 +839,7 @@ function doSearch(req, res, params) {
       } else if (hasParams) {
         // perform search
         req.db.Motor.find(query).sort(sort).populate('_manufacturer _relatedMfr').exec(req.success(function(results) {
+          recordSearch(results.length);
           if (results.length == 1) {
             // record this as a search view
             recordView(req, results[0], 'search');

@@ -6,6 +6,12 @@
       "runtimeExecutable": "bin/www",
       "runtimeArgs": [],
       "port": 3000
+    },
+    {
+      "name": "test",
+      "runtimeExecutable": "bin/www-test",
+      "runtimeArgs": [],
+      "port": 3000
     }
   ]
 }

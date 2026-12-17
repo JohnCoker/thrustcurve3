@@ -542,6 +542,7 @@ const operationsToFail: Record<string, Record<string, string>> = {
     MotorView: 'save',
     PropellantInfo: 'find',
     Rocket: 'find findOne',
+    SearchLog: 'save',
     SimFile: 'cursor distinct find findOne populate',
     SimFileNote: 'find',
   },
@@ -598,8 +599,11 @@ const operationsToFail: Record<string, Record<string, string>> = {
 /** Operations that have failed so far in the current test. */
 const failedOperations = new Set<string>();
 
-/** Only counts views for the popular motors, so the page works without it. */
-const OptionalOperation = 'MotorView.save';
+/**
+ * Operations whose failure the page carries on without: counting views for the popular motors and keeping the
+ * search log.
+ */
+const OptionalOperations = new Set(['MotorView.save', 'SearchLog.save']);
 
 /**
  * Send a request and return the response, in the failures project only once each database operation it makes has
@@ -622,8 +626,12 @@ async function sendWithFailures(request: APIRequestContext, load: Load, url: str
     failedOperations.add(operation);
     const what = `when ${operation} (operation ${nth}) fails in ${url}`;
     const isAPI = /^\/(api|servlets)\//.test(url);
-    if (operation === OptionalOperation) {
-      expect.soft(response.status(), `status ${what}`).toBeLessThan(400);
+    if (OptionalOperations.has(operation)) {
+      // the response is what it would have been, including an error status the load expects
+      if (load.status != null && load.status >= 400)
+        expect.soft(response.status(), `status ${what}`).toBe(load.status);
+      else
+        expect.soft(response.status(), `status ${what}`).toBeLessThan(400);
       continue;
     }
     expect.soft(response.status(), `status ${what}`).toBe(statusOnFailure[`${isAPI ? 'API ' : ''}${operation}`] ?? 500);

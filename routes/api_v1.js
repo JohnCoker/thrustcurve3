@@ -198,7 +198,7 @@ function respond(req, res, format, errs, request) {
       endpoint: req.path,
       params: Object.keys(request || {}).filter(k => k !== '$'),
       messages: errs.errors.filter(e => !e.warning).map(e => e.message),
-      client: /^[^\s/]*/.exec(req.get('User-Agent') || '')[0] || undefined,
+      userAgent: req.get('User-Agent'),
     });
   }
   format.send(res, failed);

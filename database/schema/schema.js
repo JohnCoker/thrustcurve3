@@ -624,11 +624,16 @@ function makeMotorViewModel(mongoose) {
 
 /*
  * Usage logs keep what visitors do, to learn how to improve the site; nothing identifies who did it. Entries expire
- * after LogDays, so the collections stay bounded, and their strings are cut short at LogMaxText rather than rejected.
+ * after LogDays, so the collections stay bounded, and their strings are cut short rather than rejected.
  */
 const LogDays = 90;
-const LogMaxText = 200;
-const LogString = { type: String, set: s => s == null ? s : String(s).substring(0, LogMaxText) };
+
+// a string field cut short at a number of characters
+const logString = max => ({ type: String, set: s => s == null ? s : String(s).substring(0, max) });
+const LogString = logString(200);
+
+// a quoted value with a file path in it, Windows or a Unix home directory; no motor or manufacturer name has these
+const QuotedPathRegex = /"[^"]*(?:\\|\/(?:users|home)\/)[^"]*"/gi;
 
 /*
  * The schema of a usage log with these fields plus an expiring createdAt. Its static record(entry) saves an entry,
@@ -661,15 +666,15 @@ function makeSearchLogModel(mongoose) {
 
 /*
  * One API request that was rejected (status 400), kept to learn how clients, people and agents alike, misread the
- * API: the endpoint, the names of the parameters sent, the error messages (which quote the bad values) and the
- * first product token of the user agent, such as "python-requests" or "Mozilla".
+ * API: the endpoint, the names of the parameters sent, the error messages and the whole user agent. The messages
+ * quote the bad values, except that one with a file path is replaced by "(path)", since it may name a person.
  */
 function makeApiErrorModel(mongoose) {
   const schema = logSchema(mongoose, {
     endpoint: { type: String, required: true },
     params: [LogString],
-    messages: [LogString],
-    client: LogString,
+    messages: [{ ...LogString, set: s => LogString.set(s?.replace(QuotedPathRegex, '"(path)"')) }],
+    userAgent: logString(500),
   }, 'API error');
   return mongoose.model('ApiError', schema);
 }

@@ -769,14 +769,23 @@ describe('schemas', function() {
         endpoint: '/api/v1/search.json',
         params: ['q', 'maxResults'],
         messages: ['Invalid search criterion "q".', 'x'.repeat(300)],
-        client: 'python-requests',
+        userAgent: 'Mozilla/5.0 (compatible; ChatGPT-User/1.0)' + ' '.repeat(600),
       });
       const found = await ApiErrorModel.findOne({});
       expect(found.endpoint).toBe('/api/v1/search.json');
       expect(found.params.toObject()).toEqual(['q', 'maxResults']);
       expect(found.messages[0]).toBe('Invalid search criterion "q".');
       expect(found.messages[1].length).toBe(200);
-      expect(found.client).toBe('python-requests');
+      expect(found.userAgent).toMatch(/^Mozilla\/5\.0 \(compatible; ChatGPT-User\/1\.0\)/);
+      expect(found.userAgent.length).toBe(500);
+    });
+
+    it('masks file paths in messages, but not motor names', function() {
+      const logged = value => new ApiErrorModel({ messages: [`Invalid commonName value "${value}".`] }).messages[0];
+      ['C:\\USERS\\ASTRA\\ALPHA', 'C:/Users/astra/alpha.ork', '/home/astra/alpha.ork'].forEach(path =>
+        expect(logged(path)).toBe('Invalid commonName value "(path)".'));
+      ['1/2A6', 'RMS-29/180', 'Kosdon/AT'].forEach(name =>
+        expect(logged(name)).toBe(`Invalid commonName value "${name}".`));
     });
 
     it('expires rejected requests after 90 days', async function() {

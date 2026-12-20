@@ -56,6 +56,34 @@
         </rocket>
         <rocket>
             <id>...</id>
+            <name>Commanche 3</name>
+            <public>true</public>
+            <body-diameter-m>0.024790399999999997</body-diameter-m>
+            <mmt-diameter-mm>24</mmt-diameter-mm>
+            <mmt-length-mm>70.002</mmt-length-mm>
+            <mmt-count>1</mmt-count>
+            <weight-kg>0.059108707499999996</weight-kg>
+            <cd>1.24</cd>
+            <guide-length-m>0.9144000000000001</guide-length-m>
+            <created-on>...</created-on>
+            <updated-on>...</updated-on>
+        </rocket>
+        <rocket>
+            <id>...</id>
+            <name>Estes Cobra</name>
+            <public>true</public>
+            <body-diameter-m>0.0415798</body-diameter-m>
+            <mmt-diameter-mm>18</mmt-diameter-mm>
+            <mmt-length-mm>69.85</mmt-length-mm>
+            <mmt-count>3</mmt-count>
+            <weight-kg>0.06937122650000001</weight-kg>
+            <cd>0.64</cd>
+            <guide-length-m>0.9144000000000001</guide-length-m>
+            <created-on>...</created-on>
+            <updated-on>...</updated-on>
+        </rocket>
+        <rocket>
+            <id>...</id>
             <name>Mobile Three (2)</name>
             <public>true</public>
             <body-diameter-m>0.075</body-diameter-m>

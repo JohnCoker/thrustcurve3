@@ -56,8 +56,14 @@ h1:first-child {
   font-size: 16pt;
   padding: 9px 15px 11px 15px;
 }
-#footer-nav {
-  margin-botttom: 0;
+/* on phones the name is short, "tc", and needs more contrast between its weights to read as the full one */
+.navbar-brand .brand-light {
+  font-weight: 300;
+}
+/* shows the logo 28 pixels high, within the height of the links beside it */
+#footernav img.navbar-brand {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 @media screen {
   .print-footer {
@@ -219,7 +225,35 @@ table.dataTable.table > thead > tr > th.number.sorting_asc:after,
 table.dataTable.table > thead > tr > th.number.sorting_desc:after {
   display: none;
 }
-table td img.trend {
+/* the site's own icons (see lib/icons), sized and aligned like Font Awesome's */
+svg.icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+/* a column of icons for what kind of thing each row is */
+.table .kind {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+.table .kind .icon {
+  font-size: 18px;
+}
+/* icons after the name of a staged or clustered rocket */
+.rocket-type {
+  color: #777;
+  white-space: nowrap;
+}
+.table .rocket-type .icon {
+  font-size: 16px;
+}
+/* otherwise the pointer changes between the icon and the text beside it */
+td.trend {
+  cursor: default;
+}
+table td svg.trend {
+  color: #2e448c;
   width: 16px;
   height: 16px;
 }

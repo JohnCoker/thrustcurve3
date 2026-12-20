@@ -267,7 +267,7 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
       <div class="input-group">
         <input type="url" class="form-control" name="website"
                placeholder="http://..." value="{{rocket.website}}">
-        <span class="input-group-addon"><a href="#" class="test"><i class="fa fa-external-link"></i></a></span>
+        {{> website-test}}
       </div>
       <span class="help-block with-errors"></span>
     </div>
@@ -430,15 +430,4 @@ $('#finish').change(function(e) {
   if (cd > 0)
     $('input[name=cd]').val(cd);
 });
-
-$('.website .test').click(function(e) {
-  var site, a;
-
-  e.preventDefault();
-
-  site = $.trim($(this).closest('div.input-group').find('input').val());
-  if (site)
-    window.open(site, "_blank");
-});
-
 </script>

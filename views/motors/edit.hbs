@@ -324,7 +324,7 @@ No changes to save;
       <div class="input-group">
         <input type="url" class="form-control" name="dataSheet"
                placeholder="http://..." value="{{motor.dataSheet}}">
-        <span class="input-group-addon"><a href="#" class="test"><i class="fa fa-external-link"></i></a></span>
+        {{> website-test}}
       </div>
       <span class="help-block with-errors"></span>
     </div>
@@ -344,14 +344,5 @@ $('form input[name=commonName], form input[name=altName]').blur(function(e) {
 });
 $('form input[name=designation], form input[name=altDesignation]').blur(function(e) {
   this.value = $.trim(this.value).toUpperCase().replace(/\s+/g, '_');
-});
-$('.website .test').click(function(e) {
-  var site, a;
-
-  e.preventDefault();
-
-  site = $.trim($(this).closest('div.input-group').find('input').val());
-  if (site)
-    window.open(site, "_blank");
 });
 </script>

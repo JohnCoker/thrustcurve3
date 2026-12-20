@@ -39,7 +39,7 @@ If you add rockets, you can easily find motors for them using the Motor Guide.
   <tbody>
   {{#each rockets}}
     <tr data-id="{{_id}}">
-      <td class="rocket-name"><a href="/mystuff/rocket/{{id}}/">{{name}}</a></td>
+      <td class="rocket-name" data-sort="{{name}}"><a href="/mystuff/rocket/{{id}}/">{{name}}</a> {{rocketTypeIcons this}}</td>
       <td class="number" data-sort="{{formatSort bodyDiameter 'length' bodyDiameterUnit}}">{{formatLength bodyDiameter bodyDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
       {{#with (launchMount this)}}

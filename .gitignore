@@ -36,3 +36,5 @@ database/backup
 test-results/
 test-results.*
 playwright-report/
+
+mobile/.idea

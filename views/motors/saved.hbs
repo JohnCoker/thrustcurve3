@@ -11,14 +11,17 @@ Nothing is saved yet.
 <table id="saved-list" class="table table-bordered hidden">
   <thead>
     <tr>
+     <th class="kind">Kind</th>
      <th>Page</th>
-     <th>Kind</th>
      <th>Saved</th>
     </tr>
   </thead>
   <tbody>
   </tbody>
 </table>
+{{! what goes in the first column, with words for screen readers and the table's filter }}
+<template id="kind-motor">{{icon "motor"}}<span class="sr-only">motor</span></template>
+<template id="kind-guide">{{icon "guide"}}<span class="sr-only">guide results</span></template>
 
 {{! only for phones and tablets, until this is opened from the home screen }}
 <div id="install" class="hidden">
@@ -80,9 +83,11 @@ since Safari discards what it saved for sites you haven&rsquo;t used in a week.<
       // titles have HTML entities
       const title = $('<textarea></textarea>').html(page.title).text();
       const when = new Date(page.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      const kind = document.getElementById(page.isGuide ? 'kind-guide' : 'kind-motor').content.cloneNode(true);
+      const words = kind.querySelector('.sr-only').textContent;
       return $('<tr></tr>').append(
+        $('<td class="kind"></td>').attr({ title: words, 'data-sort': words }).append(kind),
         $('<td></td>').append($('<a></a>').attr('href', page.href).text(title)),
-        $('<td></td>').text(page.isGuide ? 'guide results' : 'motor'),
         $('<td></td>').attr('data-sort', page.time).text(when));
     }));
     $('#none-saved').addClass('hidden');

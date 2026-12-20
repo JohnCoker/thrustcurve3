@@ -27,7 +27,7 @@ First off, here are the top motors across the board and below that check out the
       <td class="hidden-xs">{{motor.type}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort diameter}}">{{formatMMT motor.diameter}}</td>
       <td class="number">{{views}}</td>
-      <td data-sort="{{formatSort trendSigma}}">{{formatTrend trendSigma}}</td>
+      <td class="trend" data-sort="{{formatSort trendSigma}}">{{formatTrend trendSigma}}</td>
     </tr>
   {{/each}}
   </tbody>
@@ -59,7 +59,7 @@ setupTable('#overall-list', {
       <td class="hidden-xs">{{motor.type}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort diameter}}">{{formatMMT motor.diameter}}</td>
       <td class="number">{{views}}</td>
-      <td data-sort="{{formatSort trendSigma}}">{{formatTrend trendSigma}}</td>
+      <td class="trend" data-sort="{{formatSort trendSigma}}">{{formatTrend trendSigma}}</td>
     </tr>
   {{/each}}
   </tbody>

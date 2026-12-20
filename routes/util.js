@@ -5,6 +5,7 @@
 'use strict';
 
 const express = require('express'),
+      path = require('path'),
       router = express.Router(),
       metadata = require('../lib/metadata'),
       cache = require('../lib/cache');
@@ -47,7 +48,7 @@ const StaticMap = [
     path: '/motors/popular.html',
     priority: 1.0, changefreq: 'weekly',
     title: 'Most Popular',
-    desc: 'See the motors other people are looking at and which are their favorite.'
+    desc: 'See the motors other people are looking at and which are trending.'
   },
 
   // information pages
@@ -211,5 +212,30 @@ router.get('/sitemap.xml', function(req, res, next) {
 router.get('/.well-known/change-password', function(req, res) {
   res.redirect(302, '/mystuff/profile.html');
 });
+
+/*
+ * /.well-known/appspecific/com.chrome.devtools.json
+ * Chrome DevTools maps the sources it is served to this checkout ("Automatic
+ * workspace folders"), so edits there are saved to the files. Only outside
+ * production, and only to a browser on this machine, since Chrome uses it only
+ * for pages from localhost and it gives the checkout's path. The address is
+ * the connection's own, not req.ip, which comes from X-Forwarded-For if "trust
+ * proxy" is set, and behind a proxy such as Heroku's router no connection is
+ * local. The UUID is fixed so DevTools remembers the folder between runs.
+ * https://chromium.googlesource.com/devtools/devtools-frontend/+/main/docs/ecosystem/automatic_workspace_folders.md
+ */
+if (process.env.NODE_ENV !== 'production') {
+  const LocalAddresses = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+  router.get('/.well-known/appspecific/com.chrome.devtools.json', function(req, res, next) {
+    if (!LocalAddresses.includes(req.socket.remoteAddress))
+      return next();
+    res.json({
+      workspace: {
+        root: path.resolve(__dirname, '..'),
+        uuid: '9a78c0dd-00ed-4b52-8e49-19a8e5cd1543',
+      },
+    });
+  });
+}
 
 module.exports = router;

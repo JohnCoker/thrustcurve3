@@ -195,10 +195,10 @@ thrustCurve($('#thrustcurve'));
 <table id="note-list" class="table table-bordered notes">
   {{#each notes}}
     <tr data-id="{{_id}}">
-      <th class="subject">{{subject}}</a></td>
-      <th><a href="{{contributorLink _contributor}}">{{_contributor.name}}</a></td>
-      <th>{{formatDate updatedAt}}</td>
-      <th class="action">{{#if editNoteLink}}<a href={{editNoteLink}}><i class="fa fa-edit"></i></a></th>{{else}}&nbsp;{{/if}}</th>
+      <th class="subject">{{subject}}</th>
+      <th><a href="{{contributorLink _contributor}}">{{_contributor.name}}</a></th>
+      <th>{{formatDate updatedAt}}</th>
+      <th class="action">{{#if editNoteLink}}<a href="{{editNoteLink}}" title="edit this note" aria-label="edit this note"><i class="fa fa-edit" aria-hidden="true"></i></a>{{else}}&nbsp;{{/if}}</th>
     </tr>
     <tr class="content">
       <td colspan="4">{{renderBBCode content}}</td>

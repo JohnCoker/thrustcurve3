@@ -18,7 +18,7 @@ Here are the rockets that matched your search. Click on the name to use it as a 
   <tbody>
   {{#each publicRockets}}
     <tr>
-      <td class="rocket-name"><a href="{{copyLink}}">{{name}}</a></td>
+      <td class="rocket-name" data-sort="{{name}}"><a href="{{copyLink}}">{{name}}</a> {{rocketTypeIcons this}}</td>
       <td class="number" data-sort="{{formatSort bodyDiameter 'length' bodyDiameterUnit}}">{{formatLength bodyDiameter bodyDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
       {{#with (launchMount this)}}
@@ -32,7 +32,7 @@ Here are the rockets that matched your search. Click on the name to use it as a 
 </table>
 <script type="text/javascript">
 setupTable('#public-rockets', {
-  order: [[0,'asc']]
+  order: [[0, 'asc']]
 });
 </script>
 {{else}}

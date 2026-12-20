@@ -5,7 +5,7 @@
 <p>
 You don't have any favorite motors yet.
 When you view a motor that you want to keep track of,
-click the <i class="fa fa-thumbs-o-up" title="thumbs up"></i> button to mark it.
+click the <i class="fa fa-star-o" title="star" aria-hidden="true"></i> star button to mark it.
 </p>
 {{/unless}}
 {{#if favorites}}
@@ -18,7 +18,7 @@ click the <i class="fa fa-thumbs-o-up" title="thumbs up"></i> button to mark it.
      <th class="number">{{abbreviate "Impulse" "Imp"}}</th>
      <th class="number hidden-xs">Avg Thr</th>
      <th class="number hidden-narrow">Burn</th>
-     <th>Liked</th>
+     <th>Added</th>
     </tr>
   </thead>
   <tbody>
@@ -32,7 +32,7 @@ click the <i class="fa fa-thumbs-o-up" title="thumbs up"></i> button to mark it.
       <td class="number hidden-narrow" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
       <td data-sort="{{formatSort updatedAt}}">
         {{formatDate updatedAt 'short'}}
-        <a class="favorite" href="/mystuff/removefavorite.html?motor={{_motor._id}}" title="remove favorite"><i class="fa fa-thumbs-o-down"></i></a>
+        <a class="favorite" href="/mystuff/removefavorite.html?motor={{_motor._id}}" title="remove favorite" aria-label="remove favorite"><i class="fa fa-star" aria-hidden="true"></i></a>
       </td>
     </tr>
   {{/each}}
@@ -49,7 +49,7 @@ setupTable('#favorite-list', {
 {{#if recents}}
 <h2>Recent Motors</h2>
 <p>
-Here are other motors you've recently viewed; maybe some of these are should be favorites.
+Here are other motors you've recently viewed; maybe some of these should be favorites.
 </p>
 <table id="recent-list" class="table table-bordered">
   <thead>
@@ -74,7 +74,7 @@ Here are other motors you've recently viewed; maybe some of these are should be 
       <td class="number hidden-narrow" data-sort="{{formatSort _motor.burnTime}}">{{formatDuration _motor.burnTime}}</td>
       <td data-sort="{{formatSort updatedAt}}">
         {{formatDate updatedAt 'short'}}
-        <a class="favorite" href="/mystuff/addfavorite.html?motor={{_motor._id}}" title="add favorite"><i class="fa fa-thumbs-o-up"></i></a>
+        <a class="favorite" href="/mystuff/addfavorite.html?motor={{_motor._id}}" title="add favorite" aria-label="add favorite"><i class="fa fa-star-o" aria-hidden="true"></i></a>
       </td>
     </tr>
   {{/each}}

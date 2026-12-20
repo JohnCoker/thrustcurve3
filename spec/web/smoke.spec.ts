@@ -95,6 +95,8 @@ const visitorLoads: Load[] = [
   ...['/apidemo.html', '/apidemo.shtml'].map(path => redirect(path, '/info/apidemo.html')),
   ...['/info/mobile.html', '/mobile.shtml'].map(path => redirect(path, '/info/background.html')),
   download('/health', JSON_TYPE),
+  // DevTools workspace folder, everywhere but production
+  { path: '/.well-known/appspecific/com.chrome.devtools.json', type: JSON_TYPE, contains: '"uuid"' },
   download('/sitemap.xml', XML),
 
   ...pages('/manufacturers/', '/manufacturers/list.html', '/manufacturers/Estes/details.html',

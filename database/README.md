@@ -72,7 +72,8 @@ Note that there is no real user data. Three example contributors are defined:
   - **busy.joe@gmail.com**
     contributed all the data files and notes, and one public rocket,
   - **flier.fred@gmail.com**
-    has preferences set, three rockets defined and two favorite motors,
+    has preferences set, five rockets defined and two favorite motors;
+    two of the rockets came from RockSim files, Commanche 3 with three stages and Estes Cobra with a cluster of three motors,
   - **admin.adam@gmail.com**
     has full admin rights.
 

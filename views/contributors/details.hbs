@@ -92,7 +92,7 @@ setupTable('#simfile-list', {
   <tbody>
   {{#each rockets}}
     <tr data-id="{{_id}}">
-      <td><a href="/contributors/{{../contributor._id}}/rockets/{{id}}/">{{name}}</a></td>
+      <td class="rocket-name" data-sort="{{name}}"><a href="/contributors/{{../contributor._id}}/rockets/{{id}}/">{{name}}</a> {{rocketTypeIcons this}}</td>
       <td class="number" data-sort="{{formatSort bodyDiameter 'length' bodyDiameterUnit}}">{{formatLength bodyDiameter bodyDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
       {{#with (launchMount this)}}

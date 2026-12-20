@@ -338,6 +338,16 @@ function thrustCurve(div) {
 }
 
 /*
+ * The button beside a web site field opens what has been entered, so that it can be checked before saving.
+ */
+$(document).on('click', '.website .test', function(e) {
+  e.preventDefault();
+  const site = $(this).closest('.input-group').find('input').val().trim();
+  if (site)
+    window.open(site, '_blank');
+});
+
+/*
  * Have the service worker save pages for when there is no connection (see sw.js).
  * It has to be told about a page that was loaded before it was running, such as on a user's first visit.
  */

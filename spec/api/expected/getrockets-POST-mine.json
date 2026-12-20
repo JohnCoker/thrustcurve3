@@ -52,6 +52,34 @@
       "comments": "Can adapt down to 18mm",
       "createdOn": "2020-09-27",
       "updatedOn": "2020-09-27"
+    },
+    {
+      "id": "6b2835e4051676358b67cc87",
+      "name": "Commanche 3",
+      "public": true,
+      "bodyDiameterM": 0.024790399999999997,
+      "mmtDiameterMm": 24,
+      "mmtLengthMm": 70.002,
+      "mmtCount": 1,
+      "weightKg": 0.059108707499999996,
+      "cd": 1.24,
+      "guideLengthM": 0.9144000000000001,
+      "createdOn": "2026-12-20",
+      "updatedOn": "2026-12-20"
+    },
+    {
+      "id": "6b283622051676358b67cc9d",
+      "name": "Estes Cobra",
+      "public": true,
+      "bodyDiameterM": 0.0415798,
+      "mmtDiameterMm": 18,
+      "mmtLengthMm": 69.85,
+      "mmtCount": 3,
+      "weightKg": 0.06937122650000001,
+      "cd": 0.64,
+      "guideLengthM": 0.9144000000000001,
+      "createdOn": "2026-12-20",
+      "updatedOn": "2026-12-20"
     }
   ]
 }

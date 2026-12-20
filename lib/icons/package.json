@@ -1,0 +1,16 @@
+{
+  "name": "icons",
+  "version": "1.0.0",
+  "description": "rocketry icons drawn for this site",
+  "main": "icons.js",
+  "scripts": {
+    "test": "jasmine",
+    "lint": "jshint *.js spec/*.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JohnCoker/thrustcurve3/lib/icons"
+  },
+  "author": "John Coker <john@jcsw.com> (http://johncoker.com/)",
+  "license": "ISC"
+}

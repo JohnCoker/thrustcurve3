@@ -1,4 +1,4 @@
-<h1>{{title}}</h1>
+<h1>{{title}} {{rocketTypeIcons rocket}}</h1>
 
 {{#if isSaved}}
 <div class="alert alert-success" role="alert">
@@ -18,12 +18,12 @@ No changes to save.
 
 {{#if rocket.stages.[1]}}
 <div class="alert alert-warning" role="alert">
-This rocket is multi-stage{{#if rocket.stages.[0].mmts.[1]}} and clustered{{/if}}, and the motor guide will only consider the first stage and its single chosen MMT.
+This rocket is multi-stage{{#if rocket.stages.[0].mmts.[1]}} and a mixed cluster{{/if}}, and the motor guide will only consider the first stage and its single chosen MMT.
 </div>
 {{else}}
 {{#if rocket.stages.[0].mmts.[1]}}
 <div class="alert alert-warning" role="alert">
-This rocket is clustered, and the motor guide will only consider the first stage and its single chosen MMT.
+This rocket is a mixed cluster, and the motor guide will only consider its single chosen MMT.
 </div>
 {{/if}}
 {{/if}}

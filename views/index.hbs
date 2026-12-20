@@ -41,9 +41,9 @@ ready to download for <a href="/info/simulators.html">flight simulators</a>.
   border-color: #19244b;
 }
 /* an icon above each button where the cards are wide enough to look squat without one */
-.features .fa {
+.features :is(.fa, .icon) {
   display: block;
-  margin: 0.25em 0 0.4em;
+  margin: 0.25em auto 0.4em;
   font-size: 40px;
   color: #9e1a20;
 }
@@ -80,19 +80,19 @@ ready to download for <a href="/info/simulators.html">flight simulators</a>.
     <p>Traditional search based on name and other properties of rocket motors.</p>
   </div></a>
   <a href="/motors/guide.html" class="thumbnail"><div class="caption">
-    <i class="fa fa-rocket hidden-xs hidden-short" aria-hidden="true"></i>
+    {{icon "guide" class="hidden-xs hidden-short"}}
     <span class="btn btn-primary" data-first-screen>Match a Rocket</span>
     <p>Enter simple information about your rocket and get a listing of the motors that work.</p>
   </div></a>
   <a href="/motors/browser.html" class="thumbnail"><div class="caption">
-    <i class="fa fa-sitemap hidden-xs hidden-short" aria-hidden="true"></i>
+    {{icon "browse" class="hidden-xs hidden-short"}}
     <span class="btn btn-primary" data-first-screen>Browse by Type</span>
     <p>Find motors of interest by successively narrowing down categories.</p>
   </div></a>
   <a href="/motors/popular.html" class="thumbnail"><div class="caption">
-    <i class="fa fa-thumbs-o-up hidden-xs hidden-short" aria-hidden="true"></i>
+    <i class="fa fa-line-chart hidden-xs hidden-short" aria-hidden="true"></i>
     <span class="btn btn-primary" data-first-screen>Most Popular</span>
-    <p>See the motors other people are looking at and which are their favorite.</p>
+    <p>See the motors other people are looking at and which are trending.</p>
   </div></a>
 </div>
 {{#canCompare}}

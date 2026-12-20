@@ -663,7 +663,7 @@ test.describe('guide', () => {
     await guideForm.locator('button[type="submit"]').click();
 
     await expect(page.locator('.main > p').first()).toContainText(/motors fit[\s\S]*the rocket/);
-    await expect(page.getByRole('link', { name: 'C11' })).toHaveText('C11');
+    await expect(page.getByRole('link', { name: 'C11', exact: true })).toHaveText('C11');
     await expect(page.locator('.odd').first().locator('.manufacturer')).toHaveText('Estes');
     await expect(page.locator('.odd').first()).toContainText('10:1');
     await expectValues(page);
@@ -681,7 +681,7 @@ test.describe('guide', () => {
 
     await page.getByRole('link', { name: 'summary results' }).click();
     await page.locator('#result-list_filter input').fill('F24');
-    await expect(page.getByRole('link', { name: 'F24W' })).toHaveText('F24W');
+    await expect(page.getByRole('link', { name: 'F24W', exact: true })).toHaveText('F24W');
     await expect(page.locator('.odd').locator('.manufacturer')).toContainText('AeroTech');
     await expect(page.locator('#result-list_info')).toContainText(/filtered from/);
 
@@ -694,7 +694,7 @@ test.describe('guide', () => {
     await page.goBack();
 
     await page.locator('#result-list_filter input').fill(' \n');
-    await expect(page.getByRole('link', { name: 'E20W' })).toHaveText('E20W');
+    await expect(page.getByRole('link', { name: 'E20W', exact: true })).toHaveText('E20W');
   });
 
   test('summary is sorted by altitude, with or without a diameter column', async ({ page }) => {
@@ -861,10 +861,10 @@ test.describe('guide', () => {
 
     await expect(page).toHaveTitle(/Motor Guide Results • ThrustCurve/);
     await expect(page.locator('.main')).toContainText(/motors fit[\s\S]*Alpha III/);
-    await expect(page.getByRole('link', { name: 'C6' })).toHaveText('C6');
-    await expect(page.locator('#result-list tr').filter({ has: page.getByRole('link', { name: 'C6' }) }).locator('.manufacturer')).toHaveText('Estes');
+    await expect(page.getByRole('link', { name: 'C6', exact: true })).toHaveText('C6');
+    await expect(page.locator('#result-list tr').filter({ has: page.getByRole('link', { name: 'C6', exact: true }) }).locator('.manufacturer')).toHaveText('Estes');
 
-    await page.getByRole('link', { name: 'C6' }).click();
+    await page.getByRole('link', { name: 'C6', exact: true }).click();
     await expect(page).toHaveTitle(/Estes C6 • ThrustCurve/);
     await expect(page.getByRole('link', { name: 'Estes Industries' })).toHaveText('Estes Industries');
     await expect(page.locator('.form-group').nth(1).locator('.form-control-static')).toHaveText('C6');
@@ -880,7 +880,7 @@ test.describe('guide', () => {
     await expect(page.locator('#result-list_info')).toContainText(/12 of 12 entries/);
     await expectValues(page);
 
-    await page.getByRole('link', { name: 'D21T' }).click();
+    await page.getByRole('link', { name: 'D21T', exact: true }).click();
     await expect(page).toHaveTitle(/AeroTech D21T • ThrustCurve/);
     await page.goBack();
 
@@ -1221,6 +1221,21 @@ test.describe('mystuff', () => {
       if (rocketUrl)
         await page.goto(new URL('delete.html', rocketUrl).toString());
     }
+  });
+
+  test('staged and clustered rockets have icons after their names', async ({ page }) => {
+    await page.goto('/mystuff/rockets.html');
+    const nameOf = (name: string) => page.locator('#rocket-list td.rocket-name', { has: page.getByRole('link', { name }) });
+    await expect(nameOf('Secret Project').locator('.rocket-type')).toHaveAttribute('title', 'cluster of 3');
+    await expect(nameOf('Secret Project').locator('svg')).toBeVisible();
+    await expect(nameOf('Estes Cobra').locator('.rocket-type')).toHaveAttribute('title', 'cluster of 3');
+    await expect(nameOf('Commanche 3').locator('.rocket-type')).toHaveAttribute('title', '3 stages');
+    await expect(nameOf('Alpha III').locator('svg')).toHaveCount(0);
+
+    await nameOf('Commanche 3').getByRole('link').click();
+    await expect(page.locator('h1 svg')).toBeVisible();
+    await expect(page.locator('h1')).toContainText('3 stages');
+    await expect(page.locator('.alert-warning')).toContainText('This rocket is multi-stage, and');
   });
 
   test('a complete design file fills the form, saves, and keeps later mount edits', async ({ page }) => {

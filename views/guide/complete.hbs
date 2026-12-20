@@ -110,7 +110,7 @@
       <th class="number" title="maximum altitude">Apogee</th>
       <th class="number" title="optimal delay time">Delay</th>
       <th title="reason motor failed">Result</th>
-      <th class="action no-sort" title="run details"><i class="fa fa-info-circle"></i></th>
+      <th class="action no-sort" title="run details" aria-label="run details"></th>
     </tr>
   </thead>
   <tbody>
@@ -125,7 +125,7 @@
       <td class="number" data-sort="{{formatSort simulation.maxAltitude}}">{{formatAltitude simulation.maxAltitude}}</td>
       <td class="number" data-sort="{{formatSort optimalDelay}}">{{formatDuration optimalDelay}}</td>
       <td class="{{#if fail}}danger{{/if}}" data-sort="{{fail}}">{{#if fail}}{{reason}}{{else}}good{{/if}}</td>
-      <td class="action"><a href="{{detailsLink}}"><i class="fa fa-info-circle"></i></a></td>
+      <td class="action"><a href="{{detailsLink}}" title="run details" aria-label="run details for {{motor.designation}}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a></td>
     </tr>
   {{/each}}
   </tbody>

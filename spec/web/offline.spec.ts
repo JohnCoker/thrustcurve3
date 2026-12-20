@@ -159,6 +159,29 @@ test('the start page without a connection lists the saved pages', async ({ page,
   await expect(offlineAlert(page)).toContainText('that page isn’t saved');
 });
 
+test('saved pages show their kind as an icon, and sort by it', async ({ page, site }) => {
+  await login(page, 'flier.fred@gmail.com');
+  await page.goto(C6);
+  await expectCached(page, C6);
+  await runGuide(page, Samples.AlphaIII);
+  await expectCached(page, new URL(page.url()).pathname);
+
+  site.connection = 'down';
+  await page.goto(Saved);
+  const kinds = page.locator('#saved-list td.kind');
+  await expect(kinds.first()).toHaveAttribute('title', 'guide results');
+  await expect(kinds.first().locator('svg')).toBeVisible();
+  await expect(kinds.last()).toHaveAttribute('title', 'motor');
+  await expect(kinds.last().locator('svg')).toBeVisible();
+  await expectFitsScreen(page);
+
+  const heading = page.locator('#saved-list th.kind');
+  await heading.click();
+  await expect(kinds.first()).toHaveAttribute('title', 'guide results');
+  await heading.click();
+  await expect(kinds.first()).toHaveAttribute('title', 'motor');
+});
+
 test('all pages of guide results are saved, and cleared by logging out', async ({ page, site }) => {
   await login(page, 'flier.fred@gmail.com');
   await runGuide(page, Samples.AlphaIII);

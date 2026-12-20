@@ -796,9 +796,11 @@ describe("API v1", function() {
       it("others JSON", function(done) {
         get('/api/v1/getrockets.json?username=flier.fred@gmail.com').then(response => {
           expect(response).toBeValidJSON();
-          expect(response).toMatchN(/"id":/, 2);
+          expect(response).toMatchN(/"id":/, 4);
           expect(response).toMatch(/"name": *"Alpha III"/);
           expect(response).toMatch(/"name": *"Versatile"/);
+          expect(response).toMatch(/"name": *"Commanche 3"/);
+          expect(response).toMatch(/"name": *"Estes Cobra"/);
           expect(response).not.toMatch(/Secret Project/);
           expect(response).toMatchN(/"adapters": *\[/, 1);
           expect(response).toBeExpected();
@@ -811,9 +813,11 @@ describe("API v1", function() {
       it("others XML", function(done) {
         get('/api/v1/getrockets.xml?username=flier.fred@gmail.com').then(response => {
           expect(response).toBeValidXML(API_SCHEMA);
-          expect(response).toMatchN(/<rocket>/, 2);
+          expect(response).toMatchN(/<rocket>/, 4);
           expect(response).toMatch(/<name>Alpha III<\/name>/);
           expect(response).toMatch(/<name>Versatile<\/name>/);
+          expect(response).toMatch(/<name>Commanche 3<\/name>/);
+          expect(response).toMatch(/<name>Estes Cobra<\/name>/);
           expect(response).toMatchN(/<adapter>/, 1);
           expect(response).not.toMatch(/Secret Project/);
           expect(response).toBeExpected();
@@ -832,10 +836,12 @@ describe("API v1", function() {
                     }`;
         post('/api/v1/getrockets.json', body).then(response => {
           expect(response).toBeValidJSON();
-          expect(response).toMatchN(/"id":/, 3);
+          expect(response).toMatchN(/"id":/, 5);
           expect(response).toMatch(/"name": *"Alpha III"/);
           expect(response).toMatch(/"name": *"Secret Project"/);
           expect(response).toMatch(/"name": *"Versatile"/);
+          expect(response).toMatch(/"name": *"Commanche 3"/);
+          expect(response).toMatch(/"name": *"Estes Cobra"/);
           expect(response).toMatchN(/"adapters": *\[/, 1);
           expect(response).toBeExpected();
           done();
@@ -851,10 +857,12 @@ describe("API v1", function() {
                     </getrockets-request>`;
         post('/api/v1/getrockets.xml', body).then(response => {
           expect(response).toBeValidXML(API_SCHEMA);
-          expect(response).toMatchN(/<rocket>/, 3);
+          expect(response).toMatchN(/<rocket>/, 5);
           expect(response).toMatch(/<name>Alpha III<\/name>/);
           expect(response).toMatch(/<name>Secret Project<\/name>/);
           expect(response).toMatch(/<name>Versatile<\/name>/);
+          expect(response).toMatch(/<name>Commanche 3<\/name>/);
+          expect(response).toMatch(/<name>Estes Cobra<\/name>/);
           expect(response).toMatchN(/<adapter>/, 1);
           expect(response).toBeExpected();
           done();
@@ -870,10 +878,12 @@ describe("API v1", function() {
                     </getrockets-request>`;
         post('/servlets/getrockets', body).then(response => {
           expect(response).toBeValidXML(LEGACY_SCHEMA);
-          expect(response).toMatchN(/<rocket>/, 3);
+          expect(response).toMatchN(/<rocket>/, 5);
           expect(response).toMatch(/<name>Alpha III<\/name>/);
           expect(response).toMatch(/<name>Secret Project<\/name>/);
           expect(response).toMatch(/<name>Versatile<\/name>/);
+          expect(response).toMatch(/<name>Commanche 3<\/name>/);
+          expect(response).toMatch(/<name>Estes Cobra<\/name>/);
           expect(response).not.toMatch(/<adapter>/);
           expect(response).toBeExpected(/<id>100000\d<\/id>/g, '<id>100000x</id>');
           done();
@@ -888,9 +898,11 @@ describe("API v1", function() {
                     }`;
         post('/api/v1/getrockets.json', body).then(response => {
           expect(response).toBeValidJSON();
-          expect(response).toMatchN(/"id":/, 2);
+          expect(response).toMatchN(/"id":/, 4);
           expect(response).toMatch(/"name": *"Alpha III"/);
           expect(response).toMatch(/"name": *"Versatile"/);
+          expect(response).toMatch(/"name": *"Commanche 3"/);
+          expect(response).toMatch(/"name": *"Estes Cobra"/);
           expect(response).not.toMatch(/"name": *"Secret Project"/);
           expect(response).toMatchN(/"adapters": *\[/, 1);
           expect(response).toBeExpected();
@@ -906,9 +918,11 @@ describe("API v1", function() {
                     </getrockets-request>`;
         post('/api/v1/getrockets.xml', body).then(response => {
           expect(response).toBeValidXML(API_SCHEMA);
-          expect(response).toMatchN(/<rocket>/, 2);
+          expect(response).toMatchN(/<rocket>/, 4);
           expect(response).toMatch(/<name>Alpha III<\/name>/);
           expect(response).toMatch(/<name>Versatile<\/name>/);
+          expect(response).toMatch(/<name>Commanche 3<\/name>/);
+          expect(response).toMatch(/<name>Estes Cobra<\/name>/);
           expect(response).not.toMatch(/<name>Secret Project<\/name>/);
           expect(response).toMatchN(/<adapter>/, 1);
           expect(response).toBeExpected();
@@ -924,9 +938,11 @@ describe("API v1", function() {
                     </getrockets-request>`;
         post('/servlets/getrockets', body).then(response => {
           expect(response).toBeValidXML(LEGACY_SCHEMA);
-          expect(response).toMatchN(/<rocket>/, 2);
+          expect(response).toMatchN(/<rocket>/, 4);
           expect(response).toMatch(/<name>Alpha III<\/name>/);
           expect(response).toMatch(/<name>Versatile<\/name>/);
+          expect(response).toMatch(/<name>Commanche 3<\/name>/);
+          expect(response).toMatch(/<name>Estes Cobra<\/name>/);
           expect(response).not.toMatch(/<name>Secret Project<\/name>/);
           expect(response).not.toMatch(/<adapter>/);
           expect(response).toBeExpected(/<id>100000\d<\/id>/g, '<id>100000x</id>');
@@ -1274,7 +1290,7 @@ describe("API v1", function() {
                         }`;
             post('/api/v1/getrockets.json', list).then(listed => {
               expect(listed).toBeValidJSON();
-              expect(listed).toMatchN(/"id":/, 4);
+              expect(listed).toMatchN(/"id":/, 6);
               expect(listed).toMatch(/"name": *"Mobile Three \(2\)"/);
               expect(listed).toMatch(/"bodyDiameterM": *0.075/);
               expect(listed).toMatch(/"mmtDiameterMm": *29/);
@@ -1358,7 +1374,7 @@ describe("API v1", function() {
                           <password>secret</password>
                         </getrockets-request>`;
             post('/api/v1/getrockets.xml', list).then(listed => {
-              expect(listed).toMatchN(/<rocket>/, 4);
+              expect(listed).toMatchN(/<rocket>/, 6);
               expect(listed).toMatch(/<name>Mobile Three \(2\)<\/name>/);
               expect(listed).toMatch(/<body-diameter-m>0.075<\/body-diameter-m>/);
               expect(listed).toMatch(/<mmt-diameter-mm>29<\/mmt-diameter-mm>/);

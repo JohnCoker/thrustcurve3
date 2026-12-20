@@ -18,6 +18,12 @@ This centralizes error string processing, allowing localization at some later ti
 In addition to error messages, error have defined codes, which allow programmatic
 processing of exceptional conditions.
 
+## Icons
+
+The __icons__ module contains the icons drawn for this site, such as motors and rockets.
+Each is an SVG file in its `svg` directory, which templates show with the `icon` helper.
+Font Awesome is used for everything generic.
+
 ## Prefs
 
 The __prefs__ module contains methods for maintaining user preferences.

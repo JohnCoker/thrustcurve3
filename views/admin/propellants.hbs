@@ -38,19 +38,19 @@ This page shows the unique propellant types by manufacturer for all motors
   </thead>
   <tbody>
   {{#each propellants}}
-    <form id="update-{{key}}" method="post">
+    <form id="update-{{@index}}" method="post">
       <input type="hidden" name="manufacturer" value="{{mfr}}" />
       <input type="hidden" name="name" value="{{name}}" />
     </form>
     <tr class="entry">
-      <td>{{mfr}}</a></td>
+      <td>{{mfr}}</td>
       <td><a href="/motors/search.html?manufacturer={{mfr}}&propellantInfo={{name}}&availability=all">{{name}}</a></td>
       <td class="number {{#if few}}warning{{/if}}">{{total}}</td>
       <td class="number">{{available}}</td>
-      <td class="input"><input form="update-{{key}}" type="text" name="flameColor" value="{{flameColor}}" /></td>
-      <td class="input"><input form="update-{{key}}" type="text" name="smokeColor" value="{{smokeColor}}" /></td>
-      <td class="check"><input form="update-{{key}}" type="checkbox" name="sparky" {{#if sparky}}checked{{/if}} /></td>
-      <td class="update"><button form="update-{{key}}" class="btn btn-default btn-sm" type="submit">Save</button</td>
+      <td class="input"><input form="update-{{@index}}" type="text" name="flameColor" value="{{flameColor}}" /></td>
+      <td class="input"><input form="update-{{@index}}" type="text" name="smokeColor" value="{{smokeColor}}" /></td>
+      <td class="check"><input form="update-{{@index}}" type="checkbox" name="sparky" {{#if sparky}}checked{{/if}} /></td>
+      <td class="update"><button form="update-{{@index}}" class="btn btn-default btn-sm" type="submit">Save</button></td>
     </tr>
   {{/each}}
   </tbody>

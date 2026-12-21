@@ -12,6 +12,8 @@ This page lists ideas for new features.
  * list Q-Jets under one manufacturer, or add a product-line field to filter on
  * "occasional" production status for motors made in intermittent runs
  * "buy me a coffee" style donation link
+ * show hints that only appear on hover (`title` attributes) some other way on phones, starting with the drag caveat
+   in motor guide details; also fix the missing and wrong hints for Class 1 in motor search
 
 ## Search
 
@@ -49,6 +51,7 @@ This page lists ideas for new features.
  * save merged motors as custom motors
  * break merges into stages with per-stage and total results
  * select motors for compare/merge using the full search criteria
+ * keep motor names from overlapping on the compare graphs
 
 ## Data Files
 

@@ -25,6 +25,10 @@ An error that the site does not catch would stop the real site. `bin/www-test` k
 does not fail all the other tests. The request gets status 599 with the stack, and the run fails at the end with a
 list of these errors, even if all tests passed. See `spec/support/uncaught.js`.
 
+`markupErrors` in `markup.ts` checks a page's HTML for tags that are not closed or do not match and for repeated
+IDs, which browsers make up for silently. The smoke test uses it on every page the server sends, but not on what
+scripts add in the browser. One unclosed tag also reports the tags around it, so look for the innermost one.
+
 `expectValues` in `helpers.ts` checks that the tables and read-only fields on a page have values, since a page
 can load with every cell blank or a dash. The smoke test uses it on every page and lists what the sample data
 does not have.

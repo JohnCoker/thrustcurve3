@@ -68,9 +68,9 @@ There are six actions supported:
 Each action supports multiple endpoints:
 </p>
 <ul>
-<li>JSON: request is query string (GET) or JSON object (POST), response is a JSON object
-<li>XML: request is query string (GET) or XML element (POST), response is an XML element
-<li>compatible: request (POST) and response are XML elements (deprecated)
+<li>JSON: request is query string (GET) or JSON object (POST), response is a JSON object</li>
+<li>XML: request is query string (GET) or XML element (POST), response is an XML element</li>
+<li>compatible: request (POST) and response are XML elements (deprecated)</li>
 </ul>
 
 <p>
@@ -138,11 +138,11 @@ The metadata API doesn't return stats or data on individual motors, but instead 
 
 <ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/metadata" target="_blank">Swagger documentation for the JSON API</a></li>
-<li><a href="/2014/metadata-request.xsd" target="_blank">XSD for the XML API request</a>
-<li><a href="/2008/metadata-response.xsd" target="_blank">XSD for the XML API response</a>
+<li><a href="/2014/metadata-request.xsd" target="_blank">XSD for the XML API request</a></li>
+<li><a href="/2008/metadata-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
-</p>
+<p>
 This is useful for building interactive programs that want to populate a set of combo boxes with valid search criteria,
 without hard-coding the actual values into the program.
 The simplest case is to return metadata encompasing all motors in the database using no input at all:
@@ -175,8 +175,8 @@ returns data on specific motors in the the database. This API could be used to d
 
 <ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/search" target="_blank">Swagger documentation for the JSON API</a></li>
-<li><a href="/2020/search-request.xsd" target="_blank">XSD for the XML API request</a>
-<li><a href="/2026/search-response.xsd" target="_blank">XSD for the XML API response</a>
+<li><a href="/2020/search-request.xsd" target="_blank">XSD for the XML API request</a></li>
+<li><a href="/2026/search-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
 <p>
@@ -202,8 +202,8 @@ The request specifies one or more motors and may also specify criteria for the s
 
 <ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/download" target="_blank">Swagger documentation for the JSON API</a></li>
-<li><a href="/2020/download-request.xsd" target="_blank">XSD for the XML API request</a>
-<li><a href="/2026/download-response.xsd" target="_blank">XSD for the XML API response</a>
+<li><a href="/2020/download-request.xsd" target="_blank">XSD for the XML API request</a></li>
+<li><a href="/2026/download-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
 <p>
@@ -237,8 +237,8 @@ any user whose email address you know.
 
 <ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/account/post_getrockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
-<li><a href="/2015/getrockets-request.xsd" target="_blank">XSD for the XML API request</a>
-<li><a href="/2020/getrockets-response.xsd" target="_blank">XSD for the XML API response</a>
+<li><a href="/2015/getrockets-request.xsd" target="_blank">XSD for the XML API request</a></li>
+<li><a href="/2020/getrockets-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
 
@@ -258,8 +258,8 @@ of rockets to save.
 
 <ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/account/post_saverockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
-<li><a href="/2020/saverockets-request.xsd" target="_blank">XSD for the XML API request</a>
-<li><a href="/2020/saverockets-response.xsd" target="_blank">XSD for the XML API response</a>
+<li><a href="/2020/saverockets-request.xsd" target="_blank">XSD for the XML API request</a></li>
+<li><a href="/2020/saverockets-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
 
@@ -280,8 +280,8 @@ guide page).
 
 <ul class="tap-lines">
 <li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/guide/post_motorguide_json" target="_blank">Swagger documentation for the JSON API</a></li>
-<li><a href="/2014/motorguide-request.xsd" target="_blank">XSD for the XML API request</a>
-<li><a href="/2020/motorguide-response.xsd" target="_blank">XSD for the XML API response</a>
+<li><a href="/2014/motorguide-request.xsd" target="_blank">XSD for the XML API request</a></li>
+<li><a href="/2020/motorguide-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
 
@@ -307,7 +307,7 @@ $(document).ready(function() {
 
   $('table.endpoint td.url').each(function(i, td) {
     let path = td.innerText;
-    let link = $('<a class="copy" href="#" title="copy URL"><i class="fa fa-copy"/></a>');
+    let link = $('<a class="copy" href="#" title="copy URL"><i class="fa fa-copy"></i></a>');
     link.on('click', function(e) {
       e.preventDefault();
       let textarea = document.querySelector('#copy');

@@ -186,7 +186,6 @@ function loadPropellants(req, cb) {
         const mfr = manufacturers.byId(info._manufacturer).abbrev;
         const key = mfr + ' ' + info.name;
         unique[key] = {
-          key: key.replace(/\s+/g, '-'),
           mfr,
           name: info.name,
           total: 0,
@@ -208,7 +207,6 @@ function loadPropellants(req, cb) {
           let entry = unique[key];
           if (entry == null) {
             entry = unique[key] = {
-              key: key.replace(/\s+/g, '-'),
               mfr,
               name: motor.propellantInfo,
               total: 0,

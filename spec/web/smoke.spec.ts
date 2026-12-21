@@ -3,11 +3,12 @@ import fs from 'fs';
 import path from 'path';
 import { DELETED_USER_EMAIL } from '../../lib/contributors';
 import { DesktopWidths, expectFitsScreen, expectValues, login, openPage, openRocketComplete, Samples, test } from './helpers';
+import { markupErrors } from './markup';
 import { OldRocketId, Temp, TempEmail, insertRecords, removeRankings, removeRecords, sessionIndexes } from './records';
 
 /**
  * Requests every route on the site, pages, downloads, forms and API, and checks that each
- * responds properly. The results themselves are left to more specific tests.
+ * responds properly, with every tag closed. The results themselves are left to more specific tests.
  * Those are plain HTTP requests, so the pages that only show something are also opened in the browser,
  * which fails the test if their scripts do.
  * The failures project repeats the tests tagged for it, with each request's database operations failing in turn,
@@ -659,6 +660,8 @@ async function loadAll(request: APIRequestContext, loads: Load[], ids: Record<st
       expect.soft(response.status(), `status of ${url}`).toBe(status);
       expect.soft(new URL(response.url()).pathname, `final path of ${url}`)
         .toMatch(load.to instanceof RegExp ? load.to : exactly(resolve(load.to ?? load.path, ids).replace(/\?.*$/, '')));
+      if (load.type == null && HTML.test(response.headers()['content-type']))
+        expect.soft(await markupErrors(await response.text()), `markup of ${url}`).toEqual([]);
       if (status !== 200)
         return;
       expect.soft(response.headers()['content-type'], `type of ${url}`).toMatch(load.type ?? HTML);

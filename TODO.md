@@ -45,7 +45,6 @@ This page lists ideas for new features.
 
 ## Compare & Merge
 
- * legend on the compare thrust curve overlay
  * compare merged motors with each other and with single motors
  * save merged motors as custom motors
  * break merges into stages with per-stage and total results

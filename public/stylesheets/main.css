@@ -373,6 +373,61 @@ table.stats th {
 .popover .arrow {
   display: none;
 }
+/* names of what is on a graph, below it so as not to cover anything, each with a sample of its line */
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.graph-legend a {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 4px 0;
+  color: inherit;
+  /* the one picked out would move the others if it were bold */
+  font-weight: inherit !important;
+}
+.graph-legend svg {
+  width: 24px;
+  height: 4px;
+}
+@media screen and (pointer: coarse) {
+  /* the padding for fingers goes over the bottom of the graph, so the names are still close to it */
+  .graph-legend {
+    position: relative;
+    margin-top: -7px;
+  }
+  .graph-legend a {
+    padding: 8px 0;
+  }
+}
+
+/* words for how the page is used */
+.for-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .for-touch {
+    display: inline;
+  }
+  .for-mouse {
+    display: none;
+  }
+}
+.popover-content table.stats th {
+  white-space: nowrap;
+}
+/* its padding makes it tall enough for a finger, over the last row above it and to the bottom edge of the popover */
+.popover-content a.follow {
+  display: block;
+  position: relative;
+  margin: -8px 0 -9px;
+  padding: 12px 0;
+}
 .popover-content td:first-child {
   padding-right: 0.5em;
 }
@@ -510,23 +565,19 @@ blockquote.important > i.fa {
   }
 }
 
-/* icons that work on a row of a table, far enough apart for fingers; upright phones have room for only two across */
+/* icons that work on a row of a table, far enough apart for fingers; they wrap in pairs where there isn't room for all */
 .row-actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 28px;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
 }
+.row-actions span {
+  display: flex;
+}
 .row-actions a {
+  width: 28px;
   line-height: 26px;
   text-align: center;
-}
-@media screen and (max-width: 599px) {
-  .row-actions {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, 28px);
-    min-width: 56px;
-  }
 }
 
 /* phones, upright or sideways (see "hidden-short" below): keep the buttons of long forms on the screen */
@@ -778,6 +829,20 @@ blockquote.important > i.fa {
   }
   .visible-sm, .visible-md, .visible-lg {
     display: block !important;
+  }
+  /* the motor picked out on graphs when printing */
+  .popover {
+    display: none !important;
+  }
+  .motor-point, .motor-curve {
+    opacity: 1 !important;
+  }
+  /* only one form of what is abbreviated on narrow screens, whatever the width of the paper is */
+  .visible-xs-inline {
+    display: none !important;
+  }
+  .visible-sm-inline {
+    display: inline !important;
   }
   table.visible-sm, table.visible-md, table.visible-lg {
     display: table;

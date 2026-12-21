@@ -66,7 +66,7 @@ div.axes button {
 </div>
 
 <p class="chart">
-<img class="chart" src="{{chartLink}}?y={{firstStat.label}}&x={{secondStat.label}}" />
+<img class="chart" width="{{chartSize.width}}" height="{{chartSize.height}}" data-src="{{chartLink}}?y={{firstStat.label}}&x={{secondStat.label}}" />
 </p>
 
 <div id="point-stats" class="hidden">
@@ -77,12 +77,12 @@ div.axes button {
       <tr><th>{{label}}:</th><td>{{value}}</td></tr>
       {{/each}}
     </table>
-    <small>click point for run details</small>
   </div>
 {{/each}}
 </div>
 
 <p>
+<span class="graph-hint hidden-print">{{> point-or-tap}} a motor for its results.</span>
 Back to the <a href="{{summaryLink}}">summary results</a>.
 </p>
 
@@ -95,16 +95,23 @@ function pointStats(point) {
 }
 
 function showPlot() {
-  inlineSVG('img.chart', svg => graphPopovers(svg.find('a'), function() {
-    return pointStats(this).data('title');
-  }, function() {
-    return pointStats(this).children().clone();
-  }, 'auto right'));
+  inlineSVG('img.chart', svg => graphPopovers(svg.find('a'), {
+    title: function() {
+      return pointStats(this).data('title');
+    },
+    content: function() {
+      return pointStats(this).children().clone();
+    },
+    link: function() {
+      return { href: $(this).attr('href'), text: 'Run details', hint: 'click point for run details' };
+    },
+    placement: 'auto right',
+  }));
 }
 
 function changePlot() {
   const axes = $.param({ x: $('#x-axis').val(), y: $('#y-axis').val() });
-  $('p.chart').empty().append($('<img class="chart"/>').attr('src', '{{chartLink}}?' + axes));
+  $('p.chart').empty().append($('<img class="chart" width="{{chartSize.width}}" height="{{chartSize.height}}"/>').attr('data-src', '{{chartLink}}?' + axes));
   showPlot();
 }
 

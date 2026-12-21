@@ -134,7 +134,7 @@ async function saveWithGraphs(url, version, options) {
   const body = await save(url, await fetch(url, options), version);
   if (body == null)
     return;
-  const graphs = [...body.matchAll(/<img[^>]* src="(\/motors\/[^"]+\.svg[^"]*)"/g)]
+  const graphs = [...body.matchAll(/<img[^>]* (?:data-)?src="(\/motors\/[^"]+\.svg[^"]*)"/g)]
     .map(match => new URL(match[1].replaceAll('&amp;', '&'), url))
     .filter(savedGroup);
   await Promise.all(graphs.map(async graph => save(graph, await fetch(graph), version)));

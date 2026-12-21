@@ -229,7 +229,7 @@ test.describe('search', () => {
     await page.locator('#select-all').check();
     await page.locator('#compare').click();
 
-    await expect(page.getByRole('link', { name: 'C11' })).toHaveText('C11');
+    await expect(page.getByRole('link', { name: 'C11', exact: true })).toHaveText('C11');
     await expectValues(page);
   });
 
@@ -502,6 +502,19 @@ test.describe('compare', () => {
 });
 
 test.describe('merge', () => {
+  test('action icons are on one line, or in pairs on the narrowest phones', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'only phones are short of room');
+    await page.goto(`/motors/merge.html?${G75JandC6}`);
+    const icons = page.locator('.row-actions').first().locator('a');
+    await expect(icons).toHaveCount(4);
+    // icons on each line; 412 is a Pixel 8a
+    for (const [width, lines] of [[412, [4]], [320, [2, 2]]] as [number, number[]][]) {
+      await page.setViewportSize({ width, height: 800 });
+      const tops = await icons.evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().top)));
+      expect([...new Set(tops)].map(top => tops.filter(t => t === top).length), `${width} wide`).toEqual(lines);
+    }
+  });
+
   test('reorder, duplicate, remove and add motors', async ({ page }) => {
     await page.goto(`/motors/merge.html?${G75JandC6}`);
     await expect(page).toHaveTitle(/Merge Motors • ThrustCurve/);
@@ -563,10 +576,229 @@ test.describe('printing', () => {
   }
 });
 
-test.describe('compare popover', () => {
-  test.skip(({ isMobile }) => isMobile, 'phones have no pointer to hover with');
+test.describe('compare legend', () => {
+  test('names the curves in their colors and picks them out', async ({ page, isMobile }) => {
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const names = page.locator('#thrustCurveLegend a');
+    // in the order the curves end
+    await expect(names).toHaveText(['Estes C6', 'AeroTech G75J']);
+    for (const name of await names.all()) {
+      const id = (await name.getAttribute('id'))!.replace('legend-', '');
+      const color = await page.locator(`#thrustCurve .motor-curve-${id} polyline`).last().getAttribute('stroke');
+      await expect(name.locator('line')).toHaveAttribute('stroke', color!);
+    }
 
-  test('is next to the motor on a scrolled page', async ({ page }) => {
+    const popover = page.locator('.popover');
+    if (isMobile)
+      await names.first().tap();
+    else
+      await names.first().hover();
+    await expect(popover.locator('.popover-title')).toHaveText('Estes C6');
+    await expect(popover).toBeInViewport({ ratio: 0.99 });
+    await expect(names.first()).toHaveCSS('opacity', '1');
+    await expect(names.last()).toHaveCSS('opacity', '0.35');
+    // not on paper
+    await page.emulateMedia({ media: 'print' });
+    await expect(popover).toBeHidden();
+    await expect(names.last()).toHaveCSS('opacity', '1');
+    await page.emulateMedia({ media: 'screen' });
+    if (isMobile)
+      await popover.getByRole('link', { name: 'Motor page' }).tap();
+    else
+      await names.first().click();
+    await expect(page).toHaveTitle(/Estes C6/);
+  });
+
+  test('nothing moves as the graphs load', async ({ page }) => {
+    // hold the graphs back until the page without them has been measured
+    let release = () => {};
+    const held = new Promise<void>(resolve => release = resolve);
+    const requested: string[] = [];
+    await page.route('**/compare-*.svg*', async route => {
+      requested.push(new URL(route.request().url()).pathname);
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/motors/compare.html?${G75JandC6}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#thrustCurveLegend a')).toHaveCount(2);
+    await expect(page.locator('#motor-details_wrapper')).toBeVisible();
+    const tops = () => page.locator('h2, #thrustCurveLegend, #motor-details').evaluateAll(all =>
+      all.map(e => Math.round(e.getBoundingClientRect().top + window.scrollY)));
+    const before = await tops();
+    release();
+    await expect(page.locator('svg.replaced-svg')).toHaveCount(3);
+    expect(await tops()).toEqual(before);
+    // each only once, not also as an image
+    expect(requested.toSorted()).toEqual(['/motors/compare-impulseAvgThrust.svg', '/motors/compare-impulseBurnTime.svg',
+      '/motors/compare-thrustCurve.svg']);
+  });
+
+  test('graphs that cannot be put in the page are shown as images', async ({ page }) => {
+    await page.route('**/compare-*.svg*', route =>
+      route.request().resourceType() === 'image' ? route.continue() : route.abort());
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const graph = page.locator('img#thrustCurve');
+    await expect(graph).toBeVisible();
+    await expect.poll(() => graph.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test('the popover fits where the legend is near the bottom of the window', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones have no pointer to hover with');
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const name = page.locator('#thrustCurveLegend a').first();
+    await expect(name).toBeVisible();
+    await name.evaluate(e => window.scrollBy(0, e.getBoundingClientRect().bottom - window.innerHeight + 80));
+    await name.hover();
+    await expect(page.locator('.popover')).toBeInViewport({ ratio: 0.99 });
+  });
+
+  test('is below the graph on paper, where headings are in one form', async ({ page }) => {
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const legend = page.locator('#thrustCurveLegend');
+    await expect(legend.locator('a')).toHaveCount(2);
+    await page.emulateMedia({ media: 'print' });
+    for (const width of [720, 816, 1233]) {
+      await page.setViewportSize({ width, height: 960 });
+      const graph = (await page.locator('#thrustCurve').boundingBox())!;
+      expect((await legend.boundingBox())!.y).toBeGreaterThanOrEqual(graph.y + graph.height);
+      const heading = page.locator('#motor-details thead th').first();
+      await expect(heading).toHaveText('Designation', { useInnerText: true });
+      await expect(page.locator('#motor-details tbody td:nth-child(3)').first()).toHaveText(/^\S+$/, { useInnerText: true });
+    }
+  });
+});
+
+test.describe('compare popover', () => {
+  test('has a hint, except on paper', async ({ page, isMobile }) => {
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const hint = page.locator('.graph-hint');
+    await expect(hint).toHaveText(`${isMobile ? 'Tap' : 'Point at'} one on a graph for details.`, { useInnerText: true });
+    await page.emulateMedia({ media: 'print' });
+    await expect(hint).toBeHidden();
+  });
+
+  test('opens with a tap', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'needs a touch screen');
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const popover = page.locator('.popover');
+    const labels = page.locator('#impulseAvgThrust g.motor-point text');
+    await expect(labels).toHaveCount(2);
+    const dimmed = page.locator('.motor-point[style*="opacity: 0.35"]');
+
+    await labels.first().tap();
+    await expect(popover.locator('th')).toHaveText(['Diameter:', 'Tot Impulse:', 'Avg Thrust:', 'Max Thrust:', 'Burn Time:']);
+    await expect(popover).toBeInViewport({ ratio: 0.99 });
+    await expect(dimmed).toHaveCount(2);
+    const title = await popover.locator('.popover-title').innerText();
+
+    // another motor's takes its place
+    await labels.last().tap();
+    await expect(popover).toHaveCount(1);
+    await expect(popover.locator('.popover-title')).not.toHaveText(title);
+    await expect(popover).toBeInViewport({ ratio: 0.99 });
+
+    // stays open for a tap inside, but not outside
+    await popover.locator('.popover-title').tap();
+    await expect(popover).toHaveCount(1);
+    await page.getByRole('heading', { name: 'Avg Thrust vs Impulse' }).tap();
+    await expect(popover).toHaveCount(0);
+    await expect(dimmed).toHaveCount(0);
+
+    // a second tap on the same motor closes it
+    await labels.first().tap();
+    await expect(popover).toHaveCount(1);
+    await labels.first().tap();
+    await expect(popover).toHaveCount(0);
+
+    // the names on the thrust curves work too
+    await page.locator('#thrustCurve g.motor-curve text').first().tap();
+    await expect(popover).toBeInViewport({ ratio: 0.99 });
+    await popover.getByRole('link', { name: 'Motor page' }).tap();
+    await expect(page).toHaveURL(/\/motors\/[^/]+\/[^/]+\/$/);
+  });
+
+  test('a tap opens the nearest motor within reach', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'needs a touch screen');
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const popover = page.locator('.popover');
+
+    // below a point, on nothing that is drawn for it
+    const point = page.locator('#impulseAvgThrust g.motor-point').first();
+    await point.scrollIntoViewIfNeeded();
+    const circle = (await point.locator('circle').first().boundingBox())!;
+    const x = circle.x + circle.width / 2, bottom = circle.y + circle.height;
+    await page.touchscreen.tap(x, bottom + 15);
+    await expect(popover).toHaveCount(1);
+    // again closes it, as does a tap on the graph that is out of reach of any motor
+    await page.touchscreen.tap(x, bottom + 15);
+    await expect(popover).toHaveCount(0);
+    await page.touchscreen.tap(x, bottom + 15);
+    await expect(popover).toHaveCount(1);
+    const graph = (await page.locator('#impulseAvgThrust').boundingBox())!;
+    await page.touchscreen.tap(graph.x + 4, graph.y + 4);
+    await expect(popover).toHaveCount(0);
+
+    // beside the line of each thrust curve, a few pixels off the middle of its longest segment
+    for (const curve of await page.locator('#thrustCurve g.motor-curve:has(polyline)').all()) {
+      await curve.scrollIntoViewIfNeeded();
+      const beside = await curve.locator('polyline').last().evaluate((line: SVGPolylineElement) => {
+        const points = Array.from(line.points, p => p.matrixTransform(line.getScreenCTM()!));
+        const [a, b] = points.slice(1).map((p, i) => [points[i], p])
+          .sort(([a, b], [c, d]) => Math.hypot(d.x - c.x, d.y - c.y) - Math.hypot(b.x - a.x, b.y - a.y))[0];
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        return { x: (a.x + b.x) / 2 + 6 * (b.y - a.y) / length, y: (a.y + b.y) / 2 - 6 * (b.x - a.x) / length };
+      });
+      await page.touchscreen.tap(beside.x, beside.y);
+      const id = (await curve.getAttribute('id'))!.replace(/^.*-/, '');
+      await expect(popover).toHaveCount(1);
+      await expect(page.locator(`.motor-point-${id}`).first()).toHaveCSS('opacity', '1');
+      await expect(page.locator(`.motor-point:not(.motor-point-${id})`).first()).toHaveCSS('opacity', '0.35');
+      await page.getByRole('heading', { level: 1 }).tap();
+      await expect(popover).toHaveCount(0);
+    }
+  });
+
+  test('the mouse opens the nearest motor in a thinner band', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones have no pointer to hover with');
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const popover = page.locator('.popover');
+    const point = page.locator('#impulseAvgThrust g.motor-point').first();
+    await point.scrollIntoViewIfNeeded();
+    const circle = (await point.locator('circle').first().boundingBox())!;
+    const x = circle.x + circle.width / 2, bottom = circle.y + circle.height;
+
+    // out of reach, though a tap would not be
+    await page.mouse.move(x, bottom + 18);
+    await page.waitForTimeout(200);
+    await expect(popover).toHaveCount(0);
+    await page.mouse.move(x, bottom + 7);
+    await expect(popover).toHaveCount(1);
+    await expect(popover.locator('small')).toHaveText('click point for motor page');
+    await page.mouse.move(x, bottom + 18);
+    await expect(popover).toHaveCount(0);
+
+    // a click there goes to the same motor
+    await page.mouse.move(x, bottom + 7);
+    const name = await popover.locator('.popover-title').innerText();
+    await page.mouse.click(x, bottom + 7);
+    await expect(page).toHaveTitle(new RegExp(name));
+    await expect(page).toHaveURL(/\/motors\/[^/]+\/[^/]+\/$/);
+  });
+
+  test('fits on a phone turned sideways', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'needs a touch screen');
+    await page.setViewportSize({ width: 863, height: 360 });
+    await page.goto(`/motors/compare.html?${G75JandC6}`);
+    const label = page.locator('#impulseAvgThrust g.motor-point text').first();
+    await expect(label).toBeVisible();
+    // the middle of the window has the least room above and below
+    await label.evaluate(e => window.scrollBy(0, e.getBoundingClientRect().top - window.innerHeight / 2));
+    await label.tap();
+    await expect(page.locator('.popover')).toBeInViewport({ ratio: 0.99 });
+  });
+
+  test('is next to the motor on a scrolled page', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones have no pointer to hover with');
     await page.setViewportSize({ width: 1233, height: 600 });
     await page.goto(`/motors/compare.html?${G75JandC6}`);
     const point = page.locator('#impulseAvgThrust g.motor-point').first();
@@ -895,20 +1127,26 @@ test.describe('guide', () => {
     await expect(page).toHaveTitle(/Motor Guide Motor Plot • ThrustCurve/);
     await expect(page.locator('.chart a').first()).toBeVisible();
 
-    // phones have no pointer to hover with
-    if (!isMobile) {
-      // the last one is by the right edge, so its popover goes on the left; other axes make a new plot
-      for (const point of [page.locator('svg.chart a').first(), page.locator('svg.chart a').last()]) {
-        const popover = page.locator('.popover');
+    await expect(page.locator('.graph-hint'))
+      .toHaveText(`${isMobile ? 'Tap' : 'Point at'} a motor for its results.`, { useInnerText: true });
+
+    // the last one is by the right edge, so its popover goes on the left; phones have no pointer to hover with
+    const popover = page.locator('.popover');
+    for (const point of [page.locator('svg.chart a').first(), page.locator('svg.chart a').last()]) {
+      if (isMobile)
+        await point.locator('text').tap();
+      else
         await point.locator('text').hover();
-        await expect(popover.locator('.popover-title')).toHaveText(/^(Estes|AeroTech) \S+$/);
-        await expect(popover.locator('th')).toHaveText(['Altitude:', 'Velocity:', 'Acceleration:', 'Impulse:',
-          'Apogee Time:', 'Thrust:Weight:', 'Guide Velocity:', 'Burn Time:', 'Coast Time:']);
-        await expect(popover.locator('td').first()).toHaveText(/\d\s(ft|m)$/);
-        await expect(popover).toBeInViewport({ ratio: 0.99 });
+      await expect(popover.locator('.popover-title')).toHaveText(/^(Estes|AeroTech) \S+$/);
+      await expect(popover.locator('th')).toHaveText(['Altitude:', 'Velocity:', 'Acceleration:', 'Impulse:',
+        'Apogee Time:', 'Thrust:Weight:', 'Guide Velocity:', 'Burn Time:', 'Coast Time:']);
+      await expect(popover.locator('td').first()).toHaveText(/\d\s(ft|m)$/);
+      await expect(popover).toBeInViewport({ ratio: 0.99 });
+      if (isMobile)
+        await page.getByRole('heading', { level: 1 }).tap();
+      else
         await page.mouse.move(0, 0);
-        await expect(popover).toHaveCount(0);
-      }
+      await expect(popover).toHaveCount(0);
     }
 
     const legends = page.locator('svg.chart > text', { hasText: /^(Altitude|Velocity|Burn Time)/ });
@@ -920,14 +1158,22 @@ test.describe('guide', () => {
     await expect(legends).toHaveText(['Altitude (ft)', 'Burn Time (s)']);
     await expect(page.getByLabel('Vertical (Y)')).toHaveValue('Burn Time');
     await expect(page.getByLabel('Horizontal (X)')).toHaveValue('Altitude');
-    if (!isMobile) {
-      // a new plot has popovers too
-      await page.locator('svg.chart a text').first().hover();
-      await expect(page.locator('.popover th')).toHaveCount(9);
+    // a new plot has popovers too
+    const newPoint = page.locator('svg.chart a text').first();
+    if (isMobile) {
+      await newPoint.tap();
+      await expect(popover.locator('th')).toHaveCount(9);
+      await popover.getByRole('link', { name: 'Run details' }).tap();
+    } else {
+      await newPoint.hover();
+      await expect(popover.locator('th')).toHaveCount(9);
       await page.mouse.move(0, 0);
+      // beside the point, not on it
+      const circle = (await page.locator('svg.chart a').first().locator('circle').first().boundingBox())!;
+      await page.mouse.move(circle.x + circle.width / 2, circle.y - 5);
+      await expect(popover.locator('th')).toHaveCount(9);
+      await page.mouse.click(circle.x + circle.width / 2, circle.y - 5);
     }
-
-    await page.locator('.chart a').first().click();
     await expect(page).toHaveTitle(/Motor Guide Run Details • ThrustCurve/);
     await expect(page.locator('div[role="form"] a[href*="/motors/"]')).toBeVisible();
   });
@@ -987,7 +1233,7 @@ test.describe('browser', () => {
     await page.locator('#select-all').check();
     await page.locator('#compare').click();
     await expect(page).toHaveTitle(/Compare Motors • ThrustCurve/);
-    await expect(page.locator('.main > p').first()).toContainText(/You selected[\s\S]*motors for comparison/);
+    await expect(page.locator('.main > p').first()).toContainText(/You selected 5\s+F impulse\s+motors\s+for comparison/);
 
     await page.goBack();
     await expect(page).toHaveTitle(/Motor Browser • ThrustCurve/);

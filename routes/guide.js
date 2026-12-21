@@ -890,6 +890,11 @@ router.get('/motors/guide/:id/top.html', function(req, res) {
   }
 });
 
+/**
+ * Size of the motor guide plot, which the page also uses to leave room for it while it loads.
+ */
+const PlotSize = { width: 600, height: 450 };
+
 /*
  * /motors/guide/id/plot.html.
  * Motor guide plot motors page, renders with guide/plot.hbs.
@@ -911,6 +916,7 @@ function doPlotPage(req, res, rockets) {
       })),
       summaryLink: '/motors/guide/' + result._id + '/summary.html',
       chartLink: '/motors/guide/' + result._id + '/plot.svg',
+      chartSize: PlotSize,
     }));
   });
 }
@@ -957,8 +963,7 @@ router.get('/motors/guide/:id/plot.svg', function(req, res) {
 
     graphs.sendScatter(res, {
       title: title,
-      width: 600,
-      height: 450,
+      ...PlotSize,
       xLegend: xAxis.legend,
       yLegend: yAxis.legend,
       points: points,

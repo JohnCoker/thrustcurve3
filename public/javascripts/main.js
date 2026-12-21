@@ -7,11 +7,14 @@ function prefs() {
 
 /*
  * Bootstrap 3 leaves out how far the page is scrolled when it finds the position of an SVG element,
- * so popovers on graphs would be that much too high.
+ * so popovers on graphs would be that much too high. Those opened by a tap go where it was instead,
+ * since a thrust curve can be as large as the screen.
  */
 (function(popover) {
   const getPosition = popover.getPosition;
   popover.getPosition = function(element) {
+    if (!element && this.tapPosition)
+      return this.tapPosition;
     const target = element || this.$element;
     const position = getPosition.call(this, target);
     return target[0] instanceof SVGElement ? $.extend(position, target.offset()) : position;
@@ -144,29 +147,199 @@ function setupMotorChoices(dt, changed) {
 }
 
 /**
- * Show a popover beside each of these parts of an inline graph while the mouse is over it.
- * @param {jQuery} parts SVG elements, such as the points
- * @param {function} title called with the element as "this", returns the heading
- * @param {function} content called with the element as "this", returns what goes below the heading
- * @param {string} [placement] side of the element, as for Bootstrap popovers; the default is right
+ * How the page was last pressed ("mouse", "touch" or "pen"), since click events don't say in every browser.
+ */
+let lastPointer;
+
+/**
+ * Graph popover opened by a tap, which stays open until the next tap outside it.
+ */
+let tappedPopover;
+
+function closeTappedPopover() {
+  if (tappedPopover)
+    tappedPopover.hide();
+  tappedPopover = null;
+}
+
+/**
+ * Move a positioned element up or down as needed to be within the window, or at its top if it is too tall to fit.
+ * @param {jQuery} element
+ */
+function keepOnScreen(element) {
+  const { top, bottom } = element[0].getBoundingClientRect();
+  element.css('top', '+=' + Math.max(-top, Math.min(0, window.innerHeight - bottom)));
+}
+
+document.addEventListener('pointerdown', e => {
+  lastPointer = e.pointerType;
+}, true);
+// unlike a click, sent for taps on any element in iOS, and unlike pointerdown, not sent when scrolling
+document.addEventListener('pointerup', e => {
+  // the graph itself handles taps on it
+  if (tappedPopover && !tappedPopover.graph.contains(e.target) && !tappedPopover.tip()[0].contains(e.target))
+    closeTappedPopover();
+});
+
+/**
+ * How far from part of a graph a tap can be, in CSS pixels, so that each has room for a finger.
+ */
+const TapDistance = 24;
+
+/**
+ * How far from part of a graph the mouse can be, in CSS pixels; less than for a tap, since it is more exact.
+ */
+const MouseDistance = 10;
+
+/**
+ * Get how far a point in the window is from what is drawn for part of a graph. Lines are measured to the
+ * line itself, since the box around a thrust curve is most of the graph, and anything else to its box.
+ * @param {Element} part group or link with shapes and text in it
+ * @param {number} x
+ * @param {number} y
+ * @return {number} distance in CSS pixels
+ */
+function distanceToPart(part, x, y) {
+  const toBox = ({ left, right, top, bottom }) =>
+    Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+  const toSegment = (a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const along = ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1);
+    const t = Math.min(1, Math.max(0, along));
+    return Math.hypot(a.x + t * dx - x, a.y + t * dy - y);
+  };
+  const toLine = line => {
+    const toScreen = line.getScreenCTM();
+    const points = Array.from(line.points, point => point.matrixTransform(toScreen));
+    return Math.min(...points.slice(1).map((point, i) => toSegment(points[i], point)));
+  };
+  return Math.min(...Array.from(part.children, shape =>
+    shape instanceof SVGPolylineElement ? toLine(shape) : toBox(shape.getBoundingClientRect())));
+}
+
+/**
+ * Find which part of a graph a mouse or touch event is for: the one it is on, or else the nearest within reach.
+ * @param {Element[]} parts
+ * @param {MouseEvent} e
+ * @param {number} reach the most distance, in CSS pixels
+ * @return {Element|undefined}
+ */
+function nearestPart(parts, e, reach) {
+  return parts.find(part => part.contains(e.target)) ||
+    parts.map(part => ({ part, distance: distanceToPart(part, e.clientX, e.clientY) }))
+         .filter(({ distance }) => distance <= reach)
+         .sort((a, b) => a.distance - b.distance)[0]?.part;
+}
+
+/**
+ * Show a popover for each of these parts of an inline graph or its legend: beside it while it is the nearest to the mouse,
+ * or where a tap was that it is the nearest to on a touch screen. A click goes on to the part's own link or
+ * click handlers, but a tap does not; the popover has a link to follow instead.
+ * @param {jQuery} parts elements of one graph, such as the points, or the links in one legend
+ * @param {object} options the functions are called with the element as "this"
+ * @param {function} options.title returns the heading
+ * @param {function} options.content returns the jQuery element to go below the heading
+ * @param {function} options.link returns where a click goes: { href, text, hint }, with the text of
+ * the link for touch screens and the hint for the mouse
+ * @param {string|function} [options.placement] side of the element for the mouse, as for Bootstrap popovers,
+ * or returns it; the default is right
+ * @param {Element} [options.graph] what the parts are in; the default is their SVG image
  * @return {jQuery} parts
  */
-function graphPopovers(parts, title, content, placement) {
+function graphPopovers(parts, { title, content, link, placement = 'right', graph = parts[0]?.ownerSVGElement }) {
+  if (parts.length < 1)
+    return parts;
+
+  const popoverOf = part => $(part).data('bs.popover');
+  // where it was tapped, or null for the mouse, whose popovers let it through to the graph under them
+  const setTapPosition = (popover, position) => {
+    popover.tapPosition = position;
+    popover.tip().css('pointer-events', position ? '' : 'none');
+  };
+
+  let hoveredPart;
+  const hover = part => {
+    if (part === hoveredPart)
+      return;
+    if (hoveredPart) {
+      const popover = popoverOf(hoveredPart);
+      if (popover !== tappedPopover)
+        popover.leave(popover);
+    }
+    hoveredPart = part;
+    graph.style.cursor = part ? 'pointer' : '';
+    if (part) {
+      closeTappedPopover();
+      const popover = popoverOf(part);
+      setTapPosition(popover, null);
+      popover.enter(popover);
+    }
+  };
+  // touch screens send these around each tap
+  graph.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch')
+      hover(nearestPart(parts.get(), e, MouseDistance));
+  });
+  graph.addEventListener('pointerleave', e => {
+    if (e.pointerType !== 'touch')
+      hover();
+  });
+
+  const tap = e => {
+    const part = nearestPart(parts.get(), e, TapDistance);
+    const popover = part && popoverOf(part);
+    const wasOpen = popover === tappedPopover;
+    closeTappedPopover();
+    if (popover && !wasOpen) {
+      setTapPosition(popover, { left: e.pageX, top: e.pageY, width: 0, height: 0 });
+      popover.show();
+      keepOnScreen(popover.tip());
+      popover.graph = graph;
+      tappedPopover = popover;
+    }
+  };
+  // before the parts get the event, so that a tap doesn't follow their links
+  graph.addEventListener('click', e => {
+    // the detail is zero from the keyboard
+    if (lastPointer === 'touch' && e.detail !== 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      tap(e);
+    } else if (hoveredPart && !hoveredPart.contains(e.target)) {
+      // beside the part, so pass the click on to it, along with any modifier keys
+      e.stopPropagation();
+      hoveredPart.dispatchEvent(new MouseEvent('click', e));
+    }
+  }, true);
+
   return parts.css('cursor', 'pointer')
               .popover({
                 container: 'body',
-                trigger: 'hover',
+                viewport: { selector: 'body', padding: 8 },
+                trigger: 'manual',
                 html: true,
                 delay: 50,
-                placement: placement || 'right',
+                placement: function() {
+                  if (!this.tapPosition)
+                    return typeof placement == 'function' ? placement.call(this.$element[0]) : placement;
+                  // whichever side of the finger has more room
+                  return this.tapPosition.top - window.scrollY > window.innerHeight / 2 ? 'top' : 'bottom';
+                },
                 title: title,
-                content: content,
+                content: function() {
+                  const { href, text, hint } = link.call(this);
+                  const follow = popoverOf(this).tapPosition ?
+                    $('<a class="follow"/>').attr('href', href).text(text) :
+                    $('<small/>').text(hint);
+                  return content.call(this).add(follow);
+                },
               });
 }
 
 /**
- * Load the targeted img tags that point to SVG images and replace the image
- * tag with the contents inline if possible.
+ * Load the SVG images of the targeted img tags and replace the image tag with the contents inline,
+ * or show the image if that isn't possible. Give the tags a "data-src" instead of a "src", so that
+ * the browser doesn't load the image as well, and a width and height to leave room for it.
  * @param {string} selector CSS selector for table
  * @param {function} [loaded] called with the SVG root element after inlining
  * @see https://snippetlib.com/jquery/replace_all_svg_images_with_inline_svg
@@ -177,7 +350,7 @@ function inlineSVG(selector, loaded) {
       const img = $(this),
           imgID = img.attr('id'),
           imgClass = img.attr('class'),
-          imgURL = img.attr('src');
+          imgURL = img.attr('data-src');
 
       $.get(imgURL, function(data) {
         // get the SVG root element
@@ -195,8 +368,10 @@ function inlineSVG(selector, loaded) {
 
           if (loaded)
             loaded(svg);
+        } else {
+          img.attr('src', imgURL);
         }
-      });
+      }).fail(() => img.attr('src', imgURL));
     });
   });
 }

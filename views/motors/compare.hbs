@@ -2,7 +2,9 @@
 <h1>{{title}}</h1>
 
 <style type="text/css">
-img.chart, svg {
+img.chart, svg.chart {
+  /* without the space for text below it, so the legend is close */
+  display: block;
   width: 100%;
   height: auto;
 }
@@ -17,12 +19,15 @@ You can also compare motors from the <a href="/motors/search.html">Attribute Sea
 {{/unless}}
 {{#if motors}}
 You selected {{length motors}}
+{{#if singleClass}}{{singleClass}} impulse{{/if}}
+{{#if canCompare}}motors{{else}}motor{{/if}}
 {{#if multiClasses}}(in {{length impulseClasses}} impulse classes){{/if}}
-{{#if singleClass}}({{singleClass}} impulse){{/if}}
-motors for comparison.
-{{#unless canCompare}}
+for comparison.
+{{#if canCompare}}
+<span class="graph-hint hidden-print">{{> point-or-tap}} one on a graph for details.</span>
+{{else}}
 You need at least two motors to compare.
-{{/unless}}
+{{/if}}
 {{/if}}
 {{#unless canCompare}}
 <br/>
@@ -110,7 +115,12 @@ $(document).ready(function() {
   <div class="col-md-12">
     <h2>Thrust Curve Overlay</h2>
     {{#if thrustCurveImg}}
-    <img class="chart" id="thrustCurve" src="{{thrustCurveImg}}" />
+    <img class="chart" id="thrustCurve" width="{{thrustCurveSize.width}}" height="{{thrustCurveSize.height}}" data-src="{{thrustCurveImg}}" />
+    <ul class="graph-legend" id="thrustCurveLegend">
+      {{#each legend}}
+      <li><a id="legend-{{_id}}" class="motor-curve motor-curve-{{_id}}" href="{{motorLink this}}"><svg viewBox="0 0 24 4" aria-hidden="true"><line x1="0" y1="2" x2="24" y2="2" stroke="{{color}}" stroke-width="4"/></svg><span>{{motorFullName this}}</span></a></li>
+      {{/each}}
+    </ul>
     {{/if}}
   </div>
 </div>
@@ -118,13 +128,13 @@ $(document).ready(function() {
   <div class="col-md-6 half-short">
     <h2>Burn Time vs Impulse</h2>
     {{#if impulseBurnTimeImg}}
-    <img class="chart" id="impulseBurnTime" src="{{impulseBurnTimeImg}}" />
+    <img class="chart" id="impulseBurnTime" width="{{impulseSize.width}}" height="{{impulseSize.height}}" data-src="{{impulseBurnTimeImg}}" />
     {{/if}}
   </div>
   <div class="col-md-6 half-short">
     <h2>Avg Thrust vs Impulse</h2>
     {{#if impulseAvgThrustImg}}
-    <img class="chart" id="impulseAvgThrust" src="{{impulseAvgThrustImg}}" />
+    <img class="chart" id="impulseAvgThrust" width="{{impulseSize.width}}" height="{{impulseSize.height}}" data-src="{{impulseAvgThrustImg}}" />
     {{/if}}
   </div>
 </div>
@@ -146,14 +156,14 @@ $(document).ready(function() {
   <tbody>
   {{#each motors}}
   <tr data-id="{{_id}}">
-    <td class="designation"><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</td>
+    <td class="designation"><a href="{{motorLink _manufacturer this}}">{{motorDesignation this}}</a></td>
     <td class="manufacturer">{{_manufacturer.abbrev}}</td>
     <td>{{abbreviate (formatType type) type "lg"}}</td>
     <td class="number" data-sort="{{formatSort diameter}}">{{formatMMT diameter}}</td>
     <td class="number" data-sort="{{formatSort totalImpulse}}">{{formatImpulse totalImpulse}}</td>
     <td class="number hidden-xs" data-sort="{{formatSort avgThrust}}">{{formatForce avgThrust}}</td>
     <td class="number hidden-narrow" data-sort="{{formatSort burnTime}}">{{formatDuration burnTime}}</td>
-    <td class="action"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></th>
+    <td class="action"><input type="checkbox" name="select" value="{{_id}}" title="select this motor"/></td>
   </tr>
   {{/each}}
   </tbody>
@@ -188,24 +198,39 @@ function popoverTitle() {
 }
 
 function popoverContent() {
-  let svg = $(this),
-      id, info;
+  const info = Motors[$(this).attr('id').replace(/[^-]*-/g, '')];
+  return $('<table class="stats">' +
+           '<tr><th>Diameter:</th><td>' + info.diameter + '</td></tr>\n' +
+           '<tr><th>Tot Impulse:</th><td>' + info.totalImpulse + '</td></tr>\n' +
+           '<tr><th>Avg Thrust:</th><td>' + info.avgThrust + '</td></tr>\n' +
+           '<tr><th>Max Thrust:</th><td>' + info.maxThrust + '</td></tr>\n' +
+           '<tr><th>Burn Time:</th><td>' + info.burnTime + '</td></tr>\n' +
+           '</table>');
+}
 
-  id = svg.attr('id');
-  let what = /^thrustcurve/.test(id) ? 'line' : 'point';
-  id = id.replace(/[^-]*-/g, '');
-  if (id && (info = Motors[id])) {
-    return $('<table class="stats">' +
-             '<tr><th>Diameter:</th><td>' + info.diameter + '</td></tr>\n' +
-             '<tr><th>Tot Impulse:</th><td>' + info.totalImpulse + '</td></tr>\n' +
-             '<tr><th>Avg Thrust:</th><td>' + info.avgThrust + '</td></tr>\n' +
-             '<tr><th>Max Thrust:</th><td>' + info.maxThrust + '</td></tr>\n' +
-             '<tr><th>Burn Time:</th><td>' + info.burnTime + '</td></tr>\n' +
-             '</table>\n' +
-             '<small>click ' + what + ' for motor page</small>');
-  } else {
-    return '';
-  }
+function popoverLink() {
+  const id = $(this).attr('id');
+  return {
+    href: Motors[id.replace(/[^-]*-/g, '')].detailLink,
+    text: 'Motor page',
+    hint: 'click ' + (/^legend/.test(id) ? 'name' : /^thrustcurve/.test(id) ? 'line' : 'point') + ' for motor page',
+  };
+}
+
+/**
+ * Make the legend work like the graph above it, once that has loaded.
+ */
+function setupLegend(svg) {
+  const legend = $('#thrustCurveLegend');
+  // motors without data files have no curve
+  legend.find('a').filter((i, a) => svg.find('.' + a.id.replace('legend-', 'motor-curve-')).length < 1).parent().remove();
+  motorPopovers(legend.find('a'), {
+    graph: legend[0],
+    placement: function() {
+      // clear of the thrust curves, unless the popover and the bar at the bottom of the window don't fit below
+      return window.innerHeight - this.getBoundingClientRect().bottom > 240 ? 'bottom' : 'top';
+    },
+  });
 }
 
 function hoverMotor(e) {
@@ -235,11 +260,19 @@ function clickMotor(e) {
     window.location = info.detailLink;
 }
 
-inlineSVG('#impulseBurnTime, #impulseAvgThrust, #thrustCurve', function(svg) {
-  graphPopovers(svg.find('g.motor-point, g.motor-curve').removeAttr('title'), popoverTitle, popoverContent)
+/**
+ * Show popovers for motors on a graph or legend, which also pick out the motor on all of them.
+ */
+function motorPopovers(parts, options) {
+  return graphPopovers(parts, { title: popoverTitle, content: popoverContent, link: popoverLink, ...options })
      .on('show.bs.popover', hoverMotor)
-     .on('hide.bs.popover', leaveMotor)
-     .click(clickMotor);
+     .on('hide.bs.popover', leaveMotor);
+}
+
+inlineSVG('#impulseBurnTime, #impulseAvgThrust, #thrustCurve', function(svg) {
+  motorPopovers(svg.find('g.motor-point, g.motor-curve').removeAttr('title')).click(clickMotor);
+  if (svg.is('#thrustCurve'))
+    setupLegend(svg);
 });
 
 setupTable('#motor-details', {

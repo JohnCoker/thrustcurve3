@@ -31,7 +31,7 @@ const SVG = svg.contentType,
       AnnotationStroke = '#2e448c',
       AnnotationWidth = 0.5;
 
-// Give each motor its own color. The order is by name and then ID, not by how a chart
+// Give each motor its own color, set as its "color". The order is by name and then ID, not by how a chart
 // sorts its motors, so a motor has the same color in every chart on a page and does not
 // depend on the order the database returned them in.
 function assignColors(motors) {
@@ -1013,6 +1013,13 @@ module.exports = {
    * @member {string}
    */
   SVG: SVG,
+
+  /**
+   * Set the "color" of each motor to what it is in the comparison graphs of the same motors.
+   * @function
+   * @param {object[]} motors needs the ID and common name
+   */
+  assignColors,
 
   /**
    * Build a thrust curve graph as an image object and return it.

@@ -1176,6 +1176,12 @@ const comp_impulseBurnTimeImg = '/motors/compare-impulseBurnTime.svg',
       comp_thrustCurveImg = '/motors/compare-thrustCurve.svg';
 
 /**
+ * Sizes of the comparison graphs, which the page also uses to leave room for them while they load.
+ */
+const comp_impulseSize = { width: 300, height: 200 },
+      comp_thrustCurveSize = { width: 800, height: 500 };
+
+/**
  * Get the motors to compare or merge from the "motors" parameter, which may be repeated or a comma-separated list.
  * Any over the most allowed are ignored.
  */
@@ -1214,15 +1220,20 @@ function compare(req, res) {
         query += 'motors=' + motors[i]._id;
       }
 
+      graphs.assignColors(motors);
       res.render('motors/compare', locals(req, defaults, {
         title: 'Compare Motors',
         motors: motors,
+        // roughly the order that the curves end
+        legend: motors.slice().sort((a, b) => (a.burnTime || 0) - (b.burnTime || 0)),
         impulseClasses: classes,
         multiClasses: classes.length > 1,
         singleClass: classes.length == 1 ? classes[0].letter : undefined,
         impulseBurnTimeImg: comp_impulseBurnTimeImg + query,
         impulseAvgThrustImg: comp_impulseAvgThrustImg + query,
         thrustCurveImg: comp_thrustCurveImg + query,
+        impulseSize: comp_impulseSize,
+        thrustCurveSize: comp_thrustCurveSize,
         canCompare: motors.length > 1,
       }));
     }));
@@ -1249,7 +1260,8 @@ router.get(comp_impulseBurnTimeImg, function(req, res, next) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName impulseClass totalImpulse burnTime').exec(req.success(function(motors) {
       graphs.sendImpulseComparison(res, {
         motors: motors,
-        stat: 'burnTime'
+        stat: 'burnTime',
+        ...comp_impulseSize,
       });
     }));
   } else {
@@ -1263,7 +1275,8 @@ router.get(comp_impulseAvgThrustImg, function(req, res, next) {
     req.db.Motor.find({ _id: { $in: ids } }).select('_id commonName impulseClass totalImpulse avgThrust').exec(req.success(function(motors) {
       graphs.sendImpulseComparison(res, {
         motors: motors,
-        stat: 'avgThrust'
+        stat: 'avgThrust',
+        ...comp_impulseSize,
       });
     }));
   } else {
@@ -1282,8 +1295,7 @@ router.get(comp_thrustCurveImg, function(req, res, next) {
         }
         graphs.sendThrustCurveComparison(res, {
           motors: motors,
-          width: 800,
-          height: 500,
+          ...comp_thrustCurveSize,
         });
       }));
     }));

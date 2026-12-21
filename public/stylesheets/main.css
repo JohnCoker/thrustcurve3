@@ -411,8 +411,8 @@ a.disabled {
   pointer-events: none;
   color: #999;
 }
-/* links to pages that are not saved when there is no connection, including menus and buttons with their own colors */
-a[aria-disabled=true] {
+/* links to pages that are not saved when there is no connection, which can still be clicked */
+a.not-saved {
   opacity: 0.45;
 }
 

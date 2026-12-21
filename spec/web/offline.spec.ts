@@ -75,7 +75,19 @@ async function expectCached(page: Page, ...paths: string[]) {
   await expect.poll(() => cachedPaths(page)).toEqual(expect.arrayContaining(paths));
 }
 
+/** Open a motor and wait until it can be shown without a connection. */
+async function openSaved(page: Page) {
+  await page.goto(G75J);
+  await expectCached(page, G75J, Saved);
+}
+
+/** Pretend that the user came back to the page, such as from another tab or by waking the phone. */
+const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
 const offlineAlert = (page: Page) => page.locator('#offline');
+
+/** Losing the connection takes longer to show than getting it back, since the check is retried first. */
+const LostTimeout = { timeout: 15000 };
 
 test('the first page viewed is saved, with its graph', async ({ page, site }) => {
   await page.goto(G75J);
@@ -91,16 +103,15 @@ test('the first page viewed is saved, with its graph', async ({ page, site }) =>
   await expect.poll(() => page.evaluate(() => document.fonts.load('14px FontAwesome').then(fonts => fonts.length))).toBe(1);
 
   // checked when coming back to the page, and every so often
-  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   site.connection = 'up';
-  await comeBack();
+  await comeBack(page);
   await expect(offlineAlert(page)).toContainText('You’re back online.');
   site.connection = 'down';
-  await comeBack();
-  await expect(offlineAlert(page)).toContainText('this is a copy saved');
+  await comeBack(page);
+  await expect(offlineAlert(page)).toContainText('this is a copy saved', LostTimeout);
   await expect(offlineAlert(page).getByRole('link')).toHaveCount(0);
   site.connection = 'up';
-  await comeBack();
+  await comeBack(page);
   await expect(offlineAlert(page)).toContainText('You’re back online.');
   await offlineAlert(page).getByRole('link', { name: 'Show the current page' }).click();
   await expect(page).toHaveTitle('AeroTech G75J • ThrustCurve');
@@ -148,12 +159,12 @@ test('the start page without a connection lists the saved pages', async ({ page,
   await saved.filter({ hasText: 'Estes C6' }).click();
   await expect(page).toHaveTitle('Estes C6 • ThrustCurve');
 
-  // the way back works, but not links to anything else
+  // links to anything that is not saved are dimmed
   await openMenu(page);
   await page.getByRole('button', { name: 'Motors' }).click();
   const menu = page.locator('#navbar');
-  await expect(menu.getByRole('link', { name: 'Attribute Search' })).toHaveClass(/disabled/);
-  await expect(menu.getByRole('link', { name: 'Saved Pages' })).not.toHaveClass(/disabled/);
+  await expect(menu.getByRole('link', { name: 'Attribute Search' })).toHaveClass(/not-saved/);
+  await expect(menu.getByRole('link', { name: 'Saved Pages' })).not.toHaveClass(/not-saved/);
 
   await page.goto('/info/glossary.html');
   await expect(offlineAlert(page)).toContainText('that page isn’t saved');
@@ -193,8 +204,8 @@ test('all pages of guide results are saved, and cleared by logging out', async (
   await page.goto(Saved);
   await page.locator('#saved-list').getByRole('link', { name: /^Alpha III/ }).click();
   await expect(page.locator('#result-list')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'complete results' })).not.toHaveClass(/disabled/);
-  await expect(page.getByRole('link', { name: 'download a spreadsheet' })).toHaveClass(/disabled/);
+  await expect(page.getByRole('link', { name: 'complete results' })).not.toHaveClass(/not-saved/);
+  await expect(page.getByRole('link', { name: 'download a spreadsheet' })).toHaveClass(/not-saved/);
   for (const path of others) {
     await page.goto(path);
     await expect(offlineAlert(page)).toContainText('this is a copy saved');
@@ -287,48 +298,154 @@ for (const form of ['register', 'resetpasswd']) {
   });
 }
 
-test('links work again if a check that fails overlaps one that does not', async ({ page }) => {
-  await page.goto(G75J);
-  await expectCached(page, G75J, Saved);
-  await page.evaluate(async () => {
-    const answers: ((isReached: boolean) => void)[] = [];
-    window.fetch = () => new Promise((resolve, reject) =>
-      answers.push(isReached => isReached ? resolve(new Response()) : reject(new Error('no connection'))));
-    for (const type of ['offline', 'online'])
-      window.dispatchEvent(new Event(type));
-    answers[0](false);
-    await new Promise<void>(resolve => {
-      new MutationObserver((_, observer) => {
-        if (document.querySelector('a[aria-disabled]')) {
-          observer.disconnect();
-          resolve();
-        }
-      }).observe(document.body, { subtree: true, attributes: true });
-    });
-    answers[1](true);
+/**
+ * Answer the page's checks for a connection in turn, repeating the last one, and count them.
+ * A number is the status of a response, and null is for no connection.
+ */
+async function answerChecks(page: Page, ...answers: (number | null)[]) {
+  let count = 0;
+  await page.evaluate(() => {
+    window.fetch = async () => {
+      const status = await (window as any).nextAnswer();
+      if (status == null)
+        throw new TypeError('no connection');
+      return new Response(null, { status });
+    };
   });
-  await expect(page.locator('a[aria-disabled]')).toHaveCount(0);
-  await expect(offlineAlert(page)).toHaveCount(0);
+  await page.exposeFunction('nextAnswer', () => answers[Math.min(count++, answers.length - 1)]);
+  return () => count;
+}
+
+/** Note whether the alert is ever added, even if it goes away again. */
+async function watchForAlert(page: Page) {
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.getElementById('offline'))
+        document.documentElement.dataset.alerted = 'true';
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+  return () => page.evaluate(() => document.documentElement.dataset.alerted === 'true');
+}
+
+test('a connection that is soon back, such as when a phone wakes up, is not reported', async ({ page }) => {
+  await openSaved(page);
+  const checks = await answerChecks(page, null, 503, 200);
+  const wasAlerted = await watchForAlert(page);
+  await comeBack(page);
+  await expect.poll(checks, LostTimeout).toBe(3);
+  expect(await wasAlerted()).toBe(false);
+  await expect(page.locator('a.not-saved')).toHaveCount(0);
 });
 
-test('links are disabled while the device is offline', async ({ page, context }) => {
-  await page.goto(G75J);
-  await expectCached(page, G75J, Saved);
+test('a slow answer, such as while the server restarts, is not a failure', async ({ page, site }) => {
+  await openSaved(page);
+  const release = site.hold(/^\/sw\.js$/);
+  const wasAlerted = await watchForAlert(page);
+  let checks = 0;
+  page.on('request', request => { checks += Number(request.method() === 'HEAD'); });
+  const answered = page.waitForResponse(response => response.request().method() === 'HEAD');
+  await comeBack(page);
+  await page.waitForTimeout(8000);
+  release();
+  expect((await answered).ok()).toBe(true);
+  // it was not given up on and tried again
+  expect(checks).toBe(1);
+  expect(await wasAlerted()).toBe(false);
+});
+
+test('events that come together count as one failure', async ({ page }) => {
+  await openSaved(page);
+  const checks = await answerChecks(page, null, null, null, 200);
+  const wasAlerted = await watchForAlert(page);
+  await page.evaluate(() => {
+    for (const type of ['offline', 'online'])
+      window.dispatchEvent(new Event(type));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(checks, LostTimeout).toBe(4);
+  expect(await wasAlerted()).toBe(false);
+});
+
+test('there is no check while the page is hidden', async ({ page }) => {
+  await openSaved(page);
+  const checks = await answerChecks(page, 200);
+  const setHidden = async (isHidden: boolean) => {
+    await page.evaluate(hidden => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+      window.dispatchEvent(new Event('offline'));
+    }, isHidden);
+    await comeBack(page);
+  };
+  await setHidden(true);
+  expect(checks()).toBe(0);
+  await setHidden(false);
+  await expect.poll(checks).toBeGreaterThan(0);
+});
+
+test('links to pages that are not saved are dimmed while the device is offline', async ({ page, context }) => {
+  await openSaved(page);
   const menuLinks = page.locator('#navbar a[href="/motors/search.html"]');
-  await expect(menuLinks).not.toHaveClass(/disabled/);
+  await expect(menuLinks).not.toHaveClass(/not-saved/);
   await context.setOffline(true);
-  await expect(menuLinks).toHaveClass(/disabled/);
+  await expect(menuLinks).toHaveClass(/not-saved/, LostTimeout);
   await expect(menuLinks).toHaveCSS('opacity', '0.45');
   // says why, and goes away again
   const savedLink = offlineAlert(page).getByRole('link', { name: 'Show saved pages' });
-  await expect(savedLink).not.toHaveClass(/disabled/);
+  await expect(savedLink).not.toHaveClass(/not-saved/);
   await context.setOffline(false);
-  await expect(menuLinks).not.toHaveClass(/disabled/);
+  await expect(menuLinks).not.toHaveClass(/not-saved/);
   await expect(offlineAlert(page)).toHaveCount(0);
 
   await context.setOffline(true);
-  await savedLink.click();
+  await savedLink.click(LostTimeout);
   await expect(page.locator('#saved-list').getByRole('link')).toHaveText(['AeroTech G75J']);
+});
+
+/** The first link in sight to a page of the site that is not saved. */
+const dimmedLink = (page: Page) => page.locator('a.not-saved[href^="/"]:visible').first();
+
+test('a dimmed link opens if the connection is back', async ({ page, site }) => {
+  await openSaved(page);
+  // the checks keep failing, but the site itself works
+  await answerChecks(page, null);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(offlineAlert(page)).toContainText('dimmed links may not open', LostTimeout);
+  const link = dimmedLink(page);
+  const href = await link.getAttribute('href');
+  await link.click();
+  await page.waitForURL(url => url.pathname + url.search === href);
+  await expect(page).not.toHaveTitle(/Saved Pages/);
+  await expect(offlineAlert(page)).toHaveCount(0);
+});
+
+test('a dimmed link shows the saved pages if there is no connection', async ({ page, site }) => {
+  await openSaved(page);
+  site.connection = 'down';
+  await comeBack(page);
+  await expect(dimmedLink(page)).toBeVisible(LostTimeout);
+  await expect(dimmedLink(page)).toHaveAccessibleDescription('not saved');
+  await dimmedLink(page).click();
+  await expect(page).toHaveTitle('Saved Pages • ThrustCurve');
+});
+
+test('the saved pages are shown if the connection stalls for a page that is not saved', async ({ page, site }) => {
+  await openSaved(page);
+  site.connection = 'stalled';
+  await page.goto(C6, { waitUntil: 'domcontentloaded' });
+  await expect(offlineAlert(page)).toContainText('that page isn’t saved');
+});
+
+test('points on a graph are dimmed like other links', async ({ page, site }) => {
+  await openSaved(page);
+  await page.evaluate(paths => {
+    const points = paths.map(path => `<a href="${path}"><circle r="5"/></a>`).join('');
+    document.body.insertAdjacentHTML('beforeend', `<svg id="points">${points}</svg>`);
+  }, [G75J, C6]);
+  site.connection = 'down';
+  await comeBack(page);
+  const points = page.locator('#points a');
+  await expect(points.last()).toHaveClass('not-saved', LostTimeout);
+  await expect(points.first()).not.toHaveClass(/not-saved/);
 });
 
 test('running the guide without a connection says so', async ({ page, site }) => {
@@ -340,8 +457,7 @@ test('running the guide without a connection says so', async ({ page, site }) =>
 });
 
 test('a saved page is shown if the connection stalls', async ({ page, site }) => {
-  await page.goto(G75J);
-  await expectCached(page, G75J, Saved);
+  await openSaved(page);
   site.connection = 'stalled';
   await page.goto(G75J, { waitUntil: 'domcontentloaded' });
   await expect(offlineAlert(page)).toContainText('this is a copy saved');

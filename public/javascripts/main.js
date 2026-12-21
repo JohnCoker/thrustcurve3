@@ -420,38 +420,47 @@ async function savedPages() {
   return 'serviceWorker' in navigator ? askServiceWorker({ type: 'list' }) : [];
 }
 
-/** Whether the site was there as far as is known, which decides if links to pages that are not saved work. */
-let isConnected = savedDate() == null && navigator.onLine;
+/** Whether the site was there as far as is known, which decides if links to pages that are not saved are dimmed. */
+let isConnected = savedDate() == null;
+
+/** The full address of a link, which may be a point on a graph. */
+function linkAddress({ href }) {
+  return href.baseVal == null ? href : new URL(href.baseVal, window.location).href;
+}
 
 /**
- * Disable the links that need a connection if there is none, and enable them again once there is, with the alert to
- * match. Nothing changes until the service worker is running, since there are no saved pages before that.
+ * Dim the links to pages that are not saved while there is no connection, with the alert to match.
+ * They can still be clicked, since the connection may be back before that is noticed.
+ * Nothing changes until the service worker is running, since there are no saved pages before that.
  * Call this after adding links to the page.
  * @function
  */
 async function updateLinks() {
   // tables only have the rows of the current page in the document
   const rows = $($.fn.dataTable.tables({ api: true }).rows().nodes());
-  const links = $('a').add(rows.find('a')).filter((i, link) => /^https?:/.test(link.href) && !link.matches('[href^="#"]'));
-  const enable = which => which.removeClass('disabled').removeAttr('aria-disabled tabindex');
+  const links = $('a').add(rows.find('a')).filter((i, link) => /^https?:/.test(linkAddress(link)) && !link.matches('[href^="#"]'));
+  const undim = () => links.filter('.not-saved').removeClass('not-saved').removeAttr('aria-describedby');
   if (isConnected || !('serviceWorker' in navigator)) {
-    enable(links.filter('[aria-disabled]'));
+    undim();
     updateOfflineAlert();
     return;
   }
 
-  const hrefs = [...new Set(links.get().map(link => link.href))];
+  const hrefs = [...new Set(links.get().map(linkAddress))];
   const saved = new Set(await askServiceWorker({ type: 'check', hrefs }));
   // it may be back by now
   if (isConnected)
     return;
   updateOfflineAlert();
-  enable(links.filter((i, link) => saved.has(link.href)));
-  links.filter((i, link) => !saved.has(link.href)).addClass('disabled').attr({ 'aria-disabled': true, tabindex: -1 });
+  undim();
+  // for screen readers
+  if (!$('#not-saved').length)
+    $('<span id="not-saved" hidden>not saved</span>').appendTo('body');
+  links.filter((i, link) => !saved.has(linkAddress(link))).addClass('not-saved').attr('aria-describedby', 'not-saved');
 }
 
 /**
- * Show or update the alert about the connection. On a page that came from the site, it says why links are disabled and
+ * Show or update the alert about the connection. On a page that came from the site, it says why links are dimmed and
  * where the saved pages are, while there is no connection. A saved page has its own message, except while it can be replaced.
  */
 function updateOfflineAlert() {
@@ -464,59 +473,57 @@ function updateOfflineAlert() {
   else if (savedDate())
     shown.text(shown.data('message'));
   else if (!shown.length) {
-    const alert = offlineAlert('only pages that you have viewed can be opened. ').addClass('connection-lost');
+    const alert = offlineAlert('dimmed links may not open. ').addClass('connection-lost');
     // unless this is the page that lists them
     if (!$('#saved-list').length)
       alert.append('<a class="alert-link" href="/motors/saved.html">Show saved pages</a>');
   }
 }
 
-/** Milliseconds between checks for whether the connection is back. */
+/** Milliseconds from the start of one check for whether the connection is back to the next. */
 const ConnectionInterval = 15000;
-let connectionTimer;
+/** Milliseconds before checking again after each failure, until there have been enough to say that there is no connection. */
+const RetryDelays = [2000, 5000];
+/** Milliseconds to wait for an answer, which can take a while when the server has just started or is busy. */
+const CheckPatience = 15000;
+let connectionTimer, latestCheck;
 
 /**
  * Find out whether the site can be reached, and update the links and alert if that changed. The browser only knows
- * whether the device has a network, not if it gets anywhere. Checks again every so often until the site is back.
+ * whether the device has a network, not if it gets anywhere. Checks again after a failure until the site is back,
+ * except while the page is hidden, when phones suspend the network. A new check replaces one in progress.
  * @function
+ * @param {number} failures how many checks in a row failed just before this one
  */
-async function checkConnection() {
+async function checkConnection(failures = 0) {
   clearTimeout(connectionTimer);
-  // the service worker leaves HEAD requests alone
-  const isReached = await fetch('/sw.js', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) })
-    .then(response => response.ok, () => false);
-  // compared only now, since another check may have finished meanwhile
-  if (isReached !== isConnected) {
+  if (document.hidden)
+    return;
+  const check = latestCheck = { started: Date.now() };
+  // the service worker leaves HEAD requests alone; refusing the request still takes a connection
+  const isReached = await fetch('/sw.js', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(CheckPatience) })
+    .then(response => response.status < 500, () => false);
+  if (check !== latestCheck || document.hidden && !isReached)
+    return;
+  const isKnown = isReached || failures >= RetryDelays.length;
+  if (isKnown && isReached !== isConnected) {
     isConnected = isReached;
     updateLinks();
   }
-  clearTimeout(connectionTimer);
-  if (!isConnected)
-    connectionTimer = setTimeout(checkConnection, ConnectionInterval);
+  if (!isReached) {
+    const delay = RetryDelays[failures] ?? check.started + ConnectionInterval - Date.now();
+    connectionTimer = setTimeout(() => checkConnection(failures + 1), delay);
+  }
 }
 
 $(document).ready(() => {
   updateLinks();
   if (!isConnected)
     connectionTimer = setTimeout(checkConnection, ConnectionInterval);
-});
-for (const type of ['online', 'offline'])
-  window.addEventListener(type, checkConnection);
-// such as when the phone was asleep on the way to the launch site
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden)
+  else if (!navigator.onLine)
     checkConnection();
 });
-
-// points on a graph still show their values, so they are not disabled like other links
-document.addEventListener('click', e => {
-  const link = e.target.closest('svg a');
-  if (link == null || isConnected)
-    return;
-  e.preventDefault();
-  const { href } = new URL(link.href.baseVal, window.location);
-  askServiceWorker({ type: 'check', hrefs: [href] }).then(saved => {
-    if (saved.length > 0)
-      window.location = href;
-  });
-});
+for (const type of ['online', 'offline'])
+  window.addEventListener(type, () => checkConnection());
+// such as when the phone was asleep on the way to the launch site
+document.addEventListener('visibilitychange', () => checkConnection());

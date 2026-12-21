@@ -32,6 +32,8 @@ const MaxSaved = 200,
 
 /** Milliseconds to wait for a weak connection when there is a saved copy to show instead. */
 const Patience = 5000;
+/** The same for a page that is not saved, where the catalog is less use than the page once a slow server answers. */
+const UnsavedPatience = 15000;
 
 /** Used by the Font Awesome style sheet; everything else is found in the catalog page. */
 const IconFont = '/fonts/fontawesome-webfont.woff2?v=4.5.0';
@@ -249,9 +251,15 @@ async function pageLoaded(request, url, response, version) {
   }
 }
 
-/** Wait for the site's response, but not for long if there is something to show instead. Undefined if there is none. */
-async function fromSite(fetching, hasOther) {
-  const waits = hasOther ? [new Promise(resolve => setTimeout(resolve, Patience))] : [];
+/**
+ * Wait for the site's response, but not for long if there is something to show instead.
+ * @param {Promise<Response>} fetching
+ * @param {boolean} hasOther whether there is something better to show than an error from the site
+ * @param {number} [patience] milliseconds to wait, without which there is no limit
+ * @return {Response} undefined if there is none, or an error when there is something better
+ */
+async function fromSite(fetching, hasOther, patience = hasOther ? Patience : undefined) {
+  const waits = patience ? [new Promise(resolve => setTimeout(resolve, patience))] : [];
   const response = await Promise.race([fetching, ...waits]).catch(() => undefined);
   return hasOther && response?.status >= 500 ? undefined : response;
 }
@@ -271,7 +279,11 @@ async function openPage(event, url) {
   event.waitUntil(fetching.then(response => pageLoaded(request, url, response.clone(), version)).catch(() => {}));
 
   const saved = request.method === 'GET' && savedGroup(url) ? await findSaved(url) : undefined;
-  const response = await fromSite(fetching, saved != null || url.pathname === '/' && await findCatalog() != null);
+  const hasCatalog = await findCatalog() != null;
+  const hasOther = saved != null || url.pathname === '/' && hasCatalog;
+  // forms are left to finish, since running the guide can take a while
+  const patience = !hasOther && hasCatalog && request.method === 'GET' ? UnsavedPatience : undefined;
+  const response = await fromSite(fetching, hasOther, patience);
   if (response)
     return response;
   const other = saved || await findCatalog();

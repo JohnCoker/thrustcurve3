@@ -199,6 +199,16 @@ describe("ranking", function() {
       expect(viewCounts(await calculate({ ...db, maxDate }))).toEqual(Array(12).fill(10));
     });
 
+    it("simultaneous builds all get the one saved ranking", async function() {
+      // dropping the database also dropped the unique index on the date
+      await db.MotorRanking.createIndexes();
+      await viewOn(-9, -8, -7, -6, -5, -4, -3, -2, -1, 0);
+      const results = await Promise.all(Array.from({ length: 4 }, () => build({ ...db, maxDate })));
+      const saved = await db.MotorRanking.find();
+      expect(saved.length).toBe(1);
+      expect(results.map(result => result.id)).toEqual(results.map(() => saved[0].id));
+    });
+
     it("build keeps the day's ranking unless forced to replace it", async function() {
       await viewOn(-9, -8, -7, -6, -5, -4, -3, -2, -1, 0);
       const first = await build({ ...db, maxDate });

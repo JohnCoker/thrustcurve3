@@ -712,6 +712,26 @@ async function expectColumns(table: Locator, columns: Columns) {
   }
 }
 
+test.describe('links within a page show the heading they go to', () => {
+  // the sizes are set here, so the phone projects would only repeat this
+  test.skip(({ isMobile }) => isMobile);
+
+  for (const [name, viewport] of Object.entries({ ...PhoneScreens, ...LargerScreens })) {
+    test(name, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/info/simulators.html');
+      await page.locator('.main').getByRole('link', { name: 'OpenRocket', exact: true }).click();
+      const heading = page.getByRole('heading', { name: 'OpenRocket', exact: true });
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      // the title bar covers the top of the page, except on sideways phones, where it scrolls away
+      const barBottom = await page.locator('.navbar-fixed-top').evaluate(bar => Math.max(0, bar.getBoundingClientRect().bottom));
+      const { y } = (await heading.boundingBox())!;
+      expect(y, 'top of the heading, below the title bar').toBeGreaterThanOrEqual(barBottom);
+      expect(y, 'top of the heading, near the title bar').toBeLessThan(barBottom + 50);
+    });
+  }
+});
+
 test.describe('columns', () => {
   // the widths are set here, so the phone projects would only repeat this
   test.skip(({ isMobile }) => isMobile);

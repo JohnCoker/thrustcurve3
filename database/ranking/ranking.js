@@ -387,7 +387,12 @@ function build(options, cb) {
       } else {
         doc.asOf = today;
         const instance = new options.MotorRanking(doc);
-        instance.save( cb);
+        instance.save(function(err, saved) {
+          // another request saved today's ranking after we looked for it
+          if (err && err.code === 11000)
+            return options.MotorRanking.findOne({ asOf: today }, cb);
+          cb(err, saved);
+        });
       }
     });
   });
@@ -426,7 +431,8 @@ module.exports = {
 
   /**
    * <p>Build and save, if necessary, the rankings for today.
-   * If rankings already exist, load them and don't rebuild.</p>
+   * If rankings already exist, load them and don't rebuild.
+   * Simultaneous calls all get the one ranking that was saved first.</p>
    *
    * <p>The <code>options</code> object must contain the initialized Mongoose model for
    * querying the motorViews collection.</p>

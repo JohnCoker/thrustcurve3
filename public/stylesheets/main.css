@@ -1,13 +1,22 @@
-/*
- * header:    #2e448c (@brand-primary)
- * highlight: #9e1a20
- */
+:root {
+  /* the header, the same as @brand-primary in our build of Bootstrap, which has its own copies of these colors */
+  --brand-primary: #2e448c;
+  --brand-highlight: #9e1a20;
+  /* secondary headings and icons */
+  --muted-color: #777;
+  /* lines that separate parts of a page */
+  --rule-color: #ddd;
+  /* room for the title bar, which is fixed over the top of the page, and a small gap below it */
+  --title-bar-space: 55px;
+}
 html {
   position: relative;
   min-height: 100%;
+  /* links within a page stop below the title bar */
+  scroll-padding-top: var(--title-bar-space);
 }
 body {
-  padding-top: 55px;
+  padding-top: var(--title-bar-space);
   /* room for the bar across the bottom, which only desktop layouts have */
   padding-bottom: 50px;
 }
@@ -92,14 +101,14 @@ h1:first-child {
   top: 2em;
 }
 .sidebar-right {
-  border-left: 4px solid #2e448c;
+  border-left: 4px solid var(--brand-primary);
 }
 .sidebar h2:first-child {
   margin-top: 0;
 }
 .sidebar h2,
 .sidebar h3 {
-  color: #777;
+  color: var(--muted-color);
   font-weight: normal;
 }
 .sidebar h2 {
@@ -163,6 +172,13 @@ img.dropcap {
   float: left;
   margin-right: 1em;
   margin-top: 0.3em;
+}
+/* logos of platforms, which are square images of twice this size, for sharp screens */
+.main img.platform {
+  width: 32px;
+  height: 32px;
+  /* browsers can still have saved copies from before they were square */
+  object-fit: contain;
 }
 
 th.number,
@@ -242,7 +258,7 @@ svg.icon {
 }
 /* icons after the name of a staged or clustered rocket */
 .rocket-type {
-  color: #777;
+  color: var(--muted-color);
   white-space: nowrap;
 }
 .table .rocket-type .icon {
@@ -253,7 +269,7 @@ td.trend {
   cursor: default;
 }
 table td svg.trend {
-  color: #2e448c;
+  color: var(--brand-primary);
   width: 16px;
   height: 16px;
 }
@@ -325,7 +341,7 @@ input[type="file"][hidden] {
 }
 .filedrop.dragover,
 .droptarget.dragover {
-  outline: 2px dashed #9e1a20;
+  outline: 2px dashed var(--brand-highlight);
   outline-offset: 6px;
   background-color: #fbf6f6;
 }
@@ -349,7 +365,7 @@ label.check-label {
   cursor: pointer;
 }
 label.design-file {
-  color: #9e1a20;
+  color: var(--brand-highlight);
 }
 label.design-file:hover {
   text-decoration: underline;
@@ -359,7 +375,7 @@ p.design-links i.fa {
 }
 
 a.favorite {
-  color: #2e448c;
+  color: var(--brand-primary);
 }
 a.favorite i.fa {
   margin-left: 0.25em;
@@ -458,7 +474,7 @@ ol.alert {
 /* stays in sight below the title bar, since the connection can be lost while further down the page */
 #offline.connection-lost {
   position: sticky;
-  top: 55px;
+  top: var(--title-bar-space);
   z-index: 20;
 }
 
@@ -471,23 +487,21 @@ a.not-saved {
   opacity: 0.45;
 }
 
+/* kinds of callouts, each with a color for its border and icon */
 blockquote.note {
-  border-color: rgb(9, 105, 218);
-}
-blockquote.note > i.fa {
-  color: rgb(9, 105, 218);
+  --callout-color: rgb(9, 105, 218);
 }
 blockquote.tip {
-  border-color: rgb(26, 127, 55);
-}
-blockquote.tip > i.fa {
-  color: rgb(26, 127, 55);
+  --callout-color: rgb(26, 127, 55);
 }
 blockquote.important {
-  border-color: #8a3ffc;
+  --callout-color: #8a3ffc;
 }
-blockquote.important > i.fa {
-  color: #8a3ffc;
+blockquote:is(.note, .tip, .important) {
+  border-color: var(--callout-color);
+}
+blockquote:is(.note, .tip, .important) > i.fa {
+  color: var(--callout-color);
 }
 
 /* from and to fields share a line at every size */
@@ -527,7 +541,7 @@ blockquote.important > i.fa {
 .more-toggle a::after {
   content: '';
   flex: 1;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--rule-color);
 }
 .more-toggle a:hover,
 .more-toggle a:focus {
@@ -589,7 +603,7 @@ blockquote.important > i.fa {
     margin-bottom: 0;
     padding: 8px 0;
     background-color: #fff;
-    border-top: 1px solid #ddd;
+    border-top: 1px solid var(--rule-color);
   }
   .form-actions .more-below:not([hidden]) {
     display: block;
@@ -638,6 +652,9 @@ blockquote.important > i.fa {
  * Pages with their own rules for these screens use the same query.
  */
 @media screen and (min-width: 600px) and (max-height: 500px) {
+  html {
+    scroll-padding-top: 0;
+  }
   body {
     padding-bottom: 10px;
   }

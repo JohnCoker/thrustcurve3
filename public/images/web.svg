@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <radialGradient id="sea" cx="0.36" cy="0.28" r="0.8">
+      <stop offset="0" stop-color="#9fdcff"/>
+      <stop offset="0.45" stop-color="#2f8fe0"/>
+      <stop offset="1" stop-color="#0c3f8f"/>
+    </radialGradient>
+    <linearGradient id="land" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#a5dc55"/>
+      <stop offset="1" stop-color="#3c8f2a"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="ball"><circle cx="16" cy="16" r="15.5"/></clipPath>
+  </defs>
+  <circle cx="16" cy="16" r="15.5" fill="url(#sea)"/>
+  <g clip-path="url(#ball)" fill="url(#land)">
+    <path d="M3 7 L8 3 L14 2 L17 4 L15 6 L18 8 L16 10.500 L13.500 11 L12 14 L10 13.500 L11 16 L13 17 L12 18 L8.500 16 L6.500 12 L3 11 Z"/>
+    <path d="M12.500 17 L17 17.500 L21.500 20.500 L20 24.500 L17 27 L15.500 31 L13.500 30 L13.500 25 L11 21 Z"/>
+    <path d="M20 2 L25 3 L23 6 L20.500 5 Z"/>
+    <path d="M25 9 L28 7 L32 9 L32 22 L29.500 22.500 L28 18.500 L24.500 17 L24 13 L26.500 11.500 Z"/>
+  </g>
+  <ellipse cx="15" cy="8.500" rx="10.500" ry="6.500" fill="url(#shine)"/>
+  <circle cx="16" cy="16" r="15.500" fill="none" stroke="#0a3272" stroke-opacity="0.6"/>
+</svg>

@@ -4,6 +4,8 @@
  */
 'use strict';
 
+const { listedDelays } = require('../delays');
+
 // Helpers shared by each format's withMotor(), which writes one motor into a
 // design file's launch stage in place of whatever motors it named.
 
@@ -32,10 +34,7 @@ function chooseMount(mmts, motor) {
 // delays are not numbers). A booster takes the zero delay when there is one;
 // otherwise the first delay that is not zero.
 function delaySeconds(motor, booster) {
-  const delays = motor && motor.delays;
-  if (typeof delays !== 'string' || /^\s*P\s*$/i.test(delays))
-    return;
-  const listed = (delays.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const listed = listedDelays(motor);
   if (listed.length === 0)
     return;
   if (booster && listed.includes(0))

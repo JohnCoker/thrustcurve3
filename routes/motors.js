@@ -13,6 +13,7 @@ const _ = require('underscore'),
       errors = require('../lib/errors'),
       metadata = require('../lib/metadata'),
       units = require('../lib/units'),
+      context = require('../lib/context'),
       helpers = require('../lib/helpers'),
       { toFracMM, fromFracMM } = require('../lib/number'),
       ranking = require('../database/ranking'),
@@ -362,6 +363,7 @@ router.get('/motors/:mfr/:desig/rocket/:rocketId', authenticated, function(req, 
           motor: motor,
           manufacturer: manufacturer,
           run: run,
+          hasDeployDelay: guiderun.hasDeployDelay(run),
           rocketLink: '/mystuff/rocket/' + rocket._id + '/',
         }, designWithMotorLinks(req.helpers.motorLink(manufacturer, motor), rocket))));
       }));
@@ -1809,11 +1811,11 @@ router.get('/motors/:mfr/:desig/addcert.html', authorized('motors'), function(re
 });
 
 function upload() {
-  return fileUpload({
+  return context.keep(fileUpload({
     limits: { fileSize: 500000 },
     abortOnLimit: true,
     debug: false,
-  });
+  }));
 }
 
 router.post('/motors/:mfr/:desig/addcert.html', authorized('motors'), upload(), function(req, res, next) {

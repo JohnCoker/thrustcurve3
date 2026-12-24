@@ -77,7 +77,8 @@ const RESULT_STATS = [
     format: helpers.formatVelocity,
   },
   {
-    get: r => r.simulation.burnoutTime,
+    // older results do not have burnEnd, and their coast time is from burnoutTime
+    get: r => r.simulation.burnEnd ?? r.simulation.burnoutTime,
     label: 'Burn Time',
     unitSuffix: 's',
     format: helpers.formatDuration,
@@ -126,25 +127,34 @@ function dfltTemperature(tempUnit) {
   return tempUnit === '℉' ? 75 : TEMP_C;
 }
 
-function dfltStableVel(velUnit) {
-  if (velUnit == 'ft/s')
-    return 50;
-  if (velUnit == 'mph')
-    return 34;
-  return units.convertUnitFromMKS(STABLE_VEL_MS, 'velocity', velUnit);
+const STABLE_VEL = { 'ft/s': 50, 'mph': 34 };
+const MAX_DEPLOY_VEL = { 'ft/s': 65, 'mph': 45 };
+
+/**
+ * A default velocity in the user's unit, from the round numbers for some units or else converted from m/s.
+ * It is in tenths, the step of the fields it starts, since browsers reject values between steps.
+ */
+function dfltVelocity(mks, rounded, velUnit) {
+  return rounded[velUnit] ?? Math.round(units.convertUnitFromMKS(mks, 'velocity', velUnit) * 10) / 10;
 }
 
-/** The launch conditions the forms start with, in the user's units. */
-function dfltConditions() {
+/**
+ * The launch conditions the forms start with, in the user's units.
+ * @param [rocket] a saved rocket; if electronics deploy its recovery system, there is no maximum velocity for that
+ */
+function dfltConditions(rocket) {
   const temperatureUnit = units.getUnitPref('temperature').label;
-  const stableVelUnit = units.getUnitPref('velocity').label;
+  const velocityUnit = units.getUnitPref('velocity').label;
+  const maxDeployVel = guiderun.maxDeployVelocity(rocket);
   return {
     temperature: dfltTemperature(temperatureUnit),
     temperatureUnit,
     altitude: 0,
     altitudeUnit: units.getUnitPref('altitude').label,
-    stableVel: dfltStableVel(stableVelUnit),
-    stableVelUnit,
+    stableVel: dfltVelocity(STABLE_VEL_MS, STABLE_VEL, velocityUnit),
+    stableVelUnit: velocityUnit,
+    maxDeployVel: maxDeployVel && dfltVelocity(maxDeployVel, MAX_DEPLOY_VEL, velocityUnit),
+    maxDeployVelUnit: velocityUnit,
   };
 }
 
@@ -204,7 +214,7 @@ function doEntryPage(req, res, rockets) {
 function doRocketPage(req, res, rockets, rocket) {
   const mount = mounts.launchMount(rocket);
   const { mmtDiameter, mmtLength } = mounts.mountMKS(mount);
-  const conditions = dfltConditions();
+  const conditions = dfltConditions(rocket);
 
   metadata.getRocketMotors(req, rocket, function(fit) {
     const choices = motorChoices(req.user, fit);
@@ -446,6 +456,12 @@ function doRunGuide(req, res, rocket, entered = req.body, ignored = { types: [],
       conditions.baseAlt = flightsim.DefaultConditions.baseAlt;
     if (conditions.stableVel == null || isNaN(conditions.stableVel))
       conditions.stableVel = flightsim.DefaultConditions.stableVel;
+    // blank means that the motor does not have to deploy the recovery system
+    const maxDeployVel = parseFloat(entered.maxDeployVel);
+    if (maxDeployVel <= 0)
+      errors.push('Max deploy velocity must be more than zero, or blank for electronic deployment.');
+    else if (maxDeployVel > 0)
+      conditions.maxDeployVel = units.convertUnitToMKS(maxDeployVel, 'velocity', entered.maxDeployVelUnit);
     Object.freeze(conditions);
 
     // collect selected MMT and adapters
@@ -660,7 +676,7 @@ function doRunDefaults(req, res, rocket) {
   const entered = {
     allMotors,
     favoriteMotors,
-    ...dfltConditions(),
+    ...dfltConditions(rocket),
     // the motor mount itself and every adapter
     adapters: ['-', ...(mounts.launchMount(rocket).adapters ?? []).keys()],
   };
@@ -771,6 +787,8 @@ function rocketSummary(result) {
 
 function doSummaryPage(req, res, rockets) {
   loadGuideResult(req, res, function(result) {
+    const deployReasons = Object.values(guiderun.DeployReasons),
+          isOwnRocket = result.rocket != null && req.user != null && sameId(req.user._id, result.rocket._contributor);
     const passResults = _.where(result.results, { pass: true });
     res.render('guide/summary', locals(req, defaults, {
       title: "Motor Guide Results",
@@ -779,6 +797,8 @@ function doSummaryPage(req, res, rockets) {
       result: result,
       anyResults: result.results.length > 0,
       passResults: passResults,
+      deployFail: result.results.filter(r => deployReasons.includes(r.reason)).length,
+      rocketEditLink: isOwnRocket && !result.rocket.electronicDeployment ? '/mystuff/rocket/' + result.rocket._id + '/edit.html' : undefined,
       multiDiam: _.uniq(_.map(passResults, r => r.motor.diameter)).length > 1,
       completeLink: '/motors/guide/' + result._id + '/complete.html',
       spreadsheetLink: '/motors/guide/' + result._id + '/spreadsheet.xlsx',
@@ -1042,6 +1062,7 @@ router.get('/motors/guide/:id/details/:motorId', function(req, res, next) {
       motor: run.motor,
       manufacturer: run.manufacturer,
       run,
+      hasDeployDelay: guiderun.hasDeployDelay(run),
       otherRunCount: run.fullResult.results.length - 1,
       isCompare: run.simulation != null && run.fullResult.sim > 1,
       guideApogeeImg: comparePrefix + 'maxAltitude.svg',
@@ -1150,6 +1171,12 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
     rocketSheet.setUnit(row, 1, result.conditions.stableVel || STABLE_VEL_MS, 'velocity');
     row++;
 
+    if (result.delaysChecked) {
+      rocketSheet.setLabel(row, 0, 'Max Deploy Velocity', 'velocity');
+      rocketSheet.setUnit(row, 1, result.conditions.maxDeployVel, 'velocity');
+      row++;
+    }
+
     rocketSheet.setLabel(row, 0, 'Motors Searched');
     rocketSheet.setNumber(row, 1, result.filtered, 0);
     row++;
@@ -1212,9 +1239,14 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
     motorsSheet.setLabel(row, 15, 'Apogee', 'duration');
     motorsSheet.setLabel(row, 16, 'Velocity', 'velocity');
     motorsSheet.setLabel(row, 17, 'Accel', 'acceleration');
-    motorsSheet.setLabel(row, 18, 'Delay', 'duration');
-    motorsSheet.setLabel(row, 19, 'Recover', 'mass');
-    motorsSheet.setLabel(row, 20, 'Result');
+    motorsSheet.setLabel(row, 18, 'Optimal Delay', 'duration');
+    const recoverCol = result.delaysChecked ? 21 : 19;
+    if (result.delaysChecked) {
+      motorsSheet.setLabel(row, 19, 'Delay', 'duration');
+      motorsSheet.setLabel(row, 20, 'Deploy', 'velocity');
+    }
+    motorsSheet.setLabel(row, recoverCol, 'Recover', 'mass');
+    motorsSheet.setLabel(row, recoverCol + 1, 'Result');
     row++;
 
     for (let i = 0; i < result.results.length; i++) {
@@ -1241,8 +1273,13 @@ router.get('/motors/guide/:id/spreadsheet.xlsx', function(req, res, next) {
         motorsSheet.setUnit  (row, 17, r.simulation.maxAcceleration, 'acceleration');
       }
       motorsSheet.setNumber(row, 18, r.optimalDelay, 1);
-      motorsSheet.setUnit  (row, 19, r.recoveredMass, 'mass');
-      motorsSheet.setString(row, 20, r.reason || 'good');
+      if (result.delaysChecked) {
+        motorsSheet.setNumber(row, 19, r.deployDelay, 1);
+        if (r.deployVelocity != null)
+          motorsSheet.setUnit(row, 20, r.deployVelocity, 'velocity');
+      }
+      motorsSheet.setUnit  (row, recoverCol, r.recoveredMass, 'mass');
+      motorsSheet.setString(row, recoverCol + 1, r.reason || 'good');
       row++;
     }
 
@@ -1291,7 +1328,11 @@ router.get('/motors/guide/:id/spreadsheet.csv', function(req, res, next) {
     file.colLabel('Apogee', 'duration');
     file.colLabel('Velocity', 'velocity');
     file.colLabel('Accel', 'acceleration');
-    file.colLabel('Delay', 'duration');
+    file.colLabel('Optimal Delay', 'duration');
+    if (result.delaysChecked) {
+      file.colLabel('Delay', 'duration');
+      file.colLabel('Deploy', 'velocity');
+    }
     file.colLabel('Recover', 'mass');
     file.colLabel('Result');
     file.row();
@@ -1319,8 +1360,12 @@ router.get('/motors/guide/:id/spreadsheet.csv', function(req, res, next) {
         file.colUnit  (r.simulation.maxVelocity, 'velocity');
         file.colUnit  (r.simulation.maxAcceleration, 'acceleration');
       } else
-        file.emptyCols(9);
+        file.emptyCols(10);
       file.colNumber(r.optimalDelay, 1);
+      if (result.delaysChecked) {
+        file.colNumber(r.deployDelay, 1);
+        file.colUnit(r.deployVelocity, 'velocity');
+      }
       file.colUnit(r.recoveredMass, 'mass');
       file.col(r.reason || 'good');
       file.row();

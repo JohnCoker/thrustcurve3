@@ -1,6 +1,7 @@
 "use strict";
 
-const guiderun = require('../guiderun');
+const guiderun = require('../guiderun'),
+      flightsim = require('../flightsim');
 
 const curve =
   '; test\n' +
@@ -396,5 +397,104 @@ describe('stability', function() {
   it('skips the check when the motor weight is unknown', function() {
     const inputs = { rocketMass: dryMass, bodyDiameter: inch, cg: 10 * inch, cp: 11 * inch, motorAft: 15 * inch };
     expect(guiderun.loadedStability(inputs, 1, null, { length: 0.07 })).toBeUndefined();
+  });
+});
+
+describe('deployment', function() {
+  const plugged = { ...motor, delays: 'P' };
+
+  /** The plugged motor, flown under these launch conditions whether or not the rocket relies on its ejection charge. */
+  function flyPlugged(conditions) {
+    return guiderun.runMotor(guiderun.rocketInputs(rocket()).inputs, 1, null, plugged, simfiles, conditions);
+  }
+
+  /** The motor with these delays, flown in a rocket that relies on its ejection charge. */
+  function fly(delays, extra) {
+    return guiderun.guideOneMotor(rocket(extra), { ...motor, delays }, simfiles);
+  }
+
+  it('uses the listed delay that deploys slowest', function() {
+    const { optimalDelay } = fly('P');
+    const near = Math.round(optimalDelay);
+    const run = fly(`${near + 4},0,${near},${near + 2}`);
+    expect(run.pass).toBe(true);
+    expect(run.deployDelay).toBe(near);
+    expect(run.deployVelocity).toBeLessThan(10);
+    expect(run.deployTiming).toBeUndefined();
+  });
+
+  it('uses a zero delay when the rocket hardly coasts, and ignores plugged in a list', function() {
+    const { simulation } = fly('P');
+    const heavy = { ...simulation, burnEnd: simulation.apogeeTime - 0.5 };
+    const conditions = { maxDeployVel: guiderun.MaxDeployVelocity };
+    const deployment = guiderun.judgeDeployment(heavy, { delays: '0,3,P' }, conditions);
+    expect(deployment.deployDelay).toBe(0);
+    expect(deployment.deployVelocity).toBeLessThan(6);
+    expect(deployment.deployReason).toBeUndefined();
+    // with a normal coast, the zero is far too early
+    expect(guiderun.judgeDeployment(simulation, { delays: '0,3,P' }, conditions).deployDelay).toBe(3);
+  });
+
+  it('counts delays from the end of the standard burn time, not of a long tail', function() {
+    const tail = [{ ...simfiles[0], data: curve.replace('0.6 0\n', '0.6 1\n2.6 0\n') }];
+    const run = guiderun.guideOneMotor(rocket(), { ...motor, delays: '4' }, tail);
+    expect(run.simulation.burnoutTime).toBe(2.6);
+    expect(run.simulation.burnEnd).toBeLessThan(0.7);
+    expect(run.optimalDelay).toBeCloseTo(run.simulation.apogeeTime - run.simulation.burnEnd, 6);
+    const { velocity } = flightsim.coastAt(run.simulation, undefined, run.simulation.burnEnd + 4);
+    expect(run.deployVelocity).toBeCloseTo(velocity, 6);
+  });
+
+  it('fails a motor whose best delay is still too fast', function() {
+    const run = fly('0');
+    expect(run.reason).toBe('ejects too early');
+    expect(run.deployTiming).toBe('early');
+    expect(run.deployDelay).toBe(0);
+    expect(guiderun.hasDeployDelay(run)).toBe(true);
+    expect(run.deployVelocity).toBeGreaterThan(guiderun.MaxDeployVelocity);
+  });
+
+  it('fails a motor that ejects after landing', function() {
+    const run = fly('60,90');
+    expect(run.reason).toBe('ejects too late');
+    expect(run.deployTiming).toBe('late');
+    expect(run.deployDelay).toBe(60);
+    expect(run.deployVelocity).toBeUndefined();
+  });
+
+  it('fails a delay long after apogee as late even when the rocket is still up', function() {
+    const { optimalDelay } = fly('P');
+    const run = fly(String(Math.round(optimalDelay) + 3));
+    expect(run.reason).toBe('ejects too late');
+    expect(run.deployVelocity).toBeGreaterThan(guiderun.MaxDeployVelocity);
+  });
+
+  it('fails a plugged motor, with or without a simulation', function() {
+    const run = fly('P');
+    expect(run.reason).toBe('no ejection charge');
+    expect(run.deployPlugged).toBe(true);
+    expect(guiderun.hasDeployDelay(run)).toBe(true);
+    const conditions = { stableVel: 15, maxDeployVel: 20 };
+    expect(guiderun.judgeResult({ thrustWeight: 8 }, plugged, conditions).reason).toBe('no ejection charge');
+  });
+
+  it('passes motors whose delays are not known', function() {
+    for (const delays of ['S,M,L', 'S,M,L,P', '0-14', undefined]) {
+      const run = fly(delays);
+      expect([delays, run.pass, run.deployDelay, run.deployPlugged]).toEqual([delays, true, undefined, undefined]);
+      expect(guiderun.hasDeployDelay(run)).toBe(false);
+      expect(run.optimalDelay).toBeGreaterThan(0);
+    }
+  });
+
+  it('ignores delays with electronic deployment or without a maximum velocity', function() {
+    const electronic = fly('P', { electronicDeployment: true });
+    expect(electronic.pass).toBe(true);
+    expect(electronic.deployDelay).toBeUndefined();
+    expect(flyPlugged().pass).toBe(true);
+  });
+
+  it('keeps an earlier reason to fail', function() {
+    expect(flyPlugged({ stableVel: 1000, maxDeployVel: 20 }).reason).toBe('slow off guide');
   });
 });

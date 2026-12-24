@@ -85,6 +85,12 @@
       <p class="form-control-static">{{formatVelocity result.conditions.stableVel}}</p>
     </div>
   </div>
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Max Deploy Velocity</label>
+    <div class="col-sm-9">
+      <p class="form-control-static">{{#if result.delaysChecked}}{{formatVelocity result.conditions.maxDeployVel}}{{else}}not checked{{/if}}</p>
+    </div>
+  </div>
   {{/if}}
   </div> <!-- guide-inputs -->
   <div class="form-group">
@@ -108,7 +114,7 @@
       <th class="number" title="thrust-to-weight ratio">T:W</th>
       <th class="number" title="velocity off launch guide">Guide</th>
       <th class="number" title="maximum altitude">Apogee</th>
-      <th class="number" title="optimal delay time">Delay</th>
+      {{> guide-delay-heading}}
       <th title="reason motor failed">Result</th>
       <th class="action no-sort" title="run details" aria-label="run details"></th>
     </tr>
@@ -123,7 +129,7 @@
       <td class="number {{#less thrustWeight ../minThrustWeight}}warning{{/less}}" data-sort="{{formatSort thrustWeight}}">{{formatRatio thrustWeight}}</td>
       <td class="number {{#less simulation.guideVelocity ../minGuideVelocity}}warning{{/less}}" data-sort="{{formatSort simulation.guideVelocity}}">{{formatVelocity simulation.guideVelocity}}</td>
       <td class="number" data-sort="{{formatSort simulation.maxAltitude}}">{{formatAltitude simulation.maxAltitude}}</td>
-      <td class="number" data-sort="{{formatSort optimalDelay}}">{{formatDuration optimalDelay}}</td>
+      {{> guide-delay-cell this}}
       <td class="{{#if fail}}danger{{/if}}" data-sort="{{fail}}">{{#if fail}}{{reason}}{{else}}good{{/if}}</td>
       <td class="action"><a href="{{detailsLink}}" title="run details" aria-label="run details for {{motor.designation}}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a></td>
     </tr>

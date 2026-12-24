@@ -261,6 +261,18 @@ Values were loaded from <strong>{{designFileName}}</strong>. Please review them 
     </div>
   </div>
 
+  <div class="form-group">
+    <label class="col-sm-3 control-label">Recovery</label>
+    <div class="col-sm-9">
+      <label class="check-label">
+        <input type="checkbox" name="electronicDeployment"
+               {{#if rocket.electronicDeployment}}checked{{/if}}>
+        Electronic deployment
+      </label>
+      <p class="help-block">Without this, motors fail in the motor guide if they are plugged or have no delay close enough to apogee.</p>
+    </div>
+  </div>
+
   <div class="form-group website">
     <label for="website" class="col-sm-3 control-label">Web Page</label>
     <div class="col-sm-9">

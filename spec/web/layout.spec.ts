@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { DesktopWidths, expectFitsScreen, expectValues, G75JandC6, guideResultsPath, login, openPage, registerAccount, runGuide, Samples, test } from './helpers';
+import { DesktopWidths, expectFitsScreen, expectLines, expectValues, G75JandC6, guideResultsPath, login, openPage, registerAccount, runGuide, Samples, test } from './helpers';
 
 /**
  * Checks that pages fit phone and tablet screens, since a table that is too wide puts its last columns,
@@ -546,10 +546,11 @@ test('the API demo still fits after the phone is turned upright', async ({ page,
 test('the simulation graph buttons stay on one line', async ({ page, isMobile }) => {
   test.skip(!isMobile);
   await page.goto('/info/simulation.html');
+  const buttons = page.locator('#analysis-tabbar a');
+  const count = await buttons.count();
   for (const viewport of Object.values(PhoneScreens)) {
     await page.setViewportSize(viewport);
-    const tops = await page.locator('#analysis-tabbar a').evaluateAll(all => all.map(button => button.getBoundingClientRect().top));
-    expect(new Set(tops).size, `lines of buttons ${viewport.width} wide`).toBe(1);
+    await expectLines(buttons, [count], `buttons on each line ${viewport.width} wide`);
   }
 });
 
@@ -564,8 +565,7 @@ test.describe('pairs are side by side on sideways phones', () => {
       await expect(pair).toHaveCount(2);
       for (const { width, height } of Object.values(PhoneScreens)) {
         await page.setViewportSize({ width, height });
-        const tops = await pair.evaluateAll(all => new Set(all.map(half => Math.round(half.getBoundingClientRect().top))).size);
-        expect(tops, `rows ${width} wide`).toBe(width < 600 ? 2 : 1);
+        await expectLines(pair, width < 600 ? [1, 1] : [2], `halves in each row ${width} wide`);
       }
     });
   }
@@ -578,8 +578,7 @@ test('motor guide choices are side by side except on upright phones', async ({ p
   await expect(lists).toHaveCount(4);
   for (const viewport of Object.values(isMobile ? PhoneScreens : LargerScreens)) {
     await page.setViewportSize(viewport);
-    const rows = await lists.evaluateAll(all => new Set(all.map(list => Math.round(list.getBoundingClientRect().top))).size);
-    expect(rows, `rows of lists ${viewport.width} wide`).toBe(viewport.width < 600 ? 4 : 1);
+    await expectLines(lists, viewport.width < 600 ? [1, 1, 1, 1] : [4], `lists in each row ${viewport.width} wide`);
     await expectFitsScreen(page);
   }
 });

@@ -104,6 +104,14 @@ This rocket was entered by
       </div>
       {{/if}}
       {{/if}}
+      {{#if rocket.electronicDeployment}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Deployment</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">electronic</p>
+        </div>
+      </div>
+      {{/if}}
       {{#if rocket.website}}
       <div class="form-group">
         <label for="cd" class="col-sm-6 control-label">Web Page</label>

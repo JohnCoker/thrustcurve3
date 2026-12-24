@@ -89,7 +89,7 @@
       <div class="form-group">
         <label class="col-sm-6 control-label">Burn Time</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{formatDurationFine run.simulation.burnoutTime}}</p>
+          <p class="form-control-static">{{#if run.simulation.burnEnd}}{{formatDurationFine run.simulation.burnEnd}}{{else}}{{formatDurationFine run.simulation.burnoutTime}}{{/if}}</p>
         </div>
       </div>
       <div class="form-group">
@@ -98,6 +98,28 @@
           <p class="form-control-static">{{formatDurationFine run.simulation.apogeeTime}}</p>
         </div>
       </div>
+      <div class="form-group">
+        <label class="col-sm-6 control-label" title="time from when delays start, at the end of the burn, to apogee">Optimal Delay</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatDuration run.optimalDelay}}</p>
+        </div>
+      </div>
+      {{#if hasDeployDelay}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label" title="available delay that ejects at the slowest speed">Delay</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{> guide-delay run}}</p>
+        </div>
+      </div>
+      {{#if run.deployVelocity}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Deploy Velocity</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatVelocity run.deployVelocity}}</p>
+        </div>
+      </div>
+      {{/if}}
+      {{/if}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Stable Distance</label>
         <div class="col-sm-6">

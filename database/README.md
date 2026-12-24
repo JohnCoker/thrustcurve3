@@ -65,6 +65,7 @@ Some sample data has been saved in
 [mongodump](https://docs.mongodb.org/manual/reference/program/mongodump/)
 format for local testing.
 It contains all available Estes and AeroTech motors as of January 2016, plus (OOP) Kosdon motors.
+Their delays (`delays`, `delayAdjustable` and `ejection`) are from production as of December 2026.
 
 One Estes C6 data file has a measured date, which is made up for the tests.
 

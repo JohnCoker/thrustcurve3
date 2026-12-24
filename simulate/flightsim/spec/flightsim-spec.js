@@ -180,6 +180,7 @@ describe("flightsim", function() {
       it("result", function() {
         expect(result.liftoffTime).toBeCloseTo(0.0, 1);
         expect(result.burnoutTime).toBeCloseTo(7.0, 1);
+        expect(result.burnEnd).toBeCloseTo(6.527, 2);
         expect(result.apogeeTime).toBeCloseTo(26.8, 1);
         expect(result.guideVelocity).toBeCloseTo(23.7, 1);
         expect(result.stableDist).toBeCloseTo(1.6, 1);
@@ -251,6 +252,44 @@ describe("flightsim", function() {
       // apogee came during the burn, so its time is before burnout, not at it
       expect(result.apogeeTime).toBeGreaterThan(result.liftoffTime);
       expect(result.apogeeTime).toBeLessThan(result.burnoutTime - 1);
+    });
+  });
+
+  describe("coastAt", function() {
+    // step the coast from burnout on with the simulator's own air and drag, to compare
+    function stepTo(result, time) {
+      const { inputs } = result, mass = inputs.rocketMass + inputs.motorBurnoutMass, dt = 0.001;
+      let vel = 0, alt = result.maxAltitude;
+      for (let t = 0; t < Math.abs(time); t += dt) {
+        const { G, rho } = flightsim.calculateParams(alt, 20, 0),
+              drag = 0.5 * rho * inputs.cd * Math.PI * Math.pow(inputs.bodyDiameter / 2, 2) * vel * vel / mass;
+        // falling, drag slows the rocket; going back in time from apogee, it was faster by as much
+        vel += (time > 0 ? G - drag : G + drag) * dt;
+        alt -= vel * dt;
+      }
+      return { velocity: vel, altitude: alt };
+    }
+
+    const result = flightsim.simulate({
+      rocketMass: 1.5, bodyDiameter: 0.066, cd: 0.55, guideLength: 1.5, motorInitialMass: 0.2, motorBurnoutMass: 0.1,
+    }, { points: [{ time: 0.05, thrust: 120 }, { time: 1.5, thrust: 110 }, { time: 1.6, thrust: 0 }] });
+
+    [-4, -2, -1, 1, 2, 4].forEach(offset => {
+      it(`matches stepping through the flight ${offset}s from apogee`, function() {
+        const at = flightsim.coastAt(result, undefined, result.apogeeTime + offset),
+              stepped = stepTo(result, offset);
+        expect(Math.abs(at.velocity / stepped.velocity - 1)).toBeLessThan(0.01);
+        expect(Math.abs(at.altitude - stepped.altitude)).toBeLessThan(1);
+      });
+    });
+
+    it("is stopped at apogee", function() {
+      expect(flightsim.coastAt(result, undefined, result.apogeeTime)).toEqual({ velocity: 0, altitude: result.maxAltitude });
+    });
+
+    it("is on the ground long after apogee, and never faster than the simulation", function() {
+      expect(flightsim.coastAt(result, undefined, result.apogeeTime + 100).altitude).toBe(0);
+      expect(flightsim.coastAt(result, undefined, result.apogeeTime - 100).velocity).toBe(result.maxVelocity);
     });
   });
 

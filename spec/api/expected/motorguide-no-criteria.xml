@@ -21,7 +21,7 @@
             <max-velocity>67.3112957028851</max-velocity>
             <burnout-altitude>73.34988113028588</burnout-altitude>
             <max-altitude>254.67251691941766</max-altitude>
-            <optimal-delay>5.849999999999982</optimal-delay>
+            <optimal-delay>5.8639362186787976</optimal-delay>
         </result>
         <result>
             <status>ok</status>
@@ -40,7 +40,7 @@
             <max-velocity>156.79747891820034</max-velocity>
             <burnout-altitude>96.03841489192676</burnout-altitude>
             <max-altitude>690.7212673652263</max-altitude>
-            <optimal-delay>9.90940000000002</optimal-delay>
+            <optimal-delay>9.989950000000018</optimal-delay>
         </result>
         <result>
             <status>ok</status>
@@ -59,7 +59,7 @@
             <max-velocity>144.81973161670885</max-velocity>
             <burnout-altitude>136.80318181138554</burnout-altitude>
             <max-altitude>662.6688190289653</max-altitude>
-            <optimal-delay>9.35500000000002</optimal-delay>
+            <optimal-delay>9.42350000000002</optimal-delay>
         </result>
         <result>
             <status>ok</status>
@@ -78,7 +78,7 @@
             <max-velocity>156.0770860880791</max-velocity>
             <burnout-altitude>166.58362910043584</burnout-altitude>
             <max-altitude>709.7696804254965</max-altitude>
-            <optimal-delay>9.450000000000022</optimal-delay>
+            <optimal-delay>9.57396407185631</optimal-delay>
         </result>
         <result>
             <status>ok</status>
@@ -97,7 +97,7 @@
             <max-velocity>171.6388051640537</max-velocity>
             <burnout-altitude>103.3287245440968</burnout-altitude>
             <max-altitude>722.0770758480032</max-altitude>
-            <optimal-delay>9.90940000000002</optimal-delay>
+            <optimal-delay>9.95682159157404</optimal-delay>
         </result>
     </results>
 </motorguide-response>

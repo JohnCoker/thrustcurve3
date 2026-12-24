@@ -19,7 +19,7 @@
       "maxVelocity": 1.6698735477435664,
       "burnoutAltitude": 0.20235254490367527,
       "maxAltitude": 0.26488307719808835,
-      "optimalDelay": 0.10000000000000042,
+      "optimalDelay": 0.11757429718875545,
       "source_url": "http://localhost:3000/motors/Estes/1%2F2A6/"
     },
     {
@@ -39,7 +39,7 @@
       "maxVelocity": 2.410316310624274,
       "burnoutAltitude": 1.1753143446771883,
       "maxAltitude": 1.2481906875731041,
-      "optimalDelay": 0.1072999999999984,
+      "optimalDelay": 0.1353375886524807,
       "source_url": "http://localhost:3000/motors/Estes/A8/"
     },
     {
@@ -59,7 +59,7 @@
       "maxVelocity": 7.519197624278553,
       "burnoutAltitude": 4.490381788976519,
       "maxAltitude": 7.18249956205094,
-      "optimalDelay": 0.7510000000000014,
+      "optimalDelay": 0.7514447183098607,
       "source_url": "http://localhost:3000/motors/Estes/B4/"
     },
     {
@@ -79,7 +79,7 @@
       "maxVelocity": 6.841852838104759,
       "burnoutAltitude": 3.6290110782218106,
       "maxAltitude": 5.648884259361965,
-      "optimalDelay": 0.6585699999999997,
+      "optimalDelay": 0.6703270967741932,
       "source_url": "http://localhost:3000/motors/Estes/B6/"
     },
     {
@@ -99,7 +99,7 @@
       "maxVelocity": 13.96379261190517,
       "burnoutAltitude": 15.974708037098091,
       "maxAltitude": 25.39688902644509,
-      "optimalDelay": 1.4059999999999957,
+      "optimalDelay": 1.406702596618353,
       "source_url": "http://localhost:3000/motors/Estes/C6/"
     },
     {
@@ -119,7 +119,7 @@
       "maxVelocity": 9.085867375449018,
       "burnoutAltitude": 16.187250126364845,
       "maxAltitude": 16.246285656427514,
-      "optimalDelay": 0.10999999999998256,
+      "optimalDelay": 0.13737428896471515,
       "source_url": "http://localhost:3000/motors/AeroTech/C3.4T/"
     },
     {
@@ -139,7 +139,7 @@
       "maxVelocity": 13.628559079590628,
       "burnoutAltitude": 16.94112932458465,
       "maxAltitude": 25.854747787516217,
-      "optimalDelay": 1.3499999999999979,
+      "optimalDelay": 1.3639362186788133,
       "source_url": "http://localhost:3000/motors/Estes/C5/"
     },
     {
@@ -178,7 +178,7 @@
       "maxVelocity": 55.09111596718002,
       "burnoutAltitude": 33.54742091746888,
       "maxAltitude": 174.47201272267455,
-      "optimalDelay": 5.309399999999984,
+      "optimalDelay": 5.389949999999985,
       "source_url": "http://localhost:3000/motors/AeroTech/D24T/"
     },
     {
@@ -198,7 +198,7 @@
       "maxVelocity": 47.69290224433704,
       "burnoutAltitude": 44.73859699950268,
       "maxAltitude": 150.46162720857973,
-      "optimalDelay": 4.604999999999988,
+      "optimalDelay": 4.673499999999988,
       "source_url": "http://localhost:3000/motors/AeroTech/D10W/"
     },
     {
@@ -218,7 +218,7 @@
       "maxVelocity": 50.3457753460029,
       "burnoutAltitude": 53.111102727263784,
       "maxAltitude": 167.07452938047723,
-      "optimalDelay": 4.7999999999999865,
+      "optimalDelay": 4.923964071856274,
       "source_url": "http://localhost:3000/motors/AeroTech/D13W/"
     },
     {
@@ -238,7 +238,7 @@
       "maxVelocity": 56.398888624332976,
       "burnoutAltitude": 33.532036959986684,
       "maxAltitude": 181.88275018617568,
-      "optimalDelay": 5.4593999999999845,
+      "optimalDelay": 5.5068215915740035,
       "source_url": "http://localhost:3000/motors/AeroTech/D21T/"
     }
   ],

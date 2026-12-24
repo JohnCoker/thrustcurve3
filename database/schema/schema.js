@@ -8,7 +8,8 @@ const async = require('async'),
       bcrypt = require('bcrypt-nodejs'),
       SALT_WORK_FACTOR = 11,
       units = require('../../lib/units'),
-      mounts = require('../../lib/mounts');
+      mounts = require('../../lib/mounts'),
+      { isPlugged } = require('../../simulate/delays');
 
 // date-only data type
 let DateOnly;
@@ -241,7 +242,7 @@ function makeMotorModel(mongoose) {
 
     // ejection field is derived from delays
     if (this.isModified('delays') || this.isModified('delayAdjustable')) {
-      this.ejection = this.delays != null && this.delays !== '' && !/^\s*P\s*$/i.test(this.delays) ||
+      this.ejection = this.delays != null && this.delays !== '' && !isPlugged(this) ||
                       this.delayAdjustable;
     }
 
@@ -503,6 +504,8 @@ function makeRocketModel(mongoose) {
       mmts: [{ ...MMT, ...MountPosition }],
     }],
     cd: { type: Number, min: 0.1 },
+    // electronics deploy the recovery system, so the motor guide ignores ejection charges and delays
+    electronicDeployment: Boolean,
     guideLength: Number,
     guideLengthUnit: { type: String, enum: units.length.labels },
     guideLengthMKS: Number,
@@ -758,6 +761,8 @@ function makeGuideResultModel(mongoose) {
       temp: { type: Number },
       baseAlt: { type: Number },
       stableVel: { type: Number },
+      // fastest the ejection charge may deploy; missing if the delays were not checked
+      maxDeployVel: { type: Number },
     },
     warnings: [ { type: String, required: true } ],
     filters: { type: Number, required: true },
@@ -777,11 +782,25 @@ function makeGuideResultModel(mongoose) {
       minStability: { type: Number },
       simulation: { type: mongoose.Schema.Types.Mixed },
       optimalDelay: { type: Number },
+      // the listed delay that deploys slowest; missing if there is none to judge
+      deployDelay: { type: Number },
+      // how fast the rocket is going then; missing if it lands first
+      deployVelocity: { type: Number },
+      // only sold plugged, so there is no ejection charge
+      deployPlugged: { type: Boolean },
+      // which side of apogee that delay is on, when it is too far from it
+      deployTiming: { type: String, enum: ['early', 'late'] },
       pass: { type: Boolean, required: true },
       reason: { type: String },
       transonic: { type: Boolean },
     } ]
   }, stdOptions());
+
+  /** Whether motors had to deploy the recovery system, so the results say how their delays would. */
+  schema.virtual('delaysChecked').get(function() {
+    return this.conditions?.maxDeployVel > 0;
+  });
+
   stdHooks(schema);
   return mongoose.model('GuideResult', schema);
 }

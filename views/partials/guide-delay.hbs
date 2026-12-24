@@ -1,0 +1,1 @@
+{{#if deployDelay includeZero=true}}{{formatDelay deployDelay}}{{#if deployTiming}} ({{deployTiming}}){{/if}}{{else}}{{#if deployPlugged}}none{{else}}{{#if optimalDelay}}{{formatDuration optimalDelay}} (opt){{else}}n/a{{/if}}{{/if}}{{/if}}

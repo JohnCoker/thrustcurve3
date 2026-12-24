@@ -1,5 +1,5 @@
 import { expect, APIRequestContext, Page } from '@playwright/test';
-import { editorReady, expectValues, followMotorsLink, G75JandC6, guideResultsPath, lastEmail, login, openMenu, openRocketComplete, registerAccount, runGuide, Samples, showMoreOptions, submitLogin, test } from './helpers';
+import { editorReady, expectLines, expectValues, followMotorsLink, G75JandC6, guideResultsPath, lastEmail, login, openMenu, openRocketComplete, registerAccount, runGuide, Samples, showMoreOptions, submitLogin, test } from './helpers';
 import { addRocket, ignoreManufacturers, isDesignHeld } from './records';
 
 /**
@@ -510,8 +510,7 @@ test.describe('merge', () => {
     // icons on each line; 412 is a Pixel 8a
     for (const [width, lines] of [[412, [4]], [320, [2, 2]]] as [number, number[]][]) {
       await page.setViewportSize({ width, height: 800 });
-      const tops = await icons.evaluateAll(all => all.map(a => Math.round(a.getBoundingClientRect().top)));
-      expect([...new Set(tops)].map(top => tops.filter(t => t === top).length), `${width} wide`).toEqual(lines);
+      await expectLines(icons, lines, `icons on each line ${width} wide`);
     }
   });
 
@@ -656,11 +655,14 @@ test.describe('compare legend', () => {
     await page.goto(`/motors/compare.html?${G75JandC6}`);
     const legend = page.locator('#thrustCurveLegend');
     await expect(legend.locator('a')).toHaveCount(2);
+    // once it has replaced the picture, which cannot be measured as that happens
+    const graph = page.locator('svg#thrustCurve');
+    await expect(graph).toBeVisible();
     await page.emulateMedia({ media: 'print' });
     for (const width of [720, 816, 1233]) {
       await page.setViewportSize({ width, height: 960 });
-      const graph = (await page.locator('#thrustCurve').boundingBox())!;
-      expect((await legend.boundingBox())!.y).toBeGreaterThanOrEqual(graph.y + graph.height);
+      const { y, height } = (await graph.boundingBox())!;
+      expect((await legend.boundingBox())!.y).toBeGreaterThanOrEqual(y + height);
       const heading = page.locator('#motor-details thead th').first();
       await expect(heading).toHaveText('Designation', { useInnerText: true });
       await expect(page.locator('#motor-details tbody td:nth-child(3)').first()).toHaveText(/^\S+$/, { useInnerText: true });
@@ -892,6 +894,11 @@ test.describe('guide', () => {
     await guideForm.locator('input[name="mmtLength"]').fill('80');
     await guideForm.locator('input[name="guideLength"]').fill('1');
     await guideForm.locator('select[name="guideLengthUnit"]').selectOption('meters');
+    // without checking delays, enough motors work for the table to have a search box
+    const conditions = page.locator('.more-toggle a');
+    if (await conditions.isVisible())
+      await conditions.click();
+    await guideForm.locator('input[name="maxDeployVel"]').fill('');
     await guideForm.locator('button[type="submit"]').click();
 
     await expect(page.locator('.main > p').first()).toContainText(/motors fit[\s\S]*the rocket/);
@@ -1003,6 +1010,82 @@ test.describe('guide', () => {
     const others = await manufacturers();
     expect(others).toContain('AeroTech');
     expect(others).not.toContain('Kosdon');
+  });
+
+  test('the launch conditions start out valid in every velocity unit', async ({ page, newEmail }) => {
+    await registerAccount(page.request, await newEmail('zz.e2e.velocity'), 'human');
+    for (const [velocityUnit, stable, deploy] of [['m/s', '15', '20'], ['kph', '54', '72'], ['ft/s', '50', '65'], ['mph', '34', '45']]) {
+      const saved = await page.request.post('/mystuff/preferences.html', { form: { velocityUnit, tablePageLen: '50' } });
+      expect(saved.ok()).toBe(true);
+      await page.goto('/motors/guide.html');
+      for (const [name, value] of [['stableVel', stable], ['maxDeployVel', deploy]]) {
+        const input = page.locator(`input[name="${name}"]`);
+        await expect(input, `${name} in ${velocityUnit}`).toHaveValue(value);
+        expect(await input.evaluate((field: HTMLInputElement) => field.validationMessage), `${name} in ${velocityUnit}`).toBe('');
+      }
+    }
+  });
+
+  test('delays are checked unless the rocket has electronic deployment', async ({ page, newEmail }) => {
+    const email = await newEmail('zz.e2e.deploy');
+    await registerAccount(page.request, email, 'human');
+    // big enough for motors that are only sold plugged
+    const rocket = await addRocket(email, 38, 300);
+    const delayHeading = page.locator('#result-list th', { hasText: 'Delay' });
+    const csvOf = async () => (await page.request.get(guideResultsPath(page.url(), 'spreadsheet.csv'))).text();
+    const maxVelocity = page.locator('input[name="maxDeployVel"]');
+
+    await page.goto(`/motors/guide.html?rocket=${rocket}`);
+    await expect(maxVelocity).toHaveValue('20');
+    await runGuide(page, rocket);
+    await expect(delayHeading).toHaveCount(1);
+    expect(await csvOf()).toContain('no ejection charge');
+    expect((await csvOf()).split('\n')[0]).toMatch(/"Optimal Delay .*,"Delay .*,"Deploy /);
+
+    // zero is not the same as blank, whether or not the browser checks it
+    const zero = await page.request.post('/motors/guide.html', { form: { rocket, adapters: '-', maxDeployVel: '0', maxDeployVelUnit: 'm/s' } });
+    expect(await zero.text()).toContain('Max deploy velocity must be more than zero');
+
+    // the results lead to the setting
+    await page.locator('.deploy-failed a').click();
+    const setting = page.locator('input[name="electronicDeployment"]');
+    await expect(setting).not.toBeChecked();
+    await setting.check();
+    await submitRocket(page);
+    await expect(page.locator('.form-group', { hasText: 'Deployment' })).toContainText('electronic');
+
+    await page.goto(`/motors/guide.html?rocket=${rocket}`);
+    await expect(maxVelocity).toHaveValue('');
+    await runGuide(page, rocket);
+    await expect(page.locator('.deploy-failed')).toHaveCount(0);
+    // the optimal delay is still there for a backup charge
+    const optimal = page.locator('#result-list tbody td', { hasText: /^\d+\.\d\ss \(opt\)$/ });
+    await expect(delayHeading).toHaveCount(1);
+    await expect(optimal.first()).toBeVisible();
+    await expectValues(page);
+    const csv = await csvOf();
+    expect(csv).not.toContain('ejec');
+    expect(csv.split('\n')[0]).toMatch(/Optimal Delay/);
+    expect(csv.split('\n')[0]).not.toMatch(/"Delay|"Deploy/);
+    const details = (await page.locator('#result-list td.action a').first().getAttribute('href'))!;
+    await page.goto(guideResultsPath(page.url(), 'complete.html'));
+    await expect(optimal.first()).toBeVisible();
+    await page.goto(details);
+    await expect(page.locator('.form-group', { hasText: 'Optimal Delay' })).toContainText(/\d+\.\d\ss/);
+    await expect(page.locator('label', { hasText: /^Delay$/ })).toHaveCount(0);
+
+    // checking them anyway does not suggest the setting it already has
+    const checked = await page.request.post('/motors/guide.html', { form: { rocket, adapters: '-', maxDeployVel: '20', maxDeployVelUnit: 'm/s' } });
+    await page.goto(checked.url());
+    await expect(page.locator('.deploy-failed')).toContainText('leave Max Deploy Velocity blank');
+    await expect(page.locator('.deploy-failed a')).toHaveCount(0);
+
+    // it can be turned off again
+    await page.goto(`/mystuff/rocket/${rocket}/edit.html`);
+    await expect(setting).toBeChecked();
+    await setting.uncheck();
+    await submitRocket(page);
+    await expect(page.locator('.form-group', { hasText: 'Deployment' })).toHaveCount(0);
   });
 
   test.describe('submitting a saved rocket is the same as its options page without changes', () => {

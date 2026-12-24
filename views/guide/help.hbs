@@ -70,6 +70,18 @@ each measurement uses.
   This determines how much length the rocket has to reach a velocity where its fins
   can keep it flying straight.
   </dd>
+
+  <dt>Max Deploy Velocity</dt>
+  <dd>
+  the fastest the rocket may be going when the motor's ejection charge deploys its recovery system.
+  The default is 20m/s (about 65ft/s), which is also where
+  <a href="/info/simulators.html#openrocket">OpenRocket</a> warns of high-speed deployment.
+  A light rocket or a thin plastic parachute may need a slower one.
+  <br/>
+  Motors that are plugged, or have no delay that ejects slowly enough, will fail.
+  If electronics deploy the recovery system, leave this blank and delays won't be checked.
+  For a saved rocket, check "Electronic deployment" when editing it, and this will start out blank.
+  </dd>
 </dl>
 
 <a name="criteria"></a>
@@ -137,6 +149,9 @@ you might make sure that you entered the data properly and have sensible filters
  The CG must be at least one body diameter (caliber) forward of the CP, or a tenth of the
  rocket's length if that is less, since short, wide rockets need less than a caliber.
  The motor's weight is placed at the middle of its length, ending at the aft end of the mount.
+ <br>Unless the rocket has electronic deployment, motors also fail with "no ejection charge" if they are only
+ sold plugged, "ejects too early" or "ejects too late" if even their best delay is so far from apogee that the rocket
+ would be going faster than the maximum deploy velocity, or would land first.
  <br>Tip: If all motors are failing, check the dry weight, and the CG and CP if you entered them.</li>
 </ul>
 
@@ -161,7 +176,13 @@ flight statistics.
   ("Gs" are 9.8m/s&sup2; or 32ft/s&sup2;).</li>
 <li><b>Altitude</b> is the maximum height above ground (apogee) achieved by the rocket.</li>
 <li><b>Time</b> is the ascent time (from lift-off to reaching apogee).</li>
-<li><b>Delay</b> is the optimal delay length (the time from burn-out to apogee).</li>
+<li><b>Delay</b> is the delay, of those the motor is available with, that ejects at the slowest speed, near apogee.
+ It says "early" or "late" if that is still too far from apogee, "none" if the motor is only sold plugged,
+ and "n/a" if we don't have a simulation.
+ If we don't know its delays, or there is no maximum deploy velocity, this is the optimal delay instead, marked "opt":
+ the time from the end of the burn to apogee.
+ The run details have the speed when it ejects, for a vertical flight; a rocket that turns into the wind will
+ be going faster.</li>
 </ul>
 
 <p>

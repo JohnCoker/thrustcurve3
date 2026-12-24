@@ -10,7 +10,8 @@ const units = require('../lib/units'),
       mounts = require('../lib/mounts'),
       parsers = require('./parsers'),
       analyze = require('./analyze'),
-      flightsim = require('./flightsim');
+      flightsim = require('./flightsim'),
+      { isPlugged, flightDelays } = require('./delays');
 
 const MinThrustWeight = 4.5;
 
@@ -40,6 +41,66 @@ const NewestFirst = Object.freeze({ updatedAt: -1, _id: -1 });
 // results; it is not a failure.
 const TransonicMach = 0.9;
 
+// Fastest a rocket should be going when the ejection charge deploys its recovery system (m/s), unless
+// the launch conditions say otherwise. OpenRocket warns about single deployment above the same speed, which is
+// reached about two seconds from apogee.
+const MaxDeployVelocity = 20;
+
+// Why a motor fails when the rocket depends on its ejection charge.
+const DeployReasons = Object.freeze({
+  plugged: 'no ejection charge',
+  early: 'ejects too early',
+  late: 'ejects too late',
+});
+
+/** The fastest deployment to allow a rocket by default (m/s); undefined, for no check, if electronics do it. */
+function maxDeployVelocity(rocket) {
+  return rocket?.electronicDeployment ? undefined : MaxDeployVelocity;
+}
+
+/*
+ * How the motor's ejection charge deploys the recovery system, with the listed delay that does it slowest.
+ * Delays count from simulation.burnEnd:
+ *
+ * {
+ *   deployDelay, deployVelocity, deployPlugged, deployTiming, deployReason
+ * }
+ *
+ * deployVelocity is missing when the rocket lands first, however short the delay.
+ * deployPlugged is set when the motor is only sold plugged.
+ * deployTiming is "early" or "late" (against apogee) when that is too fast, or too late to deploy at all.
+ * deployReason is one of DeployReasons, if the motor fails.
+ * Empty when conditions.maxDeployVel is not set, since then the motor does not have to deploy anything, and when
+ * the motor's delays are not known or there is no simulation to try them in, which is not a failure.
+ */
+function judgeDeployment(simulation, motor, conditions) {
+  if (!(conditions?.maxDeployVel > 0))
+    return {};
+  if (isPlugged(motor))
+    return { deployPlugged: true, deployReason: DeployReasons.plugged };
+  const delays = flightDelays(motor);
+  if (delays.length < 1 || simulation == null)
+    return {};
+
+  const off = timing => ({ deployTiming: timing, deployReason: DeployReasons[timing] });
+  const flown = delays.map(delay => ({ delay, ...flightsim.coastAt(simulation, conditions, simulation.burnEnd + delay) })),
+        aloft = flown.filter(at => at.altitude > 0);
+  if (aloft.length < 1)
+    return { deployDelay: Math.min(...delays), ...off('late') };
+  const best = aloft.reduce((a, b) => b.velocity < a.velocity ? b : a);
+  return {
+    deployDelay: best.delay,
+    deployVelocity: best.velocity,
+    ...(best.velocity > conditions.maxDeployVel &&
+        off(simulation.burnEnd + best.delay < simulation.apogeeTime ? 'early' : 'late')),
+  };
+}
+
+/** Whether judgeDeployment found how the motor would deploy: with a listed delay, or not at all if plugged. */
+function hasDeployDelay(result) {
+  return result.deployDelay != null || !!result.deployPlugged;
+}
+
 // Same floor the motor guide has long used: 10m times the impulse class (log2 of N·s).
 function minAltitude(motor) {
   return 10.0 * (Math.log(motor.totalImpulse) / Math.log(2));
@@ -51,6 +112,8 @@ function minAltitude(motor) {
  * When requireSimulation is set, a motor with enough thrust but no usable curve
  * fails as "no simulation"; the full guide leaves those as a pass.
  * transonic is set when the simulation reached TransonicMach.
+ * With conditions.maxDeployVel, the result also gets what judgeDeployment finds, except for an unstable
+ * rocket; its reason is only the result's when nothing else is wrong.
  */
 function judgeResult(result, motor, conditions, options) {
   conditions = conditions || flightsim.DefaultConditions;
@@ -71,6 +134,12 @@ function judgeResult(result, motor, conditions, options) {
     result.reason = 'thrust:weight';
   } else if (options.requireSimulation) {
     result.reason = 'no simulation';
+  }
+
+  if (result.reason !== 'unstable') {
+    const { deployReason, ...deployment } = judgeDeployment(result.simulation, motor, conditions);
+    Object.assign(result, deployment);
+    result.reason ??= deployReason;
   }
 
   result.pass = result.reason == null;
@@ -117,6 +186,7 @@ function representativeDataFile(motor, simfiles, error) {
  * representativeDataFile, unless the simulator rejects that file's curve, in
  * which case the next file is tried. cluster > 1 scales a copy of the curve;
  * the masses on simInputs are left as the caller set them.
+ * optimalDelay is the time from simulation.burnEnd to apogee.
  * Returns { simulation, optimalDelay } or {}.
  */
 function simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster) {
@@ -150,8 +220,8 @@ function simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster) {
   if (simulation == null)
     return {};
   const out = { simulation };
-  if (simulation.apogeeTime > simulation.burnoutTime)
-    out.optimalDelay = simulation.apogeeTime - simulation.burnoutTime;
+  if (simulation.apogeeTime > simulation.burnEnd)
+    out.optimalDelay = simulation.apogeeTime - simulation.burnEnd;
   return out;
 }
 
@@ -167,7 +237,7 @@ function simulateMotor(simInputs, motor, dataOrFiles, conditions, cluster) {
  *
  * {
  *   thrustWeight, recoveredMass, stability, minStability, simulation, optimalDelay,
- *   pass, fail, reason, transonic
+ *   deployDelay, deployVelocity, deployPlugged, deployTiming, pass, fail, reason, transonic
  * }
  */
 function runMotor(inputs, cluster, mmt, motor, dataOrFiles, conditions, options) {
@@ -262,14 +332,14 @@ function lengthMKS(target, name) {
  * The motor guide's single-motor run, for the mount stored on the rocket.
  * Stage tubes are not considered. The main mount is used when the motor fits
  * it; otherwise the first adapter that fits. Launch conditions are the guide
- * defaults (sea level, 20°C, 15m/s off the guide).
+ * defaults (sea level, 20°C, 15m/s off the guide, and maxDeployVelocity for the rocket).
  *
  * dataOrFiles is a parsed curve (representativeDataFile().data, preferred when
  * simulating the same motor for many rockets) or raw simfile docs.
  *
  * {
  *   pass, fail, reason, transonic, mmt, thrustWeight, recoveredMass, stability,
- *   simulation, optimalDelay
+ *   simulation, optimalDelay, deployDelay, deployVelocity, deployPlugged, deployTiming
  * }
  */
 function guideOneMotor(rocket, motor, dataOrFiles) {
@@ -289,7 +359,8 @@ function guideOneMotor(rocket, motor, dataOrFiles) {
   }
 
   return Object.assign(result, runMotor(built.inputs, built.cluster, mmt, motor, dataOrFiles,
-                                        flightsim.DefaultConditions, { requireSimulation: true }));
+                                        { ...flightsim.DefaultConditions, maxDeployVel: maxDeployVelocity(rocket) },
+                                        { requireSimulation: true }));
 }
 
 /*
@@ -423,6 +494,11 @@ module.exports = {
   MinStabilityLength,
   minStability,
   TransonicMach,
+  MaxDeployVelocity,
+  DeployReasons,
+  maxDeployVelocity,
+  judgeDeployment,
+  hasDeployDelay,
   NewestFirst,
   minAltitude,
   judgeResult,

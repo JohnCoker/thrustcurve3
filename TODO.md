@@ -18,7 +18,6 @@ This page lists ideas for new features.
 ## Search
 
  * search for plugged motors
- * support diameter range on mobile
  * move "exempt" option before "hazmat"
  * NAR contest status
  * AI search
@@ -32,7 +31,6 @@ This page lists ideas for new features.
 
  * use visual styles in spreadsheets
  * auto-save rocket changes
- * flag motors with delays too far from optimal
  * find common motors for multiple rockets
  * two-stage rockets, reporting velocity at staging
  * fly-away rail guide mass, counted only while on the guide

@@ -14,6 +14,7 @@ const express = require('express'),
       schema = require('../database/schema'),
       mounts = require('../lib/mounts'),
       units = require('../lib/units'),
+      context = require('../lib/context'),
       metadata = require('../lib/metadata'),
       errors = require('../lib/errors'),
       designfiles = require('../simulate/designfiles'),
@@ -598,9 +599,9 @@ router.get(rocketsLink, authenticated, function(req, res, next) {
 });
 
 function designUpload() {
-  return fileUpload({
+  return context.keep(fileUpload({
     limits: { fileSize: MaxDesignFile },
-  });
+  }));
 }
 
 router.post(rocketsLink, authenticated, designUpload(), function(req, res, next) {
@@ -1198,12 +1199,16 @@ function doSubmitRocket(req, res, rocket, pending, importMissing, source) {
     errors.push('Web page is not a valid URL.');
   }
 
-  // public flag
-  const v = req.body.public == 'on' || req.body.public == 'true';
-  if (rocket.public != v) {
-    rocket.public = v;
-    isChanged = true;
-  }
+  // check boxes, which are only sent when checked
+  [ 'public',
+    'electronicDeployment',
+  ].forEach(function(p) {
+    const v = req.body[p] == 'on' || req.body[p] == 'true';
+    if (!!rocket[p] !== v) {
+      rocket[p] = v;
+      isChanged = true;
+    }
+  });
 
   // the motor mount fields go to the launch mount, which saving copies onto the rocket
   const mount = mounts.ensureLaunchMount(rocket);

@@ -224,6 +224,7 @@ function simulate(inputs, data, conditions, error) {
     inputs: inputs,
     liftoffTime: tLiftoff,
     burnoutTime: tBurnout,
+    burnEnd: stats.burnEnd,
     apogeeTime: tApogee,
     guideVelocity: velGuide,
     stableDist,
@@ -234,6 +235,30 @@ function simulate(inputs, data, conditions, error) {
     burnoutAltitude: altBurnout,
     maxAltitude: altMax,
     integratedImpulse: impulse,
+  };
+}
+
+// A vertical coast through air of constant density has an exact solution, worked out from apogee in both
+// directions. Within several seconds of apogee, using the air there is off by no more than a few percent.
+function coastAt(simulation, conditions, time) {
+  const { inputs, maxAltitude, maxVelocity } = simulation,
+        baseAlt = boundAltitude(conditions?.baseAlt),
+        params = airParams(baseAlt + maxAltitude, conditions?.temp, baseAlt),
+        mass = inputs.rocketMass + Math.min(inputs.motorBurnoutMass, inputs.motorInitialMass),
+        terminal = Math.sqrt(mass * params.G / standardDrag(inputs.bodyDiameter, inputs.cd, params)),
+        turn = params.G * Math.abs(time - simulation.apogeeTime) / terminal;
+
+  if (time > simulation.apogeeTime) {
+    return {
+      velocity: terminal * Math.tanh(turn),
+      altitude: Math.max(0, maxAltitude - terminal * terminal / params.G * Math.log(Math.cosh(turn))),
+    };
+  }
+  // no faster than the simulation got; the solution has no limit going back in time
+  const velocity = turn < Math.PI / 2 ? Math.min(maxVelocity, terminal * Math.tan(turn)) : maxVelocity;
+  return {
+    velocity,
+    altitude: Math.max(simulation.burnoutAltitude, maxAltitude - terminal * terminal / params.G * Math.log(Math.hypot(1, velocity / terminal))),
   };
 }
 
@@ -351,7 +376,9 @@ function standardDrag(diameter, cd, params) {
  * <ul>
  * <li>inputs: calculated input values (see below)</li>
  * <li>liftoffTime: time to first movement</li>
- * <li>burnoutTime: time to complete motor burnout</li>
+ * <li>burnoutTime: time to complete motor burnout, at the end of the data</li>
+ * <li>burnEnd: time the standard burn time ends, when thrust falls to 5% of its maximum;
+ *     NFPA 1125 (7.8.4 in the 2007 edition) also measures delays from here</li>
  * <li>apogeeTime: time to apogee</li>
  * <li>guideVelocity: velocity at end of launch guide</li>
  * <li>maxAcceleration: maximum accleration</li>
@@ -390,6 +417,7 @@ function standardDrag(diameter, cd, params) {
  *   },
  *   liftoffTime: 0.02,
  *   burnoutTime: 7,
+ *   burnEnd: 6.527,
  *   apogeeTime: 26.760000000000158,
  *   guideVelocity: 23.722338709676258,
  *   stableDist: 1.6073079188812884,
@@ -474,6 +502,18 @@ module.exports = {
    * @return {object} simulation results
    */
   simulate: simulate,
+
+  /**
+   * The speed and height of a simulated rocket at a time while coasting, before or after apogee, falling nose
+   * first with nothing deployed. Any thrust left in the tail of a data file is ignored. The flight is vertical, so
+   * a rocket that turns into the wind is going faster.
+   * @function
+   * @param {object} simulation result of simulate
+   * @param {object} [conditions] launch conditions it was run with
+   * @param {number} time seconds since ignition
+   * @return {object} velocity (m/s, never negative) and altitude (m above ground, 0 once it has landed)
+   */
+  coastAt: coastAt,
 
   /**
    * Calculate the motor's initial (lift-off) mass.

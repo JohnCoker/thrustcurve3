@@ -1056,7 +1056,7 @@ definitions:
               type: number
               example: 817.075
             optimalDelay:
-              description: ideal delay in seconds
+              description: ideal delay in seconds, from when thrust falls below 5% of its maximum (as NFPA 1125 measures delays) to apogee
               type: number
               example: 10.75
             status:

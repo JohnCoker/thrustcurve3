@@ -127,7 +127,7 @@
             <data-files>2</data-files>
             <info-url>http://nar.org/SandT/pdf/Estes/A3T.pdf</info-url>
             <prop-weight-g>3.3</prop-weight-g>
-            <delays>4</delays>
+            <delays>2,4,6</delays>
             <delay-adjustable>false</delay-adjustable>
             <prop-info>black powder</prop-info>
             <sparky>false</sparky>
@@ -177,7 +177,7 @@
             <data-files>3</data-files>
             <info-url>http://nar.org/SandT/pdf/Estes/B4.pdf</info-url>
             <prop-weight-g>6</prop-weight-g>
-            <delays>2,4</delays>
+            <delays>2,4,6</delays>
             <delay-adjustable>false</delay-adjustable>
             <prop-info>black powder</prop-info>
             <sparky>false</sparky>
@@ -278,6 +278,7 @@
             <data-files>2</data-files>
             <info-url>http://nar.org/SandT/pdf/Estes/C5.pdf</info-url>
             <prop-weight-g>11.3</prop-weight-g>
+            <delays>3</delays>
             <delay-adjustable>false</delay-adjustable>
             <prop-info>black powder</prop-info>
             <sparky>false</sparky>
@@ -328,6 +329,7 @@
             <info-url>http://nar.org/SandT/pdf/Estes/D11.pdf</info-url>
             <total-weight-g>44.8</total-weight-g>
             <prop-weight-g>24.5</prop-weight-g>
+            <delays>P</delays>
             <delay-adjustable>false</delay-adjustable>
             <prop-info>black powder</prop-info>
             <sparky>false</sparky>
@@ -455,7 +457,7 @@
             <info-url>http://www.nar.org/SandT/pdf/Estes/F15.pdf</info-url>
             <total-weight-g>102</total-weight-g>
             <prop-weight-g>60</prop-weight-g>
-            <delays>0, 4, 6, 8</delays>
+            <delays>0,4,6,8</delays>
             <delay-adjustable>false</delay-adjustable>
             <prop-info>black powder</prop-info>
             <sparky>false</sparky>
@@ -505,7 +507,7 @@
             <data-files>1</data-files>
             <info-url>http://www.nar.org/SandT/pdf/Estes/F50T.pdf</info-url>
             <prop-weight-g>37.9</prop-weight-g>
-            <delays>4,6</delays>
+            <delays>6</delays>
             <delay-adjustable>false</delay-adjustable>
             <prop-info>composite</prop-info>
             <sparky>false</sparky>

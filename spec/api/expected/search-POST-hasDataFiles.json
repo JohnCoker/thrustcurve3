@@ -36,7 +36,7 @@
       "dataFiles": 1,
       "infoUrl": "http://www.nar.org/SandT/pdf/Estes/F50T.pdf",
       "propWeightG": 37.9,
-      "delays": "4,6",
+      "delays": "6",
       "delayAdjustable": false,
       "propInfo": "composite",
       "sparky": false,

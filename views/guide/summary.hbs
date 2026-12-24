@@ -58,7 +58,7 @@ If these aren't what you want, use the back button to adjust the inputs or <a hr
       <th class="number" title="maximum speed">{{abbreviate "Velocity" "Vel"}}</th>
       <th class="number hidden-xs" title="maximum acceleration">Accel</th>
       <th class="number apogee" title="maximum altitude">Apogee</th>
-      <th class="number" title="optimal delay time">Delay</th>
+      {{> guide-delay-heading}}
       <th class="action no-sort" title="run details" aria-label="run details"></th>
     </tr>
   </thead>
@@ -75,7 +75,7 @@ If these aren't what you want, use the back button to adjust the inputs or <a hr
       <td class="number" data-sort="{{formatSort simulation.maxVelocity}}">{{formatVelocity simulation.maxVelocity}}</td>
       <td class="number hidden-xs" data-sort="{{formatSort simulation.maxAcceleration}}">{{formatAcceleration simulation.maxAcceleration}}</td>
       <td class="number" data-sort="{{formatSort simulation.maxAltitude}}">{{formatAltitude simulation.maxAltitude}}</td>
-      <td class="number" data-sort="{{formatSort optimalDelay}}">{{formatDuration optimalDelay}}</td>
+      {{> guide-delay-cell this}}
       <td class="action"><a href="{{detailsLink}}" title="run details" aria-label="run details for {{motor.designation}}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a></td>
     </tr>
   {{/each}}
@@ -87,6 +87,16 @@ setupTable('#result-list', {
   expand: true,
 });
 </script>
+{{/if}}
+
+{{#if deployFail}}
+<div class="alert alert-info deploy-failed" role="alert">
+{{#equal deployFail 1}}1 motor{{else}}{{deployFail}} motors{{/equal}} did not work because the ejection charge
+would not deploy recovery slowly enough, or there isn't one.
+If this rocket has electronic deployment,
+{{#if rocketEditLink}}<a href="{{rocketEditLink}}">set that on the rocket</a>{{else}}leave Max Deploy Velocity blank{{/if}}
+to include them.
+</div>
 {{/if}}
 
 <p>

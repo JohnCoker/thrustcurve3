@@ -227,6 +227,17 @@ const WidestValues = {
 export const DesktopWidths = [992, 1200];
 
 /**
+ * Check how many of the elements are on each line, from the top. This waits for the layout, since
+ * mobile Safari can take a moment to follow a change to the size of the window.
+ */
+export async function expectLines(elements: Locator, lines: number[], message: string) {
+  await expect.poll(() => elements.evaluateAll(all => {
+    const tops = all.map(element => Math.round(element.getBoundingClientRect().top));
+    return [...new Set(tops)].sort((a, b) => a - b).map(top => tops.filter(t => t === top).length);
+  }), message).toEqual(lines);
+}
+
+/**
  * Check that the page does not scroll sideways, which puts part of it off a phone's screen, and that nothing runs
  * past the main column, since on a desktop it goes under the sidebar instead, or is cut off at the edge of its own element.
  * Tables are checked with the widest values in the database, which this leaves in each row that came first

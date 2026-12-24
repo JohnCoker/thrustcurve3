@@ -931,8 +931,8 @@ function doMotorGuide(req, res, format) {
                 result['max-velocity'] = simulation.maxVelocity;
                 result['burnout-altitude'] = simulation.burnoutAltitude;
                 result['max-altitude'] = simulation.maxAltitude;
-                if (simulation.apogeeTime > simulation.burnoutTime)
-                  result['optimal-delay'] = simulation.apogeeTime - simulation.burnoutTime;
+                if (judged.optimalDelay != null)
+                  result['optimal-delay'] = judged.optimalDelay;
               }
 
               if (format.isJSON())

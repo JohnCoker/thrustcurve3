@@ -21,7 +21,7 @@
             <max-velocity>1.6698735477435664</max-velocity>
             <burnout-altitude>0.20235254490367527</burnout-altitude>
             <max-altitude>0.26488307719808835</max-altitude>
-            <optimal-delay>0.10000000000000042</optimal-delay>
+            <optimal-delay>0.11757429718875545</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -40,7 +40,7 @@
             <max-velocity>2.410316310624274</max-velocity>
             <burnout-altitude>1.1753143446771883</burnout-altitude>
             <max-altitude>1.2481906875731041</max-altitude>
-            <optimal-delay>0.1072999999999984</optimal-delay>
+            <optimal-delay>0.1353375886524807</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -59,7 +59,7 @@
             <max-velocity>7.519197624278553</max-velocity>
             <burnout-altitude>4.490381788976519</burnout-altitude>
             <max-altitude>7.18249956205094</max-altitude>
-            <optimal-delay>0.7510000000000014</optimal-delay>
+            <optimal-delay>0.7514447183098607</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -78,7 +78,7 @@
             <max-velocity>6.841852838104759</max-velocity>
             <burnout-altitude>3.6290110782218106</burnout-altitude>
             <max-altitude>5.648884259361965</max-altitude>
-            <optimal-delay>0.6585699999999997</optimal-delay>
+            <optimal-delay>0.6703270967741932</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -97,7 +97,7 @@
             <max-velocity>13.96379261190517</max-velocity>
             <burnout-altitude>15.974708037098091</burnout-altitude>
             <max-altitude>25.39688902644509</max-altitude>
-            <optimal-delay>1.4059999999999957</optimal-delay>
+            <optimal-delay>1.406702596618353</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -116,7 +116,7 @@
             <max-velocity>9.085867375449018</max-velocity>
             <burnout-altitude>16.187250126364845</burnout-altitude>
             <max-altitude>16.246285656427514</max-altitude>
-            <optimal-delay>0.10999999999998256</optimal-delay>
+            <optimal-delay>0.13737428896471515</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -135,7 +135,7 @@
             <max-velocity>13.628559079590628</max-velocity>
             <burnout-altitude>16.94112932458465</burnout-altitude>
             <max-altitude>25.854747787516217</max-altitude>
-            <optimal-delay>1.3499999999999979</optimal-delay>
+            <optimal-delay>1.3639362186788133</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -172,7 +172,7 @@
             <max-velocity>55.09111596718002</max-velocity>
             <burnout-altitude>33.54742091746888</burnout-altitude>
             <max-altitude>174.47201272267455</max-altitude>
-            <optimal-delay>5.309399999999984</optimal-delay>
+            <optimal-delay>5.389949999999985</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -191,7 +191,7 @@
             <max-velocity>47.69290224433704</max-velocity>
             <burnout-altitude>44.73859699950268</burnout-altitude>
             <max-altitude>150.46162720857973</max-altitude>
-            <optimal-delay>4.604999999999988</optimal-delay>
+            <optimal-delay>4.673499999999988</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -210,7 +210,7 @@
             <max-velocity>50.3457753460029</max-velocity>
             <burnout-altitude>53.111102727263784</burnout-altitude>
             <max-altitude>167.07452938047723</max-altitude>
-            <optimal-delay>4.7999999999999865</optimal-delay>
+            <optimal-delay>4.923964071856274</optimal-delay>
         </result>
         <result>
             <status>guide-vel</status>
@@ -229,7 +229,7 @@
             <max-velocity>56.398888624332976</max-velocity>
             <burnout-altitude>33.532036959986684</burnout-altitude>
             <max-altitude>181.88275018617568</max-altitude>
-            <optimal-delay>5.4593999999999845</optimal-delay>
+            <optimal-delay>5.5068215915740035</optimal-delay>
         </result>
     </results>
 </motorguide-response>

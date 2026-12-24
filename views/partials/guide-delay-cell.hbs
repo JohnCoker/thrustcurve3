@@ -1,0 +1,2 @@
+{{! a motor's delay in a table of guide results, sorted by the number it shows }}
+<td class="text-right {{#if deployTiming}}warning{{/if}}" data-sort="{{#if deployDelay includeZero=true}}{{formatSort deployDelay}}{{else}}{{#if deployPlugged}}{{formatSort 0}}{{else}}{{formatSort optimalDelay}}{{/if}}{{/if}}">{{> guide-delay this}}</td>

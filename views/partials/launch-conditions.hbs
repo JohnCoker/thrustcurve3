@@ -1,0 +1,71 @@
+{{! the launch conditions to run the guide with, from "conditions"; valueClass is the column class of the numbers }}
+<fieldset>
+<legend>Launch Conditions</legend>
+<div class="form-group">
+  <label for="temperature" class="col-sm-3 control-label" title="air temperature at launch site">Temperature</label>
+  <div class="{{valueClass}}">
+    <input type="number" class="form-control" name="temperature"
+           step="0.1"
+           value="{{conditions/temperature}}">
+    <span class="help-block with-errors"></span>
+  </div>
+  <div class="col-sm-3">
+    <select class="form-control" name="temperatureUnit" required>
+      {{#each temperatureUnits}}
+      <option value="{{label}}" {{#equal label ../conditions/temperatureUnit}}selected{{/equal}}>{{description}}</option>
+      {{/each}}
+    </select>
+  </div>
+</div>
+<div class="form-group">
+  <label for="altitude" class="col-sm-3 control-label" title="ground altitude at launch site">Base Altitude</label>
+  <div class="{{valueClass}}">
+    <input type="number" class="form-control" name="altitude"
+           step="0.1"
+           value="{{conditions/altitude}}">
+    <span class="help-block with-errors"></span>
+  </div>
+  <div class="col-sm-3">
+    <select class="form-control" name="altitudeUnit" required>
+      {{#each altitudeUnits}}
+      <option value="{{label}}" {{#equal label ../conditions/altitudeUnit}}selected{{/equal}}>{{description}}</option>
+      {{/each}}
+    </select>
+  </div>
+</div>
+<div class="form-group">
+  <label for="stableVel" class="col-sm-3 control-label" title="minimum velocity for stability">Stable Velocity</label>
+  <div class="{{valueClass}}">
+    <input type="number" class="form-control" name="stableVel"
+           step="0.1"
+           value="{{conditions/stableVel}}">
+    <span class="help-block with-errors"></span>
+  </div>
+  <div class="col-sm-3">
+    <select class="form-control" name="stableVelUnit" required>
+      {{#each velocityUnits}}
+      <option value="{{label}}" {{#equal label ../conditions/stableVelUnit}}selected{{/equal}}>{{description}}</option>
+      {{/each}}
+    </select>
+  </div>
+</div>
+<div class="form-group">
+  <label for="maxDeployVel" class="col-sm-3 control-label">Max Deploy Velocity</label>
+  <div class="{{valueClass}}">
+    <input type="number" class="form-control" name="maxDeployVel"
+           step="0.1" min="0.1"
+           value="{{conditions/maxDeployVel}}">
+    <span class="help-block with-errors"></span>
+  </div>
+  <div class="col-sm-3">
+    <select class="form-control" name="maxDeployVelUnit" required>
+      {{#each velocityUnits}}
+      <option value="{{label}}" {{#equal label ../conditions/maxDeployVelUnit}}selected{{/equal}}>{{description}}</option>
+      {{/each}}
+    </select>
+  </div>
+  <div class="col-sm-offset-3 col-sm-9">
+    <p class="help-block">Fastest the motor's ejection charge may deploy recovery. Leave blank for electronic deployment.</p>
+  </div>
+</div>
+</fieldset>

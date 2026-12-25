@@ -262,7 +262,8 @@ describe("API v1", function() {
   });
 
   describe("metadata", function() {
-    const SCHEMA = "2008/metadata-response.xsd";
+    const API_SCHEMA = "2026/metadata-response.xsd";
+    const LEGACY_SCHEMA = "2008/metadata-response.xsd";
     describe("GET", function() {
       it("all JSON", function(done) {
         get('/api/v1/metadata.json').then(response => {
@@ -277,7 +278,7 @@ describe("API v1", function() {
       });
       it("all XML", function(done) {
         get('/api/v1/metadata.xml').then(response => {
-          expect(response).toBeValidXML(SCHEMA);
+          expect(response).toBeValidXML(API_SCHEMA);
           expect(response).toMatch(/Kosdon/);
           expect(response).toBeExpected();
           done();
@@ -299,7 +300,7 @@ describe("API v1", function() {
       });
       it("avail XML", function(done) {
         get('/api/v1/metadata.xml?availability=available').then(response => {
-          expect(response).toBeValidXML(SCHEMA);
+          expect(response).toBeValidXML(API_SCHEMA);
           expect(response).not.toMatch(/Kosdon/);
           expect(response).toBeExpected();
           done();
@@ -312,7 +313,7 @@ describe("API v1", function() {
     describe("POST", function() {
       it("all legacy", function(done) {
         post('/servlets/metadata').then(response => {
-          expect(response).toBeValidXML(SCHEMA);
+          expect(response).toBeValidXML(LEGACY_SCHEMA);
           expect(response).toMatch(/Kosdon/);
           expect(response).toBeExpected();
           done();
@@ -334,7 +335,7 @@ describe("API v1", function() {
       });
       it("all XML", function(done) {
         post('/api/v1/metadata.xml').then(response => {
-          expect(response).toBeValidXML(SCHEMA);
+          expect(response).toBeValidXML(API_SCHEMA);
           expect(response).toMatch(/Kosdon/);
           expect(response).toBeExpected();
           done();
@@ -348,7 +349,7 @@ describe("API v1", function() {
                      <availability>available</availability>
                     </metadata-request>`;
         post('/servlets/metadata', body).then(response => {
-          expect(response).toBeValidXML(SCHEMA);
+          expect(response).toBeValidXML(LEGACY_SCHEMA);
           expect(response).not.toMatch(/Kosdon/);
           expect(response).toBeExpected();
           done();
@@ -374,7 +375,7 @@ describe("API v1", function() {
                      <availability>available</availability>
                     </metadata-request>`;
         post('/api/v1/metadata.xml', body).then(response => {
-          expect(response).toBeValidXML(SCHEMA);
+          expect(response).toBeValidXML(API_SCHEMA);
           expect(response).not.toMatch(/Kosdon/);
           expect(response).toBeExpected();
           done();
@@ -382,6 +383,33 @@ describe("API v1", function() {
           fail(e);
           done();
         });
+      });
+    });
+    describe("no matches", function() {
+      const query = 'manufacturer=Estes&impulseClass=O';
+      it("JSON", async function() {
+        expect(JSON.parse(await get('/api/v1/metadata.json?' + query)))
+          .toEqual(jasmine.objectContaining({ manufacturers: [], certOrgs: [], types: [], diameters: [], impulseClasses: [] }));
+      });
+      it("XML", async function() {
+        expect(await get('/api/v1/metadata.xml?' + query)).toBeValidXML(API_SCHEMA);
+      });
+      it("legacy", async function() {
+        const body = '<metadata-request><manufacturer>Estes</manufacturer><impulse-class>O</impulse-class></metadata-request>';
+        expect(await post('/servlets/metadata', body)).toBeValidXML(LEGACY_SCHEMA);
+      });
+    });
+    describe("aliases", function() {
+      it("JSON", async function() {
+        const { manufacturers, certOrgs } = JSON.parse(await get('/api/v1/metadata.json'));
+        expect(manufacturers.find(m => m.abbrev === 'Estes').aliases).toEqual(['ES', 'E']);
+        expect(certOrgs.filter(o => 'aliases' in o)).toEqual([]);
+      });
+      it("XML", async function() {
+        expect(await get('/api/v1/metadata.xml')).toMatchN(/<manufacturer abbrev="Estes" aliases="ES,E">/, 1);
+      });
+      it("not in legacy", async function() {
+        expect(await post('/servlets/metadata')).not.toMatch(/aliases/);
       });
     });
   });
@@ -437,6 +465,53 @@ describe("API v1", function() {
           fail(e);
           done();
         });
+      });
+    });
+    describe("ignoring case", function() {
+      const matches = async query => JSON.parse(await get('/api/v1/search.json?' + query)).matches;
+      it("manufacturer", async function() {
+        const expected = await matches('manufacturer=Estes');
+        expect(expected).toBeGreaterThan(0);
+        expect(await matches('manufacturer=estes')).toBe(expected);
+        expect(await matches('manufacturer=ESTES%20industries')).toBe(expected);
+        expect(await matches('manufacturer=es')).toBe(expected);
+      });
+      it("cert. org.", async function() {
+        const expected = await matches('certOrg=NAR');
+        expect(expected).toBeGreaterThan(0);
+        expect(await matches('certOrg=nar')).toBe(expected);
+      });
+      it("type and availability", async function() {
+        const expected = await matches('type=reload&availability=OOP');
+        expect(expected).toBeGreaterThan(0);
+        expect(await matches('type=RELOAD&availability=oop')).toBe(expected);
+      });
+      it("all availabilities", async function() {
+        const expected = await matches('type=reload');
+        expect(expected).toBeGreaterThan(await matches('type=reload&availability=available'));
+        expect(await matches('type=reload&availability=all')).toBe(expected);
+      });
+      it("unknown is still an error", async function() {
+        const { error } = JSON.parse(await get('/api/v1/search.json?manufacturer=estus'));
+        expect(error).toBe('Invalid manufacturer value "estus".');
+      });
+    });
+    describe("alternate name and cert. date", function() {
+      it("JSON", async function() {
+        const { results } = JSON.parse(await get('/api/v1/search.json?commonName=J1999'));
+        expect(results.map(r => [r.designation, r.altName, r.certDate])).toContain(['J1799N', 'J1999', '2006-05-20']);
+      });
+      it("XML", async function() {
+        const response = await get('/api/v1/search.xml?designation=G80T');
+        expect(response).toBeValidXML(API_SCHEMA);
+        expect(response).toMatch(/<alt-designation>G80T<\/alt-designation>/);
+        expect(response).toMatch(/<cert-date>2013-05-25<\/cert-date>/);
+      });
+      it("not in legacy", async function() {
+        const response = await post('/servlets/search', '<search-request><designation>G80T</designation></search-request>');
+        expect(response).toBeValidXML(LEGACY_SCHEMA);
+        expect(response).toMatch(/<designation>G80T<\/designation>/);
+        expect(response).not.toMatch(/<(alt-|cert-date)/);
       });
     });
     describe("nozzle", function() {
@@ -602,6 +677,34 @@ describe("API v1", function() {
   });
 
   describe("download", function() {
+    describe("several motorIds", function() {
+      const ids = ['56a409280002310000000146', '56a40928000231000000012d'];
+      let expected;
+      beforeAll(async function() {
+        expected = JSON.parse(await post('/api/v1/download.json', JSON.stringify({ motorIds: ids }))).results;
+        expect(new Set(expected.map(r => r.motorId)).size).toBe(2);
+      });
+      it("GET repeated", async function() {
+        const response = await get('/api/v1/download.json?' + ids.map(id => 'motorIds=' + id).join('&'));
+        expect(JSON.parse(response).results).toEqual(expected);
+      });
+      it("GET separated by commas", async function() {
+        const response = await get('/api/v1/download.json?motorIds=' + ids.join(','));
+        expect(JSON.parse(response).results).toEqual(expected);
+      });
+      it("GET motorId separated by commas", async function() {
+        const response = await get('/api/v1/download.json?motorId=' + ids.join(','));
+        expect(JSON.parse(response).results).toEqual(expected);
+      });
+      it("POST separated by commas", async function() {
+        const response = await post('/api/v1/download.json', JSON.stringify({ motorIds: ids.join(', ') }));
+        expect(JSON.parse(response).results).toEqual(expected);
+      });
+      it("XML separated by commas", async function() {
+        const response = await post('/api/v1/download.xml', `<download-request><motor-ids>${ids.join(',')}</motor-ids></download-request>`);
+        expect(response).toMatchN(/<simfile-id>/g, expected.length);
+      });
+    });
     const API_SCHEMA = "2026/download-response.xsd";
     const LEGACY_SCHEMA = "2014/download-response.xsd";
     describe("GET", function() {

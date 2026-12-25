@@ -21,15 +21,12 @@ class Format {
   elementListFull(listName, values, extra, attrs) {
   }
 
-  lengthList(listName, values) {
-    if (values == null || values.length < 1)
-      return false;
-
+  lengthList(listName, values, force) {
     return this.elementList(listName, _.map(values, function(v) {
       // convert to millimeters and round
       if (typeof v === 'number' && isFinite(v))
         return Math.round(v * 10000) / 10;
-    }));
+    }), force);
   }
 
   error(errs) {

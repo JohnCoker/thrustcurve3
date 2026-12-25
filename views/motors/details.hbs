@@ -203,6 +203,15 @@
       </div>
       {{/if}}
 
+      {{#if motor.nozzleThroatDiameter}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Nozzle Throat</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatNozzle motor.nozzleThroatDiameter}}</p>
+        </div>
+      </div>
+      {{/if}}
+
       {{#if motor.nozzleExitDiameter}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Nozzle Exit</label>

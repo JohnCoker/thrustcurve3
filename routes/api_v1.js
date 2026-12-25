@@ -60,16 +60,20 @@ router.all(LegacyPrefix + '*', function(req, res, next) {
 });
 
 /*
- * On errors, instead of a web site page, we send an appropriate error response.
+ * Log a failure on our side, returning the message for the caller, who is not told any more about it.
+ */
+function logFailure(req, error) {
+  // not the query, which may have a password
+  console.error(`API failure: ${req.method} ${req.path}:`, error);
+  return 'Internal server error.';
+}
+
+/*
+ * On errors, instead of a web site page, we send an appropriate error response. A string is a message for the
+ * caller; anything else is a failure on our side.
  */
 function sendError(req, res, error, status) {
-  let msg;
-  if (typeof error === 'string')
-    msg = error;
-  else if (error instanceof Error)
-    msg = error.stack;
-  if (msg == null || msg === '')
-    msg = "Unknown error occurred.";
+  const msg = typeof error === 'string' && error !== '' ? error : logFailure(req, error);
 
   if (status == null)
     status = 500;
@@ -205,26 +209,33 @@ function respond(req, res, format, errs, request) {
 }
 
 /*
+ * Properties to spread into a result, none for the legacy endpoints, whose schemas don't have them.
+ */
+function unlessLegacy(req, info) {
+  return req.isLegacy ? {} : info;
+}
+
+/*
  * /api/v1/metadata
  * Possible motor search criteria, either as XML or JSON.
  */
 function sendMetadata(req, res, format, request, metadata, errs) {
-  format.root('metadata-response', '2008/MetadataResponse');
-  format.elementList('manufacturers', _.map(metadata.manufacturers, function(m) {
-    return {
-      name: m.name,
-      abbrev: m.abbrev
-    };
-  }));
-  format.elementList('cert-orgs', _.map(metadata.certOrgs, function(o) {
-    return {
-      name: o.name,
-      abbrev: o.abbrev
-    };
-  }));
-  format.elementList('types', metadata.types);
-  format.lengthList('diameters', metadata.diameters);
-  format.elementList('impulse-classes', metadata.impulseClasses);
+  // a manufacturer or cert. org., with the aliases a search accepts for it; in XML they are one
+  // comma-separated attribute (the edit forms split on commas, so an alias never has one)
+  function named({ name, abbrev, aliases }) {
+    const info = { name, abbrev };
+    if (!req.isLegacy && aliases != null && aliases.length > 0)
+      info.aliases = format.isXML() ? aliases.join(',') : Array.from(aliases);
+    return info;
+  }
+
+  format.root('metadata-response', (req.isLegacy ? '2008' : '2026') + '/MetadataResponse');
+  // the schemas require every list, even if empty
+  format.elementList('manufacturers', _.map(metadata.manufacturers, named), true);
+  format.elementList('cert-orgs', _.map(metadata.certOrgs, named), true);
+  format.elementList('types', metadata.types, true);
+  format.lengthList('diameters', metadata.diameters, true);
+  format.elementList('impulse-classes', metadata.impulseClasses, true);
   format.sourceURL(fullURL(req, '/'));
   respond(req, res, format, errs, request);
 }
@@ -391,12 +402,15 @@ function doSearch(req, res, format) {
           'manufacturer': mfr.name,
           'manufacturer-abbrev': mfr.abbrev,
           designation: motor.designation,
+          ...unlessLegacy(req, { 'alt-designation': motor.altDesignation }),
           'common-name': motor.commonName,
+          ...unlessLegacy(req, { 'alt-name': motor.altName }),
           'impulse-class': motor.impulseClass,
           diameter: motor.diameter * 1000,
           length: motor.length * 1000,
           type: motor.type,
           'cert-org': org.name,
+          ...unlessLegacy(req, { 'cert-date': motor.certDate?.toISOString() }),
           'avg-thrust-n': motor.avgThrust,
           'max-thrust-n': motor.maxThrust,
           'tot-impulse-ns': motor.totalImpulse,
@@ -406,11 +420,12 @@ function doSearch(req, res, format) {
           'total-weight-g': motor.totalWeight * 1000,
           'prop-weight-g': motor.propellantWeight * 1000,
           delays: motor.delays,
-          ...(req.isLegacy ? {} : { 'delay-adjustable': motor.delayAdjustable }),
+          ...unlessLegacy(req, { 'delay-adjustable': motor.delayAdjustable }),
           'case-info': motor.caseInfo,
           'prop-info': motor.propellantInfo,
-          ...(req.isLegacy ? {} : {
+          ...unlessLegacy(req, {
             'nozzle-info': motor.nozzleType,
+            'nozzle-throat-diameter': toFracMM(motor.nozzleThroatDiameter),
             'nozzle-exit-diameter': toFracMM(motor.nozzleExitDiameter),
           }),
           sparky: motor.sparky,
@@ -486,7 +501,7 @@ function doDownload(req, res, format) {
           format: simfile.format,
           source: simfile.dataSource,
           license: simfile.license || '',
-          ...(req.isLegacy ? {} : {
+          ...unlessLegacy(req, {
             // the date NewestFirst sorts by, so it agrees with the order of the results
             'upload-date': simfile.updatedAt,
             'measured-date': simfile.measuredDate?.toISOString(),
@@ -776,7 +791,9 @@ function doSaveRockets(req, res, format) {
                 name: upsert.name,
               };
               if (err) {
-                errs(errors.INVALID_ROCKET, 'Error saving rocket definition: {1}', err.message);
+                // what is wrong with the rocket is for the caller to fix, but not a database failure
+                errs(errors.INVALID_ROCKET, 'Error saving rocket definition: {1}',
+                     err instanceof mongoose.Error.ValidationError ? err.message : logFailure(req, err));
                 result.status = 'invalid';
               } else {
                 result.id = updated._id.toString();

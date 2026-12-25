@@ -52,6 +52,19 @@ node database/util/designbackfill.js --mmrsim "<connection string>"
 node database/util/designbackfill.js --mmrsim --apply "<connection string>"
 ```
 
+## Nozzle Throats
+
+`util/nozzlethroats.mongo` is a mongosh script that fills in motors' nozzle throat
+diameters from MMRocket Sim's API. It fills only empty throats. Exit diameters
+within 0.1mm of the API's are changed to match, and larger differences are only
+listed. Save the API's reply first, then run the script from the repository root.
+It is a dry run unless `apply` is set, and running it again changes nothing:
+```
+curl -f -H "Authorization: Bearer $MMRSIM_API_KEY" -o tmp/nozzles.json https://api.mmrsim.mountainmanrockets.com/nozzles
+mongosh "<connection string>" database/util/nozzlethroats.mongo
+mongosh "<connection string>" --eval 'var apply = true' database/util/nozzlethroats.mongo
+```
+
 ## Schema
 
 The __schema__ module contains the Mongoose schema used by the site.

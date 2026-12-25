@@ -42,7 +42,6 @@ Each new detail has to be stored, shown and filtered on, so add them together.
  * NAR contest status
  * TARC-eligible status
  * nozzle data for manufacturers besides AeroTech and Loki, as it becomes available
- * nozzle throat diameter (only the exit diameter is stored)
  * plugged motors on the search form (the page URL already takes `delays=P`) and in the API
  * range for total impulse on the search form (the page URL already takes one); impulse class may be enough
  * multi-select for propellant and motor type (e.g. all but hybrid)
@@ -52,10 +51,9 @@ Each new detail has to be stored, shown and filtered on, so add them together.
 
 ## API
 
-Text query and aliases can go first. Leave v2 until the motor entries and details above are settled.
+Text query can go first. Leave v2 until the motor entries and details above are settled.
 
  * support text query in API search
- * return manufacturer aliases in metadata
  * API keys with per-key rate limiting
  * v2 API fully modern RESTFUL
  * AI search

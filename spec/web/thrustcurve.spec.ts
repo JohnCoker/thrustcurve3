@@ -1919,24 +1919,29 @@ test.describe('admin', () => {
     const id = await form.locator('input[name="_id"]').inputValue();
     try {
       await expect(form.locator('input[name="nozzleType"]')).toHaveValue('');
+      await expect(form.locator('input[name="nozzleThroatDiameter"]')).toHaveValue('');
       await expect(form.locator('input[name="nozzleExitDiameter"]')).toHaveValue('');
       await page.goto(detailsUrl);
+      await expect(page.getByText('Nozzle Throat')).toHaveCount(0);
       await expect(page.getByText('Nozzle Exit')).toHaveCount(0);
 
       await page.goto(editUrl);
       await form.locator('input[name="nozzleType"]').fill('Medusa: center + 2 outer open');
+      await form.locator('input[name="nozzleThroatDiameter"]').fill('2.54');
       await form.locator('input[name="nozzleExitDiameter"]').fill('4.78');
       await form.getByRole('button', { name: 'Submit' }).click();
       await page.waitForURL(/result=saved/);
+      await expect(form.locator('input[name="nozzleThroatDiameter"]')).toHaveValue('2.54');
       await expect(form.locator('input[name="nozzleExitDiameter"]')).toHaveValue('4.78');
 
       await page.goto(detailsUrl);
       await expect(detail('Nozzle Type')).toHaveText('Medusa: center + 2 outer open');
+      await expect(detail('Nozzle Throat')).toHaveText('2.54 mm');
       await expect(detail('Nozzle Exit')).toHaveText('4.78 mm');
 
       const search = await page.request.get(`/api/v1/search.json?manufacturer=AeroTech&designation=${designation}`);
       expect((await search.json()).results[0])
-        .toMatchObject({ nozzleInfo: 'Medusa: center + 2 outer open', nozzleExitDiameter: 4.78 });
+        .toMatchObject({ nozzleInfo: 'Medusa: center + 2 outer open', nozzleThroatDiameter: 2.54, nozzleExitDiameter: 4.78 });
       const legacy = await page.request.post('/servlets/search', {
         headers: { 'Content-Type': 'text/xml' },
         data: `<search-request><manufacturer>AeroTech</manufacturer><designation>${designation}</designation></search-request>`,
@@ -1947,14 +1952,16 @@ test.describe('admin', () => {
 
       await page.goto(editUrl);
       await form.locator('input[name="nozzleType"]').fill('');
+      await form.locator('input[name="nozzleThroatDiameter"]').fill('');
       await form.locator('input[name="nozzleExitDiameter"]').fill('');
       await form.getByRole('button', { name: 'Submit' }).click();
       await page.waitForURL(/result=saved/);
       await page.goto(detailsUrl);
       await expect(page.getByText('Nozzle Type')).toHaveCount(0);
+      await expect(page.getByText('Nozzle Throat')).toHaveCount(0);
       await expect(page.getByText('Nozzle Exit')).toHaveCount(0);
     } finally {
-      await page.request.post(editUrl, { form: { _id: id, nozzleType: '', nozzleExitDiameter: '' } });
+      await page.request.post(editUrl, { form: { _id: id, nozzleType: '', nozzleThroatDiameter: '', nozzleExitDiameter: '' } });
     }
   });
 });

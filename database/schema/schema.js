@@ -196,6 +196,8 @@ function makeMotorModel(mongoose) {
     hazmatExempt: { type: Boolean, default: false },
     csfmApproved: { type: Boolean, default: false },
     nozzleType: String,
+    // throat and exit of the nozzle; with several open holes (Medusa), the single diameter with their total area
+    nozzleThroatDiameter: { type: Number, min: 0.0001 },
     nozzleExitDiameter: { type: Number, min: 0.001 },
     dataSheet: { type: String, match: UrlRegex },
     availability: { type: String, required: true, enum: MotorAvailabilityEnum }

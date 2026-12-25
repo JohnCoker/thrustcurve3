@@ -3,6 +3,8 @@
 export interface NameAndAbbrev {
   name: string;
   abbrev: string;
+  /** also accepted by search */
+  aliases?: string[];
 }
 
 export interface MetadataRequest {
@@ -20,6 +22,8 @@ export interface MetadataResponse {
   types: ('SU' | 'reload' | 'hybrid')[];
   diameters: number[];
   impulseClasses: string[];
+  /** page to cite for this response */
+  source_url?: string;
   error?: string;
 }
 
@@ -45,9 +49,12 @@ export interface SearchResult {
   manufacturer: string;
   manufacturerAbbrev: string;
   designation: string;
+  altDesignation?: string;
   commonName: string;
+  altName?: string;
   impulseClass: string;
   certOrg: string;
+  certDate?: string;
   diameter: number;
   length: number;
   type: string;
@@ -64,10 +71,13 @@ export interface SearchResult {
   caseInfo?: string;
   propInfo?: string;
   nozzleInfo?: string;
+  nozzleThroatDiameter?: number;
   nozzleExitDiameter?: number;
   sparky: boolean;
   updatedOn: string;
   availability: 'regular' | 'occasional' | 'OOP';
+  /** motor page to cite */
+  source_url?: string;
 }
 
 export interface SearchResponse {
@@ -79,10 +89,17 @@ export interface SearchResponse {
   }>;
   matches: number;
   results: SearchResult[];
+  source_url?: string;
+  error?: string;
 }
 
-export interface DownloadRequest {
-  motorIds: string[];
+/** One motor or several, but not both. */
+export type DownloadRequest = DownloadOptions & (
+  { motorIds: string[]; motorId?: never } |
+  { motorId: string; motorIds?: never }
+);
+
+export interface DownloadOptions {
   format?: 'RASP' | 'RockSim';
   license?: 'PD' | 'free' | 'other';
   data?: 'file' | 'samples' | 'both';
@@ -106,6 +123,8 @@ export interface DownloadResult {
   samples?: DataSample[];
   infoUrl: string;
   dataUrl: string;
+  /** simulator file page to cite */
+  source_url?: string;
 }
 
 export interface DownloadResponse {
@@ -138,7 +157,8 @@ export interface Rocket {
 
 export interface GetRocketsRequest {
   username: string;
-  password: string;
+  /** omit to get only the public rockets */
+  password?: string;
 }
 
 export interface GetRocketsResponse {
@@ -187,6 +207,8 @@ export interface MotorGuideResult {
   commonName: string;
   thrustToWeight: number;
   simulationsRun: number;
+  liftoffMass?: number;
+  burnoutMass?: number;
   liftoffTime: number;
   burnoutTime: number;
   apogeeTime: number;
@@ -197,6 +219,8 @@ export interface MotorGuideResult {
   maxAltitude: number;
   optimalDelay: number;
   status: 'ok' | '5-to-1' | 'guide-vel' | 'too-low';
+  /** motor page to cite */
+  source_url?: string;
 }
 
 export interface MotorGuideResponse {
@@ -210,5 +234,6 @@ export interface MotorGuideResponse {
   results: MotorGuideResult[];
   okCount: number;
   failedCount: number;
+  source_url?: string;
   error?: string;
 } 

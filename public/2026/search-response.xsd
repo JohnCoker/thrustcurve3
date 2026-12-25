@@ -52,13 +52,16 @@
 	            <xs:element name="manufacturer" type="xs:string" minOccurs="0"/>
 	            <xs:element name="manufacturer-abbrev" type="xs:string" minOccurs="0"/>
 	            <xs:element name="designation" type="xs:string" minOccurs="0"/>
+                    <xs:element name="alt-designation" type="xs:string" minOccurs="0"/>
 	            <xs:element name="brand-name" type="xs:string" minOccurs="0"/>
 	            <xs:element name="common-name" type="xs:string" minOccurs="0"/>
+                    <xs:element name="alt-name" type="xs:string" minOccurs="0"/>
 	            <xs:element name="impulse-class" type="xs:string" minOccurs="0"/>
                     <xs:element name="diameter" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="length" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="type" type="xs:string" minOccurs="0"/>
 	            <xs:element name="cert-org" type="xs:string" minOccurs="0"/>
+                    <xs:element name="cert-date" type="xs:date" minOccurs="0"/>
                     <xs:element name="avg-thrust-n" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="max-thrust-n" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="tot-impulse-ns" type="xs:decimal" minOccurs="0"/>
@@ -72,6 +75,7 @@
                     <xs:element name="case-info" type="xs:string" minOccurs="0"/>
                     <xs:element name="prop-info" type="xs:string" minOccurs="0"/>
                     <xs:element name="nozzle-info" type="xs:string" minOccurs="0"/>
+                    <xs:element name="nozzle-throat-diameter" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="nozzle-exit-diameter" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="sparky" type="xs:boolean" minOccurs="0"/>
                     <xs:element name="updated-on" type="xs:date" minOccurs="0"/>

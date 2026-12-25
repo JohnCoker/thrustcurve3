@@ -497,7 +497,10 @@ describe("data", function() {
       expect(fmt.elementList('things', [])).toBe(false);
       expect(fmt.elementList('things', null)).toBe(false);
       expect(fmt.elementList('forced', null, true)).toBe(true);
+      expect(fmt.lengthList('lengths', [])).toBe(false);
+      expect(fmt.lengthList('forced-lengths', null, true)).toBe(true);
       expect(fmt.toString()).toContain('<forced/>');
+      expect(fmt.toString()).toContain('<forced-lengths/>');
     });
 
     it("elementListFull nests arrays and formats dates", function() {
@@ -547,7 +550,9 @@ describe("data", function() {
       const fmt = new JSONFormat();
       expect(fmt.elementList('things', [])).toBe(false);
       expect(fmt.elementList('forced-list', null, true)).toBe(true);
-      expect(JSON.parse(fmt.toString())).toEqual({ forcedList: [] });
+      expect(fmt.lengthList('lengths', [])).toBe(false);
+      expect(fmt.lengthList('forced-lengths', null, true)).toBe(true);
+      expect(JSON.parse(fmt.toString())).toEqual({ forcedList: [], forcedLengths: [] });
     });
 
     it("elementListFull with a child name and extra values", function() {

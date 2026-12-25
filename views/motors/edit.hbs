@@ -260,6 +260,18 @@ No changes to save;
     </div>
   </div>
   <div class="form-group">
+    <label for="nozzleThroatDiameter" class="col-sm-3 control-label">Nozzle Throat</label>
+    <div class="col-sm-9">
+      <div class="input-group">
+        <input type="number" class="form-control" name="nozzleThroatDiameter"
+               step="0.01" min="0.1"
+               value="{{{motor.nozzleThroatDiameter}}}">
+        <span class="input-group-addon">mm</span>
+      </div>
+      <span class="help-block with-errors"></span>
+    </div>
+  </div>
+  <div class="form-group">
     <label for="nozzleExitDiameter" class="col-sm-3 control-label">Nozzle Exit</label>
     <div class="col-sm-9">
       <div class="input-group">

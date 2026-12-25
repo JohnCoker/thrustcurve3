@@ -20,6 +20,7 @@
             <length>45</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>1998-10-01</cert-date>
             <avg-thrust-n>2.36</avg-thrust-n>
             <max-thrust-n>4.95</max-thrust-n>
             <tot-impulse-ns>0.59</tot-impulse-ns>
@@ -195,6 +196,7 @@
             <length>70</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>1995-03-25</cert-date>
             <avg-thrust-n>5.03</avg-thrust-n>
             <max-thrust-n>12.14</max-thrust-n>
             <tot-impulse-ns>4.33</tot-impulse-ns>
@@ -221,6 +223,7 @@
             <length>70</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2001-06-18</cert-date>
             <avg-thrust-n>10.86</avg-thrust-n>
             <max-thrust-n>21.73</max-thrust-n>
             <tot-impulse-ns>8.8</tot-impulse-ns>
@@ -321,6 +324,7 @@
             <length>70</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>1992-04-19</cert-date>
             <avg-thrust-n>9.4</avg-thrust-n>
             <max-thrust-n>26.01</max-thrust-n>
             <tot-impulse-ns>17.49</tot-impulse-ns>
@@ -347,6 +351,7 @@
             <length>95</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2011-09-25</cert-date>
             <avg-thrust-n>11.17</avg-thrust-n>
             <max-thrust-n>33.29</max-thrust-n>
             <tot-impulse-ns>27.24</tot-impulse-ns>
@@ -372,6 +377,7 @@
             <length>95</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2001-05-06</cert-date>
             <avg-thrust-n>9.02</avg-thrust-n>
             <max-thrust-n>19.47</max-thrust-n>
             <tot-impulse-ns>27.87</tot-impulse-ns>
@@ -398,6 +404,7 @@
             <length>114</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2013-01-06</cert-date>
             <avg-thrust-n>15.97</avg-thrust-n>
             <max-thrust-n>26.44</max-thrust-n>
             <tot-impulse-ns>33.38</tot-impulse-ns>
@@ -424,6 +431,7 @@
             <length>70</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2003-07-10</cert-date>
             <avg-thrust-n>32.95</avg-thrust-n>
             <max-thrust-n>49.3</max-thrust-n>
             <tot-impulse-ns>33.56</tot-impulse-ns>
@@ -449,6 +457,7 @@
             <length>114</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2012-11-25</cert-date>
             <avg-thrust-n>14.38</avg-thrust-n>
             <max-thrust-n>25.26</max-thrust-n>
             <tot-impulse-ns>49.61</tot-impulse-ns>
@@ -475,6 +484,7 @@
             <length>98</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>2005-04-10</cert-date>
             <avg-thrust-n>26.96</avg-thrust-n>
             <max-thrust-n>39.16</max-thrust-n>
             <tot-impulse-ns>62.19</tot-impulse-ns>
@@ -500,6 +510,7 @@
             <length>98</length>
             <type>SU</type>
             <cert-org>National Association of Rocketry</cert-org>
+            <cert-date>1995-09-03</cert-date>
             <avg-thrust-n>53.73</avg-thrust-n>
             <max-thrust-n>79.59</max-thrust-n>
             <tot-impulse-ns>76.83</tot-impulse-ns>

@@ -4,6 +4,8 @@ dir=$(cd "$(dirname "$0")" && pwd)
 
 export MONGODB_URI='mongodb://127.0.0.1/test'
 export NODE_ENV="test"
+# even if the shell sets another zone, since some motors' certDate in the sample data is a time, whose date depends on it
+export TZ=UTC
 # the tests expect design files to be read locally, without MMRocket Sim;
 # run bin/www to try uploads with MMRSIM_API_KEY set
 unset MMRSIM_API_KEY

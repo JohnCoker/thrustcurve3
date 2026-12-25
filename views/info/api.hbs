@@ -100,14 +100,15 @@ There is a <a href="/api/v1/swagger.json">OpenAPI (Swagger) spec</a> for the JSO
 <a class="url" href="https://swagger.io/tools/swagger-inspector/" target="_blank">Swagger Inspector</a>
 to explore the API with it.
 You can
-<a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5" target="_blank">Browse the hosted documentation</a>
+<a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0" target="_blank">Browse the hosted documentation</a>
 or point Swagger Inspector (or similar OpenAPI tool) at <code>https://www.thrustcurve.org/api/v1/swagger.json</code>
 .
 </p>
 
 <p>
-Each API is described in its own section below. The JSON and XML endpoints support both GET and POST and the
-compatible endpoints support only POST (and only XML).
+Each API is described in its own section below. The JSON and XML endpoints support both GET and POST,
+except that <b>saverockets</b> and <b>motorguide</b> need POST, since a rocket can't be given in a query string.
+The compatible endpoints support only POST (and only XML).
 </p>
 
 <p>
@@ -137,9 +138,9 @@ The metadata API doesn't return stats or data on individual motors, but instead 
 </p>
 
 <ul class="tap-lines">
-<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/metadata" target="_blank">Swagger documentation for the JSON API</a></li>
+<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0#/metadata" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2014/metadata-request.xsd" target="_blank">XSD for the XML API request</a></li>
-<li><a href="/2008/metadata-response.xsd" target="_blank">XSD for the XML API response</a></li>
+<li><a href="/2026/metadata-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
 
 <p>
@@ -174,7 +175,7 @@ returns data on specific motors in the the database. This API could be used to d
 </p>
 
 <ul class="tap-lines">
-<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/search" target="_blank">Swagger documentation for the JSON API</a></li>
+<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0#/search" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2020/search-request.xsd" target="_blank">XSD for the XML API request</a></li>
 <li><a href="/2026/search-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
@@ -201,7 +202,7 @@ The request specifies one or more motors and may also specify criteria for the s
 </p>
 
 <ul class="tap-lines">
-<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/download" target="_blank">Swagger documentation for the JSON API</a></li>
+<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0#/download" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2020/download-request.xsd" target="_blank">XSD for the XML API request</a></li>
 <li><a href="/2026/download-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
@@ -236,7 +237,7 @@ any user whose email address you know.
 </p>
 
 <ul class="tap-lines">
-<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/account/post_getrockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
+<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0#/account/post_getrockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2015/getrockets-request.xsd" target="_blank">XSD for the XML API request</a></li>
 <li><a href="/2020/getrockets-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
@@ -257,7 +258,7 @@ of rockets to save.
 </p>
 
 <ul class="tap-lines">
-<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/account/post_saverockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
+<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0#/account/post_saverockets_json" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2020/saverockets-request.xsd" target="_blank">XSD for the XML API request</a></li>
 <li><a href="/2020/saverockets-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>
@@ -279,7 +280,7 @@ guide page).
 </p>
 
 <ul class="tap-lines">
-<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.0.5#/guide/post_motorguide_json" target="_blank">Swagger documentation for the JSON API</a></li>
+<li><a href="https://app.swaggerhub.com/apis/JCSW7/thrustcurveorg-api/1.1.0#/guide/post_motorguide_json" target="_blank">Swagger documentation for the JSON API</a></li>
 <li><a href="/2014/motorguide-request.xsd" target="_blank">XSD for the XML API request</a></li>
 <li><a href="/2020/motorguide-response.xsd" target="_blank">XSD for the XML API response</a></li>
 </ul>

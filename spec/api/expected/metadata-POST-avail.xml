@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<metadata-response xmlns="http://www.thrustcurve.org/2008/MetadataResponse" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.thrustcurve.org/2008/MetadataResponse http://www.thrustcurve.org/2008/metadata-response.xsd">
+<metadata-response xmlns="http://www.thrustcurve.org/2026/MetadataResponse" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.thrustcurve.org/2026/MetadataResponse http://www.thrustcurve.org/2026/metadata-response.xsd">
     <manufacturers>
-        <manufacturer abbrev="AeroTech">AeroTech</manufacturer>
-        <manufacturer abbrev="Estes">Estes Industries</manufacturer>
+        <manufacturer abbrev="AeroTech" aliases="AT,A,AEROT,ISP,AeroTech/Apogee">AeroTech</manufacturer>
+        <manufacturer abbrev="Estes" aliases="ES,E">Estes Industries</manufacturer>
     </manufacturers>
     <cert-orgs>
         <cert-org abbrev="NAR">National Association of Rocketry</cert-org>

@@ -2,11 +2,22 @@
   "manufacturers": [
     {
       "name": "AeroTech",
-      "abbrev": "AeroTech"
+      "abbrev": "AeroTech",
+      "aliases": [
+        "AT",
+        "A",
+        "AEROT",
+        "ISP",
+        "AeroTech/Apogee"
+      ]
     },
     {
       "name": "Estes Industries",
-      "abbrev": "Estes"
+      "abbrev": "Estes",
+      "aliases": [
+        "ES",
+        "E"
+      ]
     }
   ],
   "certOrgs": [

@@ -10,7 +10,7 @@ info:
   license:
     name: ISC license
     url: 'https://opensource.org/licenses/ISC'
-  version: 1.0.5
+  version: 1.1.0
 
 host: www.thrustcurve.org
 basePath: /api/v1
@@ -43,7 +43,7 @@ paths:
       parameters:
         - name: manufacturer
           in: query
-          description: manufacturer name or abbreviation
+          description: manufacturer name, abbreviation or alias, ignoring case
           type: string
           required: false
         - name: impulseClass
@@ -67,7 +67,7 @@ paths:
           required: false
         - name: certOrg
           in: query
-          description: certification organization name or abbreviation
+          description: certification organization name, abbreviation or alias, ignoring case
           type: string
           required: false
         - name: availability
@@ -107,6 +107,105 @@ paths:
           schema:
             $ref: '#/definitions/MetadataResponse'
   /search.json:
+    get:
+      tags:
+        - search
+      description: The GET method specifies search criteria as query parameters, matched ignoring case. At least one criterion must be specified.
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: query
+          description: motorId from an earlier SearchResponse result
+          type: string
+          required: false
+        - name: manufacturer
+          in: query
+          description: manufacturer name, abbreviation or alias from MetadataResponse
+          type: string
+          required: false
+        - name: designation
+          in: query
+          description: >
+            Exact manufacturer designation, without a delay suffix. Fractional motors use this field,
+            not commonName, with the slash encoded (1%2F2A6).
+          type: string
+          required: false
+        - name: commonName
+          in: query
+          description: >
+            Letter then nominal average thrust (C6, D12). A delay or catalog prefix is removed before
+            matching (C6-5, G80W, 41F36-11A). Include manufacturer when the brand is known; the name
+            is shared.
+          type: string
+          required: false
+        - name: impulseClass
+          in: query
+          description: letter class from MetadataResponse impulseClasses. A fractional motor such as 1/2A uses that letter.
+          type: string
+          required: false
+        - name: diameter
+          in: query
+          description: motor diameter in mm
+          type: number
+          required: false
+        - name: type
+          in: query
+          description: motor type
+          type: string
+          enum:
+            - SU
+            - reload
+            - hybrid
+          required: false
+        - name: certOrg
+          in: query
+          description: certification organization name, abbreviation or alias, ignoring case
+          type: string
+          required: false
+        - name: sparky
+          in: query
+          description: whether or not the motor produces sparks in the exhaust
+          type: boolean
+          required: false
+        - name: infoUpdatedSince
+          in: query
+          description: only motors updated since the specified date
+          type: string
+          format: date
+          required: false
+        - name: hasDataFiles
+          in: query
+          description: only motors with data files
+          type: boolean
+          required: false
+        - name: dataUpdatedSince
+          in: query
+          description: only motors with data files updated since the specified date
+          type: string
+          format: date
+          required: false
+        - name: availability
+          in: query
+          description: available (in production) or regular. Omit to include out-of-production motors.
+          type: string
+          enum:
+            - regular
+            - occasional
+            - OOP
+            - available
+            - all
+          required: false
+        - name: maxResults
+          in: query
+          description: maximum number of motors to return. Default 20; 0 returns every match. There is no page offset.
+          type: integer
+          required: false
+      responses:
+        '200':
+          description: Search response. Only fields with values will be returned.
+          schema:
+            $ref: '#/definitions/SearchResponse'
     post:
       tags:
         - search
@@ -128,6 +227,69 @@ paths:
           schema:
             $ref: '#/definitions/SearchResponse'
   /download.json:
+    get:
+      tags:
+        - download
+      description: The GET method specifies motor identifiers as query parameters, at least one required.
+      produces:
+        - application/json
+      parameters:
+        - name: motorId
+          in: query
+          description: >
+            unique identifier of one motor, from SearchResponse motorId. Do not send this together
+            with motorIds.
+          type: string
+          required: false
+        - name: motorIds
+          in: query
+          description: >
+            unique identifiers of motors to download data for, either repeating the parameter for each
+            (motorIds=1&motorIds=2) or separated by commas (motorIds=1,2). Do not send this together
+            with motorId.
+          type: array
+          items:
+            type: string
+          collectionFormat: multi
+          required: false
+        - name: format
+          in: query
+          description: data file format
+          type: string
+          enum:
+            - RASP
+            - RockSim
+          required: false
+        - name: license
+          in: query
+          description: license for data file
+          type: string
+          enum:
+            - PD
+            - free
+            - other
+          required: false
+        - name: data
+          in: query
+          description: >
+            file returns the Base64 simulator file in results data. samples returns the thrust curve
+            in results samples. both returns both. Default is file.
+          type: string
+          enum:
+            - file
+            - samples
+            - both
+          required: false
+        - name: maxResults
+          in: query
+          description: maximum number of data files to return
+          type: integer
+          required: false
+      responses:
+        '200':
+          description: Motor data downloads. One or more result returned for each valid motor identifier.
+          schema:
+            $ref: '#/definitions/DownloadResponse'
     post:
       tags:
         - download
@@ -218,7 +380,7 @@ definitions:
     description: metadata query criteria
     properties:
       manufacturer:
-        description: manufacturer name or abbreviation
+        description: manufacturer name, abbreviation or alias, ignoring case
         type: string
         example: Estes
       impulseClass:
@@ -238,7 +400,7 @@ definitions:
           - hybrid
         example: SU
       certOrg:
-        description: certification organization name or abbreviation
+        description: certification organization name, abbreviation or alias, ignoring case
         type: string
         example: NAR
       availability:
@@ -320,19 +482,26 @@ definitions:
       abbrev:
         type: string
         description: most common abbreviation
+      aliases:
+        type: array
+        description: other names a search accepts, if any
+        items:
+          type: string
+        example:
+          - AT
 
   SearchRequest:
     type: object
     description: >
       Motor search criteria. Every property is optional. Set at least one criterion
-      other than maxResults.
+      other than maxResults. Values are matched ignoring case.
     properties:
       id:
         description: motorId from an earlier SearchResponse result
         type: string
         example: 56a40928000231000000001f
       manufacturer:
-        description: manufacturer name or abbrev from MetadataResponse, matched case-sensitive
+        description: manufacturer name, abbreviation or alias from MetadataResponse
         type: string
         example: Estes
       designation:
@@ -367,7 +536,7 @@ definitions:
           - hybrid
         example: SU
       certOrg:
-        description: certification organization name or abbreviation
+        description: certification organization name, abbreviation or alias, ignoring case
         type: string
         example: NAR
       sparky:
@@ -462,10 +631,18 @@ definitions:
               description: manufacturer designation
               type: string
               example: C6
+            altDesignation:
+              description: another designation the motor is known by, if any. A search by designation matches it too.
+              type: string
+              example: M1939W
             commonName:
               description: common name of the motor. Its digits are nominal average thrust and often differ from avgThrustN.
               type: string
               example: C6
+            altName:
+              description: another common name the motor is known by, if any. A search by commonName matches it too.
+              type: string
+              example: J1999
             impulseClass:
               description: letter class of motor total impulse
               type: string
@@ -474,6 +651,11 @@ definitions:
               description: certification organization name
               type: string
               example: National Association of Rocketry
+            certDate:
+              description: date the motor was certified, if known
+              type: string
+              format: date
+              example: '1991-11-04'
             diameter:
               description: motor diameter in millimeters
               type: number
@@ -507,7 +689,7 @@ definitions:
               type: integer
               example: 3
             infoUrl:
-              description: ThrustCurve info URL
+              description: manufacturer or certification web page or document about the motor
               type: string
               format: url
               example: 'https://nar.org/SandT/pdf/Estes/C6.pdf'
@@ -539,8 +721,12 @@ definitions:
               description: nozzle type or configuration if known
               type: string
               example: 'Medusa: center + 2 outer open'
+            nozzleThroatDiameter:
+              description: nozzle throat diameter in millimeters (for multiple holes, the diameter with the same total area)
+              type: number
+              example: 2.54
             nozzleExitDiameter:
-              description: nozzle exit diameter in millimeters
+              description: nozzle exit diameter in millimeters (for multiple holes, the diameter with the same total area)
               type: number
               example: 4.78
             sparky:
@@ -811,7 +997,7 @@ definitions:
         description: account email address
         example: flier.fred@gmail.com
       password:
-        description: account password
+        description: account password. Omit to get only the public rockets.
         type: string
         example: secret
   GetRocketsResponse:
@@ -928,7 +1114,7 @@ definitions:
             type: number
             example: 1.0
       manufacturer:
-        description: manufacturer name or abbreviation
+        description: manufacturer name, abbreviation or alias, ignoring case
         type: string
         example: Estes
       impulseClass:
@@ -1023,6 +1209,14 @@ definitions:
               description: number of simulations run
               type: number
               example: 1
+            liftoffMass:
+              description: mass of the rocket with the loaded motor in kilograms
+              type: number
+              example: 0.125
+            burnoutMass:
+              description: mass of the rocket with the spent motor in kilograms
+              type: number
+              example: 0.1
             liftoffTime:
               description: time until liftoff in seconds
               type: number

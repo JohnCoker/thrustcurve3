@@ -4,6 +4,9 @@ if (process.env.NODE_ENV == null)
   process.env.NODE_ENV = 'development';
 if (process.env.DOMAIN == null)
   process.env.DOMAIN = 'localhost:3000';
+// the same dates and times wherever this runs
+if (process.env.TZ == null)
+  process.env.TZ = 'UTC';
 
 /**
  * Module dependencies.

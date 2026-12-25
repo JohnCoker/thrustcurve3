@@ -1,0 +1,105 @@
+/*
+ * Copyright 2026 John Coker for ThrustCurve.org
+ * Licensed under the ISC License, https://opensource.org/licenses/ISC
+ *
+ * Load nozzle throat diameters from MMRocket Sim's nozzle data, which covers AeroTech
+ * and Loki motors and identifies each by its ID here. For Medusa nozzles the throat is
+ * the equivalent of all the open holes, the same way as the exit.
+ *
+ * Only empty throats are filled. A motor with another throat already is reported and
+ * left alone. Exit diameters that differ by no more than ExitTolerance are changed to
+ * match, for consistency; one that differs by more, or that only one side has, is
+ * reported and left alone. Running this again changes nothing.
+ *
+ * The data is read from nozzleFile (default tmp/nozzles.json, relative to the directory
+ * mongosh runs in), a saved reply of the API:
+ *   curl -f -H "Authorization: Bearer $MMRSIM_API_KEY" -o tmp/nozzles.json \
+ *     https://api.mmrsim.mountainmanrockets.com/nozzles
+ *
+ * Dry run:
+ *   mongosh "<connection string>" database/util/nozzlethroats.mongo
+ * Apply:
+ *   mongosh "<connection string>" --eval 'var apply = true' database/util/nozzlethroats.mongo
+ */
+
+const fs = require('fs'),
+      path = require('path'),
+      { toFracMM, fromFracMM } = require(path.join(__dirname, '../../lib/number'));
+
+const doApply = typeof apply !== 'undefined' && apply === true;
+const file = typeof nozzleFile !== 'undefined' ? nozzleFile : 'tmp/nozzles.json';
+
+// the largest difference in exit diameters (meters) taken as rounding, not another nozzle
+const ExitTolerance = 0.0001;
+
+// to 0.01mm, the precision the edit form stores
+function round(m) {
+  const mm = toFracMM(m);
+  return mm == null ? null : fromFracMM(mm);
+}
+
+function showMM(m) {
+  return m == null ? 'none' : (m * 1000).toFixed(2) + ' mm';
+}
+
+print(doApply ? 'APPLYING changes' : 'DRY RUN (pass --eval \'var apply = true\' to write)');
+
+const { generated, motors: rows } = JSON.parse(fs.readFileSync(file, 'utf8')).nozzles;
+print(`${rows.length} motors in data generated ${generated}`);
+
+const motors = new Map(
+  db.motors.find({ _id: { $in: rows.map(r => ObjectId(r.motorId)) } },
+                 { designation: 1, nozzleThroatDiameter: 1, nozzleExitDiameter: 1 })
+    .toArray()
+    .map(m => [String(m._id), m])
+);
+
+/*
+ * What to do with one diameter of a motor: its status, a line to print (none when there is
+ * nothing to say), and the update to make when the status is "update".
+ */
+function compare(motor, label, field, theirs, canChange) {
+  const stored = motor[field] == null ? null : motor[field];
+  const here = round(stored);
+  if (here === theirs)
+    return { status: 'done' };
+  const change = `${label} ${showMM(here)} -> ${showMM(theirs)}`;
+  if (theirs == null || !canChange(here, theirs))
+    return { status: 'skipped', line: `  SKIP    ${change}` };
+  return {
+    status: 'update',
+    line: `  update  ${change}`,
+    // only if still as read
+    filter: { _id: motor._id, [field]: stored },
+    set: { [field]: theirs },
+  };
+}
+
+function check(row) {
+  const motor = motors.get(row.motorId);
+  const label = `${row.manufacturer} ${row.designation}`;
+  if (motor == null)
+    return [{ status: 'missing', line: `  MISSING ${label} (${row.motorId})` }];
+  return [
+    compare(motor, label + ' throat', 'nozzleThroatDiameter', round(row.throatDiameterM),
+            here => here == null),
+    compare(motor, label + ' exit', 'nozzleExitDiameter', round(row.exitDiameterM),
+            (here, theirs) => here != null && Math.abs(here - theirs) <= ExitTolerance + 1e-9),
+  ];
+}
+
+const results = rows.flatMap(check);
+results.filter(r => r.line != null).forEach(r => print(r.line));
+
+const updates = results.filter(r => r.status === 'update');
+if (doApply && updates.length > 0) {
+  const updatedAt = new Date();
+  const { modifiedCount } = db.motors.bulkWrite(updates.map(({ filter, set }) => ({
+    updateOne: { filter, update: { $set: { ...set, updatedAt } } },
+  })));
+  print(`made ${modifiedCount} changes`);
+}
+
+const count = status => results.filter(r => r.status === status).length;
+print(`${doApply ? 'changed' : 'would change'}: ${updates.length}, already the same: ${count('done')}, ` +
+      `skipped: ${count('skipped')}, missing motors: ${count('missing')}`);

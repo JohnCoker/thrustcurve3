@@ -1462,7 +1462,7 @@ test.describe('mystuff', () => {
     await page.goto('/motors/Estes/C6/');
     await expect(labeledValue(page, 'Diameter')).toHaveText(/18\s*mm/);
     await expect(labeledValue(page, 'Length')).toHaveText(/2\.76\s*in/);
-    await expect(labeledValue(page, 'Prop. Weight')).toHaveText(/0\.4\s*oz/);
+    await expect(labeledValue(page, 'Prop. Weight')).toHaveText(/0\.38\s*oz/);
 
     await page.goto('/mystuff/rocket/new/edit.html');
     const form = page.locator('form[name="edit-rocket"]');

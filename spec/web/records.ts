@@ -21,6 +21,8 @@ export const Temp = {
   cert: 'e2e000000000000000000009',
   manufacturer: 'e2e00000000000000000000a',
   certOrg: 'e2e00000000000000000000b',
+  /** stands for no certification, as in the production database */
+  uncertified: 'e2e000000000000000000010',
   motor: 'e2e00000000000000000000c',
 };
 
@@ -96,7 +98,8 @@ export function sessionIndexes() {
   return withDatabase(db => db.collection('sessions').indexes());
 }
 
-const removeNamed = (db: Db, name: string) => db.collection(name).deleteMany({ abbrev: /^SmokeTest/ });
+const removeCertOrgs = (db: Db) =>
+  db.collection('certorgs').deleteMany({ $or: [{ abbrev: /^SmokeTest/ }, { _id: new ObjectId(Temp.uncertified) }] });
 
 /** Remove everything except the certification organizations. */
 async function remove(db: Db) {
@@ -111,7 +114,7 @@ async function remove(db: Db) {
     db.collection('propellantinfos').deleteMany({ _manufacturer: new ObjectId(Temp.manufacturer) }),
     // in this order since some pages expect every motor to have a manufacturer
     db.collection('motors').deleteMany({ _manufacturer: new ObjectId(Temp.manufacturer) })
-      .then(() => removeNamed(db, 'manufacturers')),
+      .then(() => db.collection('manufacturers').deleteMany({ abbrev: /^SmokeTest/ })),
     db.collection('contributors').deleteMany({ _id: accounts }),
   ]);
 
@@ -136,7 +139,7 @@ export function removeRecords(editOrg: () => Promise<void>) {
       await remove(db);
       await editOrg();
     } finally {
-      await removeNamed(db, 'certorgs');
+      await removeCertOrgs(db);
     }
   });
 }
@@ -146,7 +149,7 @@ export function insertRecords() {
   return withDatabase(async db => {
     // in case an earlier run was interrupted
     await remove(db);
-    await removeNamed(db, 'certorgs');
+    await removeCertOrgs(db);
 
     const id = (hex: string) => new ObjectId(hex);
     const now = new Date();
@@ -196,7 +199,10 @@ export function insertRecords() {
 
     const named = { ...dates, name: 'SmokeTest', abbrev: 'SmokeTest', aliases: [], active: false };
     await db.collection('manufacturers').insertOne({ _id: id(Temp.manufacturer), ...named });
-    await db.collection('certorgs').insertOne({ _id: id(Temp.certOrg), ...named });
+    await db.collection('certorgs').insertMany([
+      { _id: id(Temp.certOrg), ...named },
+      { _id: id(Temp.uncertified), ...named, name: 'Uncertified', abbrev: 'UNC' },
+    ]);
     // without a propellant or case, since the lists of those need each motor's manufacturer to be in the site's memory
     const { propellantInfo, caseInfo, ...motor } = await sample('motors', { _id: simFile._motor });
     await db.collection('motors').insertOne({

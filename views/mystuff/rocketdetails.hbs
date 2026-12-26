@@ -127,7 +127,7 @@ This rocket was entered by
       <div class="form-group">
         <label for="mmtDiameter" class="col-sm-6 control-label">MMT Diameter</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{formatLength mount.mmtDiameter mount.mmtDiameterUnit}}</p>
+          <p class="form-control-static">{{formatMMT mount.mmtDiameter mount.mmtDiameterUnit}}</p>
         </div>
       </div>
       <div class="form-group">
@@ -156,7 +156,7 @@ This rocket was entered by
         <div class="col-sm-6">
           <p class="form-control-static">
           {{#each mount.adapters}}
-          {{formatLength mmtDiameter mmtDiameterUnit}}
+          {{formatMMT mmtDiameter mmtDiameterUnit}}
           {{/each}}
           </p>
         </div>

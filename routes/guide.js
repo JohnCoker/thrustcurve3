@@ -387,7 +387,7 @@ function getMMTs(rocket, adapters, errors) {
             errors.push('Motor adapter has no weight.');
 
           mmts.push({
-            name: units.formatUnit(a.mmtDiameter, 'length', a.mmtDiameterUnit) + ' adapter',
+            name: units.formatMMT(a.mmtDiameter, a.mmtDiameterUnit) + ' adapter',
             adapter: true,
             diameter: d,
             length: l,
@@ -407,7 +407,7 @@ function getMMTs(rocket, adapters, errors) {
     if (isNaN(l) || l <= 0)
       errors.push('Rocket has no MMT length.');
     mmts.push({
-      name: units.formatUnit(mount.mmtDiameter, 'length', mount.mmtDiameterUnit) + ' MMT',
+      name: units.formatMMT(mount.mmtDiameter, mount.mmtDiameterUnit) + ' MMT',
       adapter: false,
       diameter: d,
       length: l,

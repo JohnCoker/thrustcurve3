@@ -224,6 +224,12 @@ const visitorLoads: Load[] = [
   { path: `/motors/merge.html?count=101&motor101=${Motor}`, contains: "You haven't selected any motors to merge." },
   redirect('/motors/Estes/Unknown/', '/motors/search.html'),
   redirect('/motors/Unknown/C6/', '/motors/search.html'),
+  // a slash in the designation that is not encoded
+  redirect('/motors/Estes/1/2A6', '/motors/Estes/1%2F2A6/'),
+  redirect('/motors/Estes/1/2A6/', '/motors/Estes/1%2F2A6/'),
+  redirect('/motors/AeroTech/F20W/L/', '/motors/AeroTech/F20W%2FL/'),
+  { path: '/motors/Estes/1/2A6/thrustcurve.svg', type: SVG, to: '/motors/Estes/1%2F2A6/thrustcurve.svg' },
+  ...fails(404, '/motors/Estes/1/unknown/', '/motors/Unknown/1/2A6/'),
   redirect('/manufacturers/Unknown/details.html', '/manufacturers/'),
   redirect('/manufacturers/Unknown/motors.html', '/manufacturers/'),
   ...['unknown', Motor].map(id => ({ path: `/contributors/${id}/`, to: '/contributors/', contains: 'Contributor not found' })),
@@ -480,11 +486,15 @@ const accountLoads: Load[] = [
   // now the only sparky motor, and a search with one result goes to it
   ...['true', 'sparky'].map(value => redirect(`/motors/search.html?sparky=${value}&availability=all`, '/motors/SmokeTest/C6-NEW/')),
   { path: '/api/v1/search.json?sparky=true', type: JSON_TYPE, contains: 'C6-NEW' },
-  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, _relatedMfr: Estes }),
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, _relatedMfr: Estes, altDesignation: 'SMOKE/C6' }),
   { path: '/motors/SmokeTest/C6-SMOKE/', contains: 'Estes Industries</a>' },
   // links naming the related manufacturer go to the motor under its own
   redirect('/motors/Estes/C6-SMOKE/', '/motors/SmokeTest/C6-SMOKE/'),
   redirect('/motors/Estes/C6-SMOKE/cert.html', '/motors/SmokeTest/C6-SMOKE/cert.html'),
+  redirect('/motors/Estes/SMOKE/C6/', '/motors/SmokeTest/C6-SMOKE/'),
+  redirect('/motors/Estes/SMOKE/C6/cert.html', '/motors/SmokeTest/C6-SMOKE/cert.html'),
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, _certOrg: Temp.uncertified }),
+  { path: '/motors/SmokeTest/C6-SMOKE/', contains: '<a href="/info/certification.html#uncertified">Uncertified</a>' },
   { path: '/motors/search.html?mfr=SmokeTest&availability=all', contains: 'C6-SMOKE' },
   ...pages('/manufacturers/SmokeTest/details.html'),
   { path: '/motors/SmokeTest/C6-SMOKE/addcert.html', multipart: { certOrg: 'unknown' } },
@@ -850,6 +860,15 @@ test.describe('smoke', () => {
       await removeRankings();
     await loadAll(request, pages(popularPage));
     await openPages(page, pages(popularPage));
+  });
+
+  test('redirects to a motor keep the query', async ({ request }) => {
+    const locationOf = async (url: string) => (await request.get(url, { maxRedirects: 0 })).headers().location;
+    const motor = '/motors/Estes/1%2F2A6/';
+    expect(await locationOf('/motors/Estes/1/2A6?source=search')).toBe(motor + '?source=search');
+    expect(await locationOf('/motors/Estes/1/2A6/?source=search')).toBe(motor + '?source=search');
+    expect(await locationOf('/motors/Estes/1/2A6?r=a/b')).toBe(motor + '?r=a/b');
+    expect(await locationOf('/motors/Estes/1/2A6/compare.svg?stat=impulse')).toBe(motor + 'compare.svg?stat=impulse');
   });
 
   test('sessions are removed once they expire', async () => {

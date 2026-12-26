@@ -330,7 +330,7 @@ enter it here to find motors that fit the adapter as well.
   <tbody>
   {{#each mount.adapters}}
     <tr data-index="{{@index}}">
-      <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatLength mmtDiameter mmtDiameterUnit}}</td>
+      <td class="number" data-sort="{{formatSort mmtDiameter 'length' mmtDiameterUnit}}">{{formatMMT mmtDiameter mmtDiameterUnit}}</td>
       <td class="number" data-sort="{{formatSort mmtLength 'length' mmtLengthUnit}}">{{formatLength mmtLength mmtLengthUnit}}</td>
       <td class="number" data-sort="{{formatSort weight 'mass' weightUnit}}">{{formatMass weight weightUnit}}</td>
       <td class="actions">

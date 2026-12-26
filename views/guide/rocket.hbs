@@ -77,7 +77,7 @@ Narrow down the possible motors if desired:
       <ul class="checkboxes">
         <li><label class="check-label"><input type="checkbox" name="adapters" value="-" checked> None</label></li>
         {{#each mount.adapters}}
-        <li><label class="check-label"><input type="checkbox" name="adapters" value="{{@index}}" checked> {{formatLength mmtDiameter mmtDiameterUnit}}</label></li>
+        <li><label class="check-label"><input type="checkbox" name="adapters" value="{{@index}}" checked> {{formatMMT mmtDiameter mmtDiameterUnit}}</label></li>
         {{/each}}
       </ul>
     </div> <!-- adapters -->

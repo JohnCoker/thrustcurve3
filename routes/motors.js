@@ -66,6 +66,13 @@ function getClassCount(req, cls, cb) {
   }));
 }
 
+/*
+ * Conditions for the motor a page address names, by either designation.
+ */
+function namedMotor(desig) {
+  return { $or: [{ designation: desig }, { altDesignation: desig }] };
+}
+
 function getMotor(req, res, parents, redirect, cb) {
   req.db.Manufacturer.findOne({ abbrev: req.params.mfr }, req.success(function(manufacturer) {
     if (manufacturer == null) {
@@ -75,12 +82,7 @@ function getMotor(req, res, parents, redirect, cb) {
         res.status(404).send('unknown manufacturer abbreviation ' + req.params.mfr);
     }
     else {
-      let q = req.db.Motor.findOne({ _manufacturer: manufacturer._id,
-                                     $or: [
-                                       { designation: req.params.desig },
-                                       { altDesignation: req.params.desig },
-                                     ],
-                                   });
+      let q = req.db.Motor.findOne({ _manufacturer: manufacturer._id, ...namedMotor(req.params.desig) });
       if (parents)
         q = q.populate('_relatedMfr _certOrg');
       q.exec(req.success(function(motor) {
@@ -91,7 +93,7 @@ function getMotor(req, res, parents, redirect, cb) {
             res.status(404).send('unknown motor designation ' + req.params.desig);
         };
         if (motor == null && req.method === 'GET')
-          redirectFromRelated(req, res, manufacturer, notFound);
+          redirectFromRelated(req, res, manufacturer, req.params.desig, 3, notFound);
         else if (motor == null)
           notFound();
         else {
@@ -108,27 +110,28 @@ function getMotor(req, res, parents, redirect, cb) {
 }
 
 /*
- * A motor moved to the brand it is sold under keeps its maker as the related manufacturer, so
- * links that name the maker, /motors/:mfr/:desig/..., redirect permanently to the same page
- * of the motor under its manufacturer and primary designation. Calls notFound otherwise.
+ * Redirect permanently to the motor that matches these conditions, under its manufacturer and primary
+ * designation. This keeps the query and the page within the motor, which is what follows this many parts
+ * of the requested path. Calls notFound if there is no such motor.
  */
-function redirectFromRelated(req, res, related, notFound) {
-  req.db.Motor.findOne({ _relatedMfr: related._id,
-                         $or: [
-                           { designation: req.params.desig },
-                           { altDesignation: req.params.desig },
-                         ],
-                       })
-              .populate('_manufacturer')
-              .exec(req.success(function(motor) {
+function redirectToMotor(req, res, conditions, parts, notFound) {
+  req.db.Motor.findOne(conditions).populate('_manufacturer').exec(req.success(function(motor) {
     if (motor == null || motor._manufacturer == null) {
       notFound();
       return;
     }
-    // the page within the motor (with query), after /motors/:mfr/:desig/
-    const page = req.originalUrl.split('/').slice(4).join('/');
-    res.redirect(301, helpers.motorLink(motor) + page);
+    const [, path, query] = /^([^?]*)(.*)$/.exec(req.originalUrl);
+    const page = path.split('/').slice(parts + 1).join('/');
+    res.redirect(301, helpers.motorLink(motor) + page + query);
   }));
+}
+
+/*
+ * A motor moved to the brand it is sold under keeps its maker as the related manufacturer, so
+ * links that name the maker redirect to the motor under its own. Calls notFound otherwise.
+ */
+function redirectFromRelated(req, res, related, desig, parts, notFound) {
+  redirectToMotor(req, res, { _relatedMfr: related._id, ...namedMotor(desig) }, parts, notFound);
 }
 
 function recordView(req, motor, source) {
@@ -1873,6 +1876,25 @@ router.get("/motors/cert/:id/:file", function(req, res, next) {
     }
     res.type(cert.contentType)
        .send(cert.content);
+  }));
+});
+
+/*
+ * /motors/:mfr/1/2A6/, /motors/:mfr/1/2A6/:page
+ * The site's links encode a slash in the designation, but others' links may not, so redirect
+ * permanently to the encoded address. This is last so that it only sees what no other route takes.
+ */
+router.get(['/motors/:mfr/:head/:tail', '/motors/:mfr/:head/:tail/:page'], function(req, res, next) {
+  const { mfr, head, tail } = req.params,
+        desig = head + '/' + tail,
+        parts = 4;
+  req.db.Manufacturer.findOne({ abbrev: mfr }, req.success(function(manufacturer) {
+    if (manufacturer == null) {
+      next();
+      return;
+    }
+    redirectToMotor(req, res, { _manufacturer: manufacturer._id, ...namedMotor(desig) }, parts,
+                    () => redirectFromRelated(req, res, manufacturer, desig, parts, () => next()));
   }));
 });
 

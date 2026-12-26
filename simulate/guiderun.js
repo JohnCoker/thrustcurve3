@@ -416,7 +416,7 @@ function mountForMotor(rocket, motor) {
   const main = measureMount(mount.mmtDiameter, mount.mmtDiameterUnit,
                              mount.mmtLength, mount.mmtLengthUnit, 0);
   if (main != null && motorFits(motor, main)) {
-    main.name = units.formatUnit(mount.mmtDiameter, 'length', mount.mmtDiameterUnit) + ' MMT';
+    main.name = units.formatMMT(mount.mmtDiameter, mount.mmtDiameterUnit) + ' MMT';
     return main;
   }
 
@@ -430,7 +430,7 @@ function mountForMotor(rocket, motor) {
                                 adapter.mmtLength, adapter.mmtLengthUnit,
                                 weight > 0 ? weight : 0);
     if (mount != null && motorFits(motor, mount)) {
-      mount.name = units.formatUnit(adapter.mmtDiameter, 'length', adapter.mmtDiameterUnit) + ' adapter';
+      mount.name = units.formatMMT(adapter.mmtDiameter, adapter.mmtDiameterUnit) + ' adapter';
       return mount;
     }
   }

@@ -234,11 +234,14 @@
       </div>
       {{/if}}
 
-      {{#if certified}}
+      {{#if motor._certOrg}}
       <div class="form-group">
         <label class="col-sm-6 control-label">Cert. Org.</label>
         <div class="col-sm-6">
-          <p class="form-control-static">{{motor._certOrg.abbrev}}</p>
+          <p class="form-control-static">
+          {{~#if certified}}{{motor._certOrg.abbrev}}
+          {{~else}}<a href="/info/certification.html#uncertified">Uncertified</a>{{/if~}}
+          </p>
         </div>
       </div>
       {{/if}}

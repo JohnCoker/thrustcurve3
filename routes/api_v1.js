@@ -9,7 +9,6 @@ const express = require('express'),
       router = express.Router(),
       mongoose = require('mongoose'),
       _ = require('underscore'),
-      path = require('path'),
       async = require('async'),
       yamljs = require('yamljs'),
       errors = require('../lib/errors'),
@@ -22,6 +21,7 @@ const express = require('express'),
       { toFracMM } = require('../lib/number'),
       data = require('../render/data'),
       api1 = require('../lib/api'),
+      openapi = require('../lib/api/openapi'),
       httpCache = require('../lib/cache'),
       context = require('../lib/context'),
       { sameId } = require('../lib/ids');
@@ -39,13 +39,12 @@ router.all(APIPrefix + '*', function(req, res, next) {
   let origin = '*';
   if (req.header('origin') != null)
     origin = req.header('origin');
-  else if (req.header('x-forwarded-proto') != null)
-    origin = req.header('x-forwarded-proto') + '://' + req.header('host');
+  else if (forwardedProtocol(req) != null)
+    origin = forwardedProtocol(req) + '://' + req.header('host');
   else if (req.protocol && req.get('host'))
     origin = req.protocol + '://' + req.get('host');
   res.header('Access-Control-Allow-Origin', origin);
-  res.header('Access-Control-Allow-Headers', 'X-Requested-With');
-  res.header('Access-Control-Allow-Headers', 'Content-Type');
+  res.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Requested-With');
   res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE');
   res.header('Access-Control-Allow-Credentials', 'true');
   req.success = cb => success(req, res, cb);
@@ -164,28 +163,32 @@ function xmlParser(req, res, next) {
 
 
 /*
- * /api/v1/swagger
- * The Open API specification.
+ * /api/v1/openapi, /api/v1/swagger
+ * The specification of the JSON API, as OpenAPI 3.1 or the older Swagger 2.0.
  */
-const specFile = path.resolve(__dirname + '/../config/api_v1.yml');
+function sendSpec(res, type, text) {
+  res.set('Cache-Control', httpCache.public)
+     .type(type)
+     .send(text);
+}
 
-router.get(APIPrefix + 'swagger.yml', function(req, res, _next) {
+function sendSpecJSON(req, res, spec) {
+  sendSpec(res, 'application/json', JSON.stringify(spec, undefined, req.hasQueryProperty('pretty') ? 2 : undefined));
+}
+
+router.get(APIPrefix + 'openapi.yml', function(req, res, _next) {
   res.type('application/yaml')
      .set('Cache-Control', httpCache.public)
-     .sendFile(specFile);
+     .sendFile(openapi.SpecFile);
+});
+router.get(APIPrefix + 'openapi.json', function(req, res, _next) {
+  sendSpecJSON(req, res, openapi.spec());
+});
+router.get(APIPrefix + 'swagger.yml', function(req, res, _next) {
+  sendSpec(res, 'application/yaml', yamljs.stringify(openapi.swagger(), 20, 2));
 });
 router.get(APIPrefix + 'swagger.json', function(req, res, _next) {
-  const spec = yamljs.load(specFile);
-  if (process.env.NODE_ENV == 'production' || req.hasQueryProperty('canonical'))
-    spec.host = 'www.thrustcurve.org';
-  let text;
-  if (req.hasQueryProperty('pretty'))
-    text = JSON.stringify(spec, undefined, 2);
-  else
-    text = JSON.stringify(spec);
-  res.set('Cache-Control', httpCache.public)
-     .type('application/json')
-     .send(text);
+  sendSpecJSON(req, res, openapi.swagger());
 });
 
 
@@ -277,6 +280,13 @@ router.post([APIPrefix + 'metadata.xml', LegacyPrefix + 'metadata'], xmlParser, 
 
 
 /*
+ * The value of a criterion to report. One that isn't text, a number or a boolean is invalid, and is shown as JSON.
+ */
+function criterionValue(v) {
+  return typeof v === 'object' ? errors.valueText(v) : v;
+}
+
+/*
  * /api/v1/search
  * Search for motors, either as XML or JSON.
  */
@@ -284,7 +294,7 @@ function criteriaQueries(req, cache, criteria, criteriaInfo, queries) {
   Object.keys(criteria).map(crit => {
     const info = {
       name: crit,
-      value: criteria[crit],
+      value: criterionValue(criteria[crit]),
     };
 
     const critErrs = new errors.Collector();
@@ -628,8 +638,7 @@ router.post([APIPrefix + 'download.xml', LegacyPrefix + 'download'], xmlParser, 
 
 
 /*
- * /api/v1/getrockets
- * Download saved rockets for a contributor (account).
+ * There is no WWW-Authenticate header, since it would make browsers prompt for a login.
  */
 function sendUnauthorized(req, res, format) {
   res.status(401);
@@ -639,6 +648,62 @@ function sendUnauthorized(req, res, format) {
   format.send(res);
 }
 
+/*
+ * Whether the request is from a page of this site, or not from a browser. Browsers send Origin with any request
+ * that lets a page of another site read the response.
+ */
+function isSameSite(req) {
+  const origin = req.header('origin');
+  return origin == null || (URL.canParse(origin) && new URL(origin).host === req.header('host'));
+}
+
+/*
+ * Whether the request was sent without encryption, as the proxy says. Without a proxy, it is only a concern in production.
+ */
+function isInsecure(req) {
+  const forwarded = forwardedProtocol(req);
+  return forwarded != null ? forwarded !== 'https' : process.env.NODE_ENV === 'production';
+}
+
+/*
+ * Find the account a request is about, calling cb with it and whether the caller has proven to be its owner. They
+ * have not if there is no password. If the login is wrong, this responds and cb is not called.
+ *
+ * Old clients send a password over HTTP or in the URL, so those are accepted, but not HTTP Basic login over HTTP.
+ *
+ * A GET without credentials uses the login of the web site, but only from its own pages, since any site can call
+ * the API.
+ */
+function authenticate(req, res, format, request, cb) {
+  const authorization = isInsecure(req) ? undefined : req.header('authorization'),
+        { username, password, malformed } = api1.getLogin(request, authorization);
+  if (req.method == 'GET' && username == null && !malformed && req.user != null && isSameSite(req)) {
+    cb(req.user, true);
+  } else if (malformed || username == null) {
+    sendUnauthorized(req, res, format);
+  } else {
+    req.db.Contributor.findOne({ email: username }, success(req, res, function(user) {
+      if (user == null) {
+        // email not registered
+        sendUnauthorized(req, res, format);
+      } else if (password == null) {
+        cb(user, false);
+      } else {
+        user.comparePassword(password, success(req, res, function(isMatch) {
+          if (isMatch)
+            cb(user, true);
+          else
+            sendUnauthorized(req, res, format);
+        }));
+      }
+    }));
+  }
+}
+
+/*
+ * /api/v1/getrockets
+ * Download saved rockets for a contributor (account).
+ */
 function doGetRockets(req, res, format) {
   const request = api1.getRequest(req, 'getrockets-request');
   const errs = new errors.Collector();
@@ -715,33 +780,7 @@ function doGetRockets(req, res, format) {
     }));
   }
 
-  const username = api1.getElement(request, "username");
-  const password = api1.getElement(request, "password");
-  if (req.method == 'GET' && username == null) {
-    // expect user to be logged in
-    if (req.user != null)
-      query(req.user, false);
-    else
-      sendUnauthorized(req, res, format);
-  } else {
-    req.db.Contributor.findOne({ email: username }, success(req, res, function(user) {
-      if (user == null) {
-        // email not registered
-        sendUnauthorized(req, res, format);
-      } else if (password == null) {
-        // public rockets for this useer
-        query(user, true);
-      } else {
-        // validate password
-        user.comparePassword(password, success(req, res, function(isMatch) {
-          if (!isMatch)
-            sendUnauthorized(req, res, format);
-          else
-            query(user, false);
-        }));
-      }
-    }));
-  }
+  authenticate(req, res, format, request, (user, isOwner) => query(user, !isOwner));
 }
 
 router.get(APIPrefix + 'getrockets.json', function(req, res, _next) {
@@ -814,30 +853,12 @@ function doSaveRockets(req, res, format) {
     }));
   }
 
-  // check credentials
-  const username = api1.getElement(request, "username");
-  const password = api1.getElement(request, "password");
-  if (req.method == 'GET' && username == null) {
-    // expect user to be logged in
-    if (req.user != null)
-      query(req.user);
+  authenticate(req, res, format, request, (user, isOwner) => {
+    if (isOwner)
+      query(user);
     else
       sendUnauthorized(req, res, format);
-  } else {
-    req.db.Contributor.findOne({ email: username }, success(req, res, function(user) {
-      if (user == null || password == null) {
-        sendUnauthorized(req, res, format);
-      } else {
-        // validate password
-        user.comparePassword(password, success(req, res, function(isMatch) {
-          if (!isMatch)
-            sendUnauthorized(req, res, format);
-          else
-            query(user);
-        }));
-      }
-    }));
-  }
+  });
 }
 
 router.post(APIPrefix + 'saverockets.json', jsonParser, function(req, res, _next) {
@@ -1006,19 +1027,30 @@ function fullURL(req, path) {
   return path;
 }
 
+// The protocol of the original request, http or https, as the proxy says; undefined without a proxy.
+// Each of several proxies may add to the header, the first being the one the client reached.
+function forwardedProtocol(req) {
+  const proto = req.header('x-forwarded-proto')?.split(',')[0].trim().toLowerCase();
+  return proto === 'https' || proto === 'http' ? proto : undefined;
+}
+
 // The Node process is reached over HTTP; TLS stops at the proxy, so req.protocol
 // stays http on the live site. Citation URLs use the public https origin.
 function publicProtocol(req) {
-  const forwarded = req.header('x-forwarded-proto');
-  let proto;
-  if (forwarded) {
-    proto = forwarded.split(',')[0].trim().toLowerCase();
-    if (proto !== 'https' && proto !== 'http')
-      proto = null;
-  }
+  const proto = forwardedProtocol(req);
   if (proto === 'https' || process.env.NODE_ENV === 'production')
     return 'https';
   return proto || req.protocol || 'http';
 }
+
+/*
+ * An error thrown by a handler above gets a response in the format of the API, not the error page of the site.
+ */
+router.use(function(err, req, res, next) {
+  if (res.headersSent)
+    next(err);
+  else
+    sendError(req, res, err, err.status);
+});
 
 module.exports = router;

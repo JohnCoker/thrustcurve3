@@ -14,6 +14,9 @@
   },
   "scripts": {
     "start": "node ./bin/www",
+    "check": "node bin/check.js",
+    "check:web": "node bin/check.js web",
+    "local": "node bin/local.js",
     "test:lib": "node_modules/jasmine/bin/jasmine.js",
     "test:client": "npm test --prefix api",
     "test:api": "node_modules/jasmine/bin/jasmine.js spec/api/api-spec.js",
@@ -61,6 +64,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "c8": "^12.0.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",

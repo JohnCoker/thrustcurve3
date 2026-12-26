@@ -4,18 +4,24 @@
 
 No API key. Cache responses for at least 24 hours. Stay under one request per second; a 429 means back off.
 
-Field names, units, required properties, and `source_url` are the OpenAPI definitions in [swagger.json](https://www.thrustcurve.org/api/v1/swagger.json). Copy those property names.
+Field names, units, required properties, and `source_url` are the schemas in the OpenAPI 3.1 spec, [openapi.json](https://www.thrustcurve.org/api/v1/openapi.json). Copy those property names.
 
 ## Retrieve
 
 1. Vocabulary, once, GET [metadata](https://www.thrustcurve.org/api/v1/metadata.json?availability=available). Copy search values from `MetadataResponse`.
-2. Motor records: POST a `SearchRequest` to `https://www.thrustcurve.org/api/v1/search.json`. Read `SearchResponse`.
-3. Thrust curve, when the question needs the time series: POST a `DownloadRequest` to `https://www.thrustcurve.org/api/v1/download.json`. Read `DownloadResponse`.
-4. Motors for a rocket: POST a `MotorGuideRequest` to `https://www.thrustcurve.org/api/v1/motorguide.json`. Read `MotorGuideResponse`.
+2. Motor records: GET `https://www.thrustcurve.org/api/v1/search.json` with query parameters, or POST a `SearchRequest`. Read `SearchResponse`.
+3. Thrust curve, when the question needs the time series: GET `https://www.thrustcurve.org/api/v1/download.json` with query parameters, or POST a `DownloadRequest`. Read `DownloadResponse`.
+4. Motors for a rocket: POST a `MotorGuideRequest` to `https://www.thrustcurve.org/api/v1/motorguide.json` (there is no GET form). Read `MotorGuideResponse`.
 
-POST the JSON body. The `.json` path selects the parser. A designation such as `1/2A6` is the JSON string `SearchRequest.designation`.
+GET and POST return the same response. In a query string, encode the slash of a name such as `1/2A6` as `1%2F2A6`; in a POST body, it is a plain JSON string. The `.json` path selects the parser.
 
 ### Search
+
+```
+GET https://www.thrustcurve.org/api/v1/search.json?commonName=C6&manufacturer=Estes&maxResults=20
+```
+
+or
 
 ```
 POST https://www.thrustcurve.org/api/v1/search.json
@@ -25,18 +31,18 @@ POST https://www.thrustcurve.org/api/v1/search.json
 An Estes C6-5 is that query. `C6-5` is common name `C6` and ejection delay 5. Keep the result when `delays` contains a `5` entry. The stored designation is `C6`.
 
 ```
-POST https://www.thrustcurve.org/api/v1/search.json
-{"designation":"1/2A6","availability":"available","maxResults":20}
+GET https://www.thrustcurve.org/api/v1/search.json?commonName=1%2F2A6&availability=available&maxResults=20
 ```
 
-A fractional motor is a `designation`, then the same delay check. These names are rejected as `commonName`.
+A fractional motor is the same: `1/2A6-2` is common name `1/2A6` and ejection delay 2.
 
 ### Curve samples
 
 ```
-POST https://www.thrustcurve.org/api/v1/download.json
-{"motorId":"MOTOR_ID","data":"samples"}
+GET https://www.thrustcurve.org/api/v1/download.json?motorId=MOTOR_ID&data=samples
 ```
+
+Without `data=samples`, each result has the simulator file itself (RASP or RockSim) in `data`, as Base64: decode it before parsing. `data=both` returns both.
 
 ### Motors for a rocket
 

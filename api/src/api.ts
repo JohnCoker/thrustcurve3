@@ -33,6 +33,16 @@ function decodeBase64(base64String: string): string {
   }
 }
 
+/**
+ * The error for a failed response, with the server's explanation if there is one. The body need not be JSON, since
+ * the proxy in front of the server can also reject a request.
+ */
+async function httpError(response: Response): Promise<Error> {
+  const body = await response.json().catch(() => undefined) as { error?: unknown } | null | undefined;
+  const status = `HTTP error! status: ${response.status}`;
+  return new Error(typeof body?.error === 'string' && body.error !== '' ? `${status}: ${body.error}` : status);
+}
+
 export const BASE_URL = 'https://www.thrustcurve.org/api/v1';
 
 /**
@@ -128,7 +138,7 @@ export class ThrustCurveAPI {
     }
     
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw await httpError(response);
     }
 
     return response.json();
@@ -149,7 +159,7 @@ export class ThrustCurveAPI {
   }
 
   /**
-   * Download simulator files for specific motors
+   * Download simulator files for one motor (motorId) or several (motorIds)
    */
   async downloadMotorData(request: DownloadRequest): Promise<DownloadResponse> {
     const response = await this.request<DownloadResponse>('download.json', 'POST', request);
@@ -164,7 +174,7 @@ export class ThrustCurveAPI {
   }
 
   /**
-   * Get saved rockets for an account
+   * Get saved rockets for an account, only the public ones if there is no password
    */
   async getRockets(credentials: GetRocketsRequest): Promise<GetRocketsResponse> {
     return this.request<GetRocketsResponse>('getrockets.json', 'POST', credentials);

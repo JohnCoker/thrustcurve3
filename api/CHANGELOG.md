@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-25
+
+Every request that worked with 1.4.0 still works, and results are the same at runtime. Some types are more accurate, so strict TypeScript code may need a small fix; see Changed.
+
+### Added
+- Names for types that were inline: `Criterion`, `Adapter`, `SavedRocket` and `GuideRocket`.
+- The types come from the site's OpenAPI spec, so their documentation shows in editors. The generated `paths`, `operations` and `components` are exported too, for tools such as `openapi-fetch`.
+
+### Changed
+- `value` in `Criterion`, on search and motor guide responses, is a string, number or boolean. The API returns the value as it was sent, but the type said it was always a string.
+- The message of the error thrown for a failed request now ends with the server's reason, if it gave one. It still starts with `HTTP error! status: 400` (or other status).
+- Properties that the API could already omit are now optional:
+  - `DownloadResult`: `license`
+  - `Rocket`: `guideLengthM` (still needed to create a rocket)
+  - `SavedRocket`, in `SaveRocketsResponse`: `id` and `name`
+  - `MotorGuideResult`: `thrustToWeight`, and the simulation values `liftoffTime`, `burnoutTime`, `apogeeTime`, `maxAcceleration`, `guideVelocity`, `maxVelocity`, `burnoutAltitude`, `maxAltitude` and `optimalDelay`
+
 ## [1.4.0] - 2026-12-25
 
 ### Added

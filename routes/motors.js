@@ -629,17 +629,20 @@ function doSearch(req, res, params) {
 
         } else if (k == 'commonName') {
           v = metadata.toCommonName(v);
-          query.$or = [
-            { commonName: v },
-            { altName: v },
-          ];
+          if (v != null) {
+            query.$or = [
+              { commonName: v },
+              { altName: v },
+            ];
+          } else
+            failed = true;
 
         } else if (k == 'name') {
+          const designation = metadata.toDesignation(v), commonName = metadata.toCommonName(v);
           query.$or = [
-            { designation: metadata.toDesignation(v) },
-            { altDesignation: metadata.toDesignation(v) },
-            { commonName: metadata.toCommonName(v) },
-            { altName: metadata.toCommonName(v) },
+            { designation },
+            { altDesignation: designation },
+            ...(commonName == null ? [] : [{ commonName }, { altName: commonName }]),
           ];
 
         } else if (k == 'diameter') {

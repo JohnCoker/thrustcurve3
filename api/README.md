@@ -104,7 +104,8 @@ const recommendations = await api.motorGuide({
 
 ## Error Handling
 
-The API client throws errors for non-200 responses. You should wrap API calls in try/catch blocks:
+The API client throws errors for non-200 responses. The message has the HTTP status and, if the server gave one, the
+reason, such as `HTTP error! status: 400: Invalid manufacturer value "Estus".` You should wrap API calls in try/catch blocks:
 
 ```typescript
 try {
@@ -132,6 +133,16 @@ The client provides the following methods:
 
 See the TypeScript type definitions for detailed parameter and response types
 and for details, see [the API documentation](https://www.thrustcurve.org/info/api.html).
+
+## Development
+
+The types in `src/schema.ts` are generated from the OpenAPI spec, `config/api_v1.yml` in the site's repository. After
+changing the spec, run `npm run generate`; `npm test` fails if they are out of date.
+
+An upgrade must still accept every request that an earlier version did, and must not remove a property. The types of
+responses must match what the API returns, so correct one that turns out to be wrong, such as a property that may be
+missing but is not optional, and list it in the changelog. `npm test` also checks `src/types.ts` against the types of
+1.4.0, the last version whose types were written by hand; a corrected type needs an exception in `spec/types/compat.ts`, unless it only became optional.
 
 ## License
 

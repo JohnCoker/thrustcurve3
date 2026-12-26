@@ -50,6 +50,7 @@ export default [
         describe: 'readonly',
         it: 'readonly',
         expect: 'readonly',
+        expectAsync: 'readonly',
         beforeEach: 'readonly',
         afterEach: 'readonly',
         beforeAll: 'readonly',

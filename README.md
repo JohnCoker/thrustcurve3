@@ -47,10 +47,18 @@ Service workers need HTTPS, except on localhost.
 
 ## Tests
 
+`npm run check` runs lint and all the tests but the UI ones, and `npm run check:web` runs the UI tests (add `-- <file>` or
+other Playwright arguments to run only some). Both start and stop their own test server, so port 3000 must be free
+and the sample database already loaded with [database/testdb.sh](database/testdb.sh). They leave the full output in
+`logs/check`. To run one kind of test yourself, with a server from `bin/www-test`:
+
 `npm run test:lib` runs the unit tests.
 `npm run test:client` runs the `@thrustcurve/api1` client tests in `api/`. Those talk to the live site.
 `npm run test:e2e` and `npm run test:api` need the database from [database/testdb.sh](database/testdb.sh).
 Details are in [spec/web](spec/web/) and [spec/api](spec/api/).
+
+`npm run local -- /api/v1/metadata.json` sends a request to the server running on this machine; see
+[bin/local.js](bin/local.js) for its other arguments.
 
 GitHub Actions runs the unit tests, the client tests against the live site, and the API and UI tests against that database.
 

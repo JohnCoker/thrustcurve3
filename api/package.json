@@ -1,6 +1,6 @@
 {
   "name": "@thrustcurve/api1",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "TypeScript client for the ThrustCurve.org API",
   "type": "module",
   "main": "dist/src/api.js",
@@ -16,7 +16,9 @@
     "build": "npx tsc",
     "prepare": "npm run build",
     "setup": "npm install",
-    "test": "node --no-warnings --import 'data:text/javascript,import { register } from \"node:module\"; import { pathToFileURL } from \"node:url\"; register(\"ts-node/esm\", pathToFileURL(\"./\"));' node_modules/jasmine/bin/jasmine.js",
+    "generate": "openapi-typescript ../config/api_v1.yml --output src/schema.ts",
+    "generate:check": "npm run generate -- --check",
+    "test": "npm run generate:check && tsc --noEmit && node --no-warnings --import 'data:text/javascript,import { register } from \"node:module\"; import { pathToFileURL } from \"node:url\"; register(\"ts-node/esm\", pathToFileURL(\"./\"));' node_modules/jasmine/bin/jasmine.js",
     "test:watch": "nodemon --watch 'src/**/*.ts' --watch 'spec/**/*.ts' --exec 'npm test'",
     "lint": "eslint 'src/**/*.ts' 'spec/**/*.ts'",
     "lint:fix": "eslint 'src/**/*.ts' 'spec/**/*.ts' --fix"
@@ -51,6 +53,7 @@
     "jasmine": "^4.6.0",
     "jasmine-spec-reporter": "^7.0.0",
     "nodemon": "^3.1.10",
+    "openapi-typescript": "^7.13.0",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"
   },

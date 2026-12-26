@@ -1,239 +1,65 @@
 // API Response and Request Types
+//
+// These name the types in schema.ts, which is generated from the OpenAPI spec (config/api_v1.yml) by
+// `npm run generate`. Change the spec, not that file.
+//
+// A request that worked with an earlier version must still be accepted, and no property may be removed. The type of a
+// response is what the API really returns, so one that was wrong is corrected. spec/types/compat.ts checks this. The few
+// properties declared here are stricter than the spec, to catch a mistaken request, or describe what the client changes.
 
-export interface NameAndAbbrev {
-  name: string;
-  abbrev: string;
-  /** also accepted by search */
-  aliases?: string[];
-}
+import type { components } from './schema.js';
 
-export interface MetadataRequest {
-  manufacturer?: string;
-  impulseClass?: string;
-  diameter?: number;
-  type?: 'SU' | 'reload' | 'hybrid';
-  certOrg?: string;
-  availability?: 'regular' | 'occasional' | 'OOP' | 'available' | 'all';
-}
+/** The generated types of every operation and schema, such as for use with openapi-fetch. */
+export type { paths, operations, components } from './schema.js';
 
-export interface MetadataResponse {
-  manufacturers: NameAndAbbrev[];
-  certOrgs: NameAndAbbrev[];
-  types: ('SU' | 'reload' | 'hybrid')[];
-  diameters: number[];
-  impulseClasses: string[];
-  /** page to cite for this response */
-  source_url?: string;
-  error?: string;
-}
+type Schema<Name extends keyof components['schemas']> = components['schemas'][Name];
 
-export interface SearchRequest {
-  id?: string;
-  manufacturer?: string;
-  designation?: string;
-  commonName?: string;
-  impulseClass?: string;
-  diameter?: number;
-  type?: 'SU' | 'reload' | 'hybrid';
-  certOrg?: string;
-  sparky?: boolean;
-  infoUpdatedSince?: string;
-  hasDataFiles?: boolean;
-  dataUpdatedSince?: string;
-  availability?: 'regular' | 'occasional' | 'OOP' | 'available' | 'all';
-  maxResults?: number;
-}
+export interface NameAndAbbrev extends Schema<'NameAndAbbrev'> {}
+export interface MetadataRequest extends Schema<'MetadataRequest'> {}
+export interface MetadataResponse extends Schema<'MetadataResponse'> {}
 
-export interface SearchResult {
-  motorId: string;
-  manufacturer: string;
-  manufacturerAbbrev: string;
-  designation: string;
-  altDesignation?: string;
-  commonName: string;
-  altName?: string;
-  impulseClass: string;
-  certOrg: string;
-  certDate?: string;
-  diameter: number;
-  length: number;
-  type: string;
-  avgThrustN?: number;
-  maxThrustN?: number;
-  totImpulseNs?: number;
-  burnTimeS?: number;
-  dataFiles: number;
-  infoUrl?: string;
-  totalWeightG?: number;
-  propWeightG?: number;
-  delays?: string;
-  delayAdjustable?: boolean;
-  caseInfo?: string;
-  propInfo?: string;
-  nozzleInfo?: string;
-  nozzleThroatDiameter?: number;
-  nozzleExitDiameter?: number;
-  sparky: boolean;
-  updatedOn: string;
-  availability: 'regular' | 'occasional' | 'OOP';
-  /** motor page to cite */
-  source_url?: string;
-}
+export interface Criterion extends Schema<'Criterion'> {}
 
-export interface SearchResponse {
-  criteria: Array<{
-    name: string;
-    value: string;
-    matches: number;
-    error?: string;
-  }>;
-  matches: number;
-  results: SearchResult[];
-  source_url?: string;
-  error?: string;
-}
+export interface SearchRequest extends Schema<'SearchRequest'> {}
+export interface SearchResult extends Schema<'SearchResult'> {}
+export interface SearchResponse extends Schema<'SearchResponse'> {}
 
+export interface DownloadOptions extends Omit<Schema<'DownloadRequest'>, 'motorId' | 'motorIds'> {}
 /** One motor or several, but not both. */
 export type DownloadRequest = DownloadOptions & (
   { motorIds: string[]; motorId?: never } |
   { motorId: string; motorIds?: never }
 );
 
-export interface DownloadOptions {
-  format?: 'RASP' | 'RockSim';
-  license?: 'PD' | 'free' | 'other';
-  data?: 'file' | 'samples' | 'both';
-  maxResults?: number;
-}
-
-export interface DataSample {
-  time: number;
-  thrust: number;
-}
-
-export interface DownloadResult {
-  motorId: string;
-  simfileId: string;
-  format: 'RASP' | 'RockSim';
-  source: 'cert' | 'mfr' | 'user';
-  license: 'PD' | 'free' | 'other';
-  uploadDate: string;
-  measuredDate?: string;
+export interface DataSample extends Schema<'DataSample'> {}
+export interface DownloadResult extends Schema<'DownloadResult'> {
+  /** text of the simulator file, already decoded from Base64. Omitted unless the request data is file or both. */
   data?: string;
-  samples?: DataSample[];
-  infoUrl: string;
-  dataUrl: string;
-  /** simulator file page to cite */
-  source_url?: string;
 }
-
-export interface DownloadResponse {
+export interface DownloadResponse extends Schema<'DownloadResponse'> {
+  /** simulator files, newest first. Use the first result. */
   results: DownloadResult[];
-  error?: string;
 }
 
-export interface Rocket {
-  id?: string;
-  name: string;
-  public?: boolean;
-  bodyDiameterM: number;
-  mmtDiameterMm: number;
-  mmtLengthMm: number;
-  mmtCount?: number;
-  weightKg: number;
-  adapters?: Array<{
-    mmtDiameterMm: number;
-    mmtLengthMm: number;
-    weightKg: number;
-  }>;
-  cd: number;
-  guideLengthM: number;
-  website?: string;
-  comments?: string;
-  createdOn?: string;
-  updatedOn?: string;
-  clientId?: string;
-}
-
-export interface GetRocketsRequest {
+export interface Adapter extends Schema<'Adapter'> {}
+export interface Rocket extends Schema<'Rocket'> {}
+export interface GetRocketsRequest extends Schema<'GetRocketsRequest'> {
+  /** account email address */
   username: string;
-  /** omit to get only the public rockets */
-  password?: string;
 }
-
-export interface GetRocketsResponse {
-  results: Rocket[];
-  error?: string;
-}
-
-export interface SaveRocketsRequest {
+export interface GetRocketsResponse extends Schema<'GetRocketsResponse'> {}
+export interface SaveRocketsRequest extends Schema<'SaveRocketsRequest'> {
+  /** account email address */
   username: string;
+  /** account password */
   password: string;
   rockets: Rocket[];
 }
+export interface SavedRocket extends Schema<'SavedRocket'> {}
+export interface SaveRocketsResponse extends Schema<'SaveRocketsResponse'> {}
 
-export interface SaveRocketsResponse {
-  results: Array<{
-    clientId?: string;
-    id: string;
-    name: string;
-    status: 'created' | 'updated' | 'unchanged' | 'invalid';
-  }>;
-  error?: string;
-}
-
-export interface MotorGuideRequest {
-  rocket: {
-    name?: string;
-    bodyDiameterM: number;
-    mmtDiameterMm: number;
-    mmtLengthMm: number;
-    weightKg: number;
-    cd: number;
-    guideLengthM: number;
-  };
-  manufacturer?: string;
-  impulseClass?: string;
-  type?: 'SU' | 'reload' | 'hybrid';
-  availability?: 'regular' | 'occasional' | 'OOP' | 'available' | 'all';
-  maxResults?: number;
-}
-
-export interface MotorGuideResult {
-  motorId: string;
-  manufacturer: string;
-  manufacturerAbbrev: string;
-  designation: string;
-  commonName: string;
-  thrustToWeight: number;
-  simulationsRun: number;
-  liftoffMass?: number;
-  burnoutMass?: number;
-  liftoffTime: number;
-  burnoutTime: number;
-  apogeeTime: number;
-  maxAcceleration: number;
-  guideVelocity: number;
-  maxVelocity: number;
-  burnoutAltitude: number;
-  maxAltitude: number;
-  optimalDelay: number;
-  status: 'ok' | '5-to-1' | 'guide-vel' | 'too-low';
-  /** motor page to cite */
-  source_url?: string;
-}
-
-export interface MotorGuideResponse {
-  criteria: Array<{
-    name: string;
-    value: string;
-    matches: number;
-    error?: string;
-  }>;
-  matches: number;
-  results: MotorGuideResult[];
-  okCount: number;
-  failedCount: number;
-  source_url?: string;
-  error?: string;
-} 
+export interface GuideRocket extends Schema<'GuideRocket'> {}
+export interface MotorGuideRequest extends Schema<'MotorGuideRequest'> {}
+/** A motor judged for the rocket. If simulationsRun is zero, the values that come from a simulation are missing. */
+export interface MotorGuideResult extends Schema<'MotorGuideResult'> {}
+export interface MotorGuideResponse extends Schema<'MotorGuideResponse'> {}

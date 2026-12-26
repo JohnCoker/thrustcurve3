@@ -262,8 +262,10 @@ const guideRocket = {
 };
 
 const apiLoads: Load[] = [
-  ...['', '?pretty', '?canonical'].map(query => download(`/api/v1/swagger.json${query}`, JSON_TYPE)),
-  download('/api/v1/swagger.yml', ANY),
+  ...['openapi', 'swagger'].flatMap(spec => [
+    ...['', '?pretty'].map(query => download(`/api/v1/${spec}.json${query}`, JSON_TYPE)),
+    download(`/api/v1/${spec}.yml`, ANY),
+  ]),
   ...['json', 'xml'].flatMap(format => [
     download(`/api/v1/metadata.${format}`, ANY),
     download(`/api/v1/metadata.${format}?manufacturer=Estes`, ANY),
@@ -744,6 +746,16 @@ async function checkSpamLinks(page: Page) {
   await page.reload();
   await expect(row).toBeVisible();
 }
+
+test('only pages of this site use its login for the API', async ({ page }) => {
+  await login(page, 'flier.fred@gmail.com');
+  const statusFrom = async (origin?: string) =>
+    (await page.request.get('/api/v1/getrockets.json', { headers: origin == null ? {} : { origin } })).status();
+  expect(await statusFrom()).toBe(200);
+  expect(await statusFrom(new URL(page.url()).origin)).toBe(200);
+  expect(await statusFrom('https://www.example.com')).toBe(401);
+  expect(await statusFrom('null')).toBe(401);
+});
 
 test.describe('smoke', () => {
   // each test sends hundreds of requests, and CI is slower

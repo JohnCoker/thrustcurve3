@@ -170,6 +170,17 @@ test.describe('index', () => {
 });
 
 test.describe('search', () => {
+  test('fractional common names, and names that are not one', async ({ page }) => {
+    for (const query of ['commonName=1/2A6', 'commonName=1/2A6-2', 'name=1/2A6', 'text=1/2A6-2']) {
+      await page.goto(`/motors/search.html?${query}`);
+      await expect(page).toHaveURL(/\/motors\/Estes\/1%2F2A6\/$/);
+    }
+    for (const query of ['commonName=foo', 'name=foo']) {
+      await page.goto(`/motors/search.html?${query}`);
+      await expect(page.getByText('No motors matched the search criteria.')).toBeVisible();
+    }
+  });
+
   test('search form and Estes manufacturer filter', async ({ page, isMobile }) => {
     await page.goto('/motors/search.html');
     await expect(page).toHaveTitle(/Attribute Search • ThrustCurve/);

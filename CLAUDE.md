@@ -11,6 +11,11 @@ Test servers can be run with `bin/www-test`, which uses a known sample database 
 
 See `database/README.md` for more info on Mongo DBs.
 
+- Run tests with `npm run check` (lint, type checks, unit, API and client tests) and `npm run check:web` (Playwright; add
+  `-- <arguments>` to run only some). They start and stop the test server themselves. Run them exactly like that, not
+  combined with other commands, so that a saved permission covers them. Full output is in `logs/check/*.log`.
+- Send requests to a running local server with `npm run local -- [-i] [-H 'Name: value'] [METHOD] /path [body]`, not
+  `curl`, also on its own. It reaches only `localhost:3000`, and only GET is allowed outside the API.
 - Both servers listen on port 3000. The local DB is `thrustcurve` and the test DB is `test`, which helps when querying with `mongosh`.
 - If port 3000 is taken, ask before starting a test server; never run one on 3001, which `bin/www-test` uses for stand-ins.
 - `main.css` and `main.js` changes need a server restart (the `?v=` hash is computed at startup).

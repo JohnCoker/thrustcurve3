@@ -3,21 +3,26 @@ import { ThrustCurveAPI, BASE_URL } from '../src/api.js';
 const ID_RE = /^[0-9a-f]{24}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-async function captureHeaders(api: ThrustCurveAPI): Promise<Record<string, string>> {
+/** Runs the calls with fetch replaced, then restores it. */
+async function withFetch<T>(fake: typeof globalThis.fetch, calls: () => Promise<T>): Promise<T> {
   const original = globalThis.fetch;
+  globalThis.fetch = fake;
+  try {
+    return await calls();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+async function captureHeaders(api: ThrustCurveAPI): Promise<Record<string, string>> {
   let sent: Record<string, string> = {};
-  globalThis.fetch = (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  await withFetch((_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const headers = init?.headers;
     if (headers != null && !(headers instanceof Headers) && !Array.isArray(headers)) {
       sent = headers;
     }
     return Promise.resolve(new Response('{}', { status: 200 }));
-  };
-  try {
-    await api.metadata();
-  } finally {
-    globalThis.fetch = original;
-  }
+  }, () => api.metadata());
   return sent;
 }
 
@@ -97,9 +102,9 @@ describe('ThrustCurveAPI', () => {
         impulseClass: 'C'
       });
       expect(rsp.manufacturers.length).toBe(1);
-      expect(rsp.manufacturers[0]).toEqual({ name: 'Estes Industries', abbrev: 'Estes' })
+      expect(rsp.manufacturers[0]).toEqual(jasmine.objectContaining({ name: 'Estes Industries', abbrev: 'Estes' }))
       expect(rsp.certOrgs.length).toBe(1);
-      expect(rsp.certOrgs[0]).toEqual({ name: 'National Association of Rocketry', abbrev: 'NAR' })
+      expect(rsp.certOrgs[0]).toEqual(jasmine.objectContaining({ name: 'National Association of Rocketry', abbrev: 'NAR' }))
       expect(rsp.types.length).toBe(1);
       expect(rsp.types[0]).toBe('SU');
       expect(rsp.diameters.length).toBeGreaterThan(1);
@@ -207,6 +212,26 @@ describe('ThrustCurveAPI', () => {
     });
   });
 
+  describe('errors', () => {
+    const failure = (status: number, body: string): Promise<unknown> =>
+      withFetch(() => Promise.resolve(new Response(body, { status })),
+                () => new ThrustCurveAPI({ rateLimit: 'error' }).searchMotors({ manufacturer: 'Estus' }));
+
+    it('has the reason given by the server', async () => {
+      await expectAsync(failure(400, '{"criteria":[],"error":"Invalid manufacturer value \\"Estus\\"."}'))
+        .toBeRejectedWithError('HTTP error! status: 400: Invalid manufacturer value "Estus".');
+    });
+    it('has only the status without a reason', async () => {
+      for (const body of ['', '{}', 'null', '{"error":""}', '{"error":{}}', '<html>Too many requests</html>']) {
+        await expectAsync(failure(429, body)).toBeRejectedWithError('HTTP error! status: 429');
+      }
+    });
+    it('has the reason from the live server', async () => {
+      await expectAsync(api.searchMotors({ manufacturer: 'Estus' }))
+        .toBeRejectedWithError(/^HTTP error! status: 400: .*Estus/);
+    });
+  });
+
   describe('rate limiting', () => {
     it('many searches', async () => {
       for (let i = 0; i < 19; i++) {
@@ -225,10 +250,9 @@ describe('ThrustCurveAPI', () => {
       const urls: string[] = [];
       const delays: number[] = [];
       let n = 0;
-      const originalFetch = globalThis.fetch;
       const originalSetTimeout = globalThis.setTimeout;
 
-      globalThis.fetch = (input: RequestInfo | URL): Promise<Response> => {
+      const fake = (input: RequestInfo | URL): Promise<Response> => {
         const i = n;
         n += 1;
         urls.push(String(input));
@@ -247,8 +271,10 @@ describe('ThrustCurveAPI', () => {
 
       try {
         const client = new ThrustCurveAPI({ baseUrl: 'http://example.test/api/v1' });
-        const first = await client.searchMotors({ manufacturer: 'Estes' });
-        const second = await client.searchMotors({ manufacturer: 'Estes' });
+        const [first, second] = await withFetch(fake, async () => [
+          await client.searchMotors({ manufacturer: 'Estes' }),
+          await client.searchMotors({ manufacturer: 'Estes' }),
+        ]);
 
         expect(first.matches).toBe(1);
         expect(second.matches).toBe(2);
@@ -261,7 +287,6 @@ describe('ThrustCurveAPI', () => {
         // Just past Cloudflare's 10 second backoff.
         expect(delays).toEqual([10_999]);
       } finally {
-        globalThis.fetch = originalFetch;
         globalThis.setTimeout = originalSetTimeout;
       }
     });

@@ -51,11 +51,12 @@ Each new detail has to be stored, shown and filtered on, so add them together.
 
 ## API
 
-Text query can go first. Leave v2 until the motor entries and details above are settled.
+Text query can go first. Avoid a v2 unless something forces it.
 
  * support text query in API search
  * API keys with per-key rate limiting
- * v2 API fully modern RESTFUL
+ * v2 API only if something needs a breaking change (v1 stays for good); separate public and own rockets and
+   raw files at their own URLs could be added to v1
  * AI search
 
 ## Clusters and Staging

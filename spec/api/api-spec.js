@@ -3,7 +3,8 @@
 const fs = require('fs'),
       path = require('path'),
       http = require('http'),
-      childProcess = require('child_process');
+      childProcess = require('child_process'),
+      { specProblems } = require('./conformance');
 
 /*
  * Set to true to update response expectations.
@@ -11,39 +12,39 @@ const fs = require('fs'),
  */
 const updateExpected = false;
 
-function get(path) {
+/*
+ * Send a request and return the response body. Every JSON response must also be as the OpenAPI spec says.
+ */
+function send(method, path, content, headers) {
   return new Promise((resolve, reject) => {
     const req = http.request({
       host: 'localhost',
       port: process.env.PORT || 3000,
+      method,
       path,
+      headers,
     }, rsp => {
       let body = '';
       rsp.on('data', chunk => body += chunk);
-      rsp.on('end', () => resolve(body));
+      rsp.on('end', () => {
+        expect(specProblems(method, path, rsp.statusCode, body)).toEqual([]);
+        resolve(body);
+      });
       rsp.on('error', e => reject(e));
     });
+    req.on('error', reject);
+    if (content != null)
+      req.write(content);
     req.end();
   });
 }
 
-function post(path, body) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({
-      host: 'localhost',
-      port: process.env.PORT || 3000,
-      method: 'POST',
-      path,
-    }, rsp => {
-      let body = '';
-      rsp.on('data', chunk => body += chunk);
-      rsp.on('end', () => resolve(body));
-      rsp.on('error', e => reject(e));
-    });
-    if (body != null)
-      req.write(body);
-    req.end();
-  });
+function get(path, headers) {
+  return send('GET', path, undefined, headers);
+}
+
+function post(path, content, headers) {
+  return send('POST', path, content, headers);
 }
 
 describe("API v1", function() {
@@ -465,6 +466,83 @@ describe("API v1", function() {
           fail(e);
           done();
         });
+      });
+    });
+    describe("values that aren't text", function() {
+      const rocket = { bodyDiameterM: 0.025, mmtDiameterMm: 18, mmtLengthMm: 70, weightKg: 0.035, cd: 0.4, guideLengthM: 1 };
+
+      ['designation', 'commonName', 'impulseClass'].forEach(name => {
+        ['search', 'metadata', 'motorguide'].forEach(api => {
+          it(api + ' ' + name, async function() {
+            const body = await post('/api/v1/' + api + '.json', JSON.stringify({ rocket, [name]: { $gt: '' } }));
+            expect(JSON.parse(body).error).toContain(`Invalid ${name} value`);
+          });
+        });
+        it("repeated " + name, async function() {
+          const body = await get(`/api/v1/search.json?${name}=C6&${name}=D12`);
+          expect(JSON.parse(body).error).toContain(`Invalid ${name} value`);
+        });
+      });
+      describe("that can't be converted to a string", function() {
+        const bad = { toString: 1 },
+              criteria = ['id', 'manufacturer', 'designation', 'commonName', 'impulseClass', 'diameter', 'type', 'certOrg',
+                          'sparky', 'infoUpdatedSince', 'hasDataFiles', 'dataUpdatedSince', 'availability'];
+        const errorOf = async (api, request) => JSON.parse(await post(`/api/v1/${api}.json`, JSON.stringify(request))).error;
+
+        [...criteria, 'maxResults'].forEach(name => {
+          it("search " + name, async function() {
+            expect(await errorOf('search', { [name]: bad })).toMatch(/^Invalid .* value "\{"toString":1\}"/);
+          });
+        });
+        ['format', 'license', 'data'].forEach(name => {
+          it("download " + name, async function() {
+            expect(await errorOf('download', { motorId: '1', [name]: bad })).toBe(`Invalid ${name} value "{"toString":1}".`);
+          });
+        });
+        Object.keys(rocket).forEach(name => {
+          it("motorguide rocket " + name, async function() {
+            expect(await errorOf('motorguide', { rocket: { ...rocket, [name]: bad } })).toBe(`Invalid rocket ${name} value.`);
+          });
+        });
+        ['/servlets/search', '/api/v1/search.xml'].forEach(path => {
+          it("nested XML " + path, async function() {
+            const body = await post(path, '<search-request><manufacturer><a>1</a></manufacturer></search-request>');
+            expect(body).toMatch(/<error>Invalid manufacturer value/);
+          });
+        });
+        it("request that is only text", async function() {
+          expect(await errorOf('search', { 'search-request': 'C6' })).toBe('Invalid search criterion "search-request".');
+        });
+      });
+      it("number", async function() {
+        const { error, matches } = JSON.parse(await post('/api/v1/search.json', '{"designation":123}'));
+        expect(error).toBeUndefined();
+        expect(matches).toBe(0);
+      });
+      ['<designation x="1">C6</designation>', '<manufacturer x="1">Estes</manufacturer>'].forEach(criterion => {
+        it("legacy XML with an attribute " + criterion, async function() {
+          const request = xml => `<search-request>${xml}</search-request>`;
+          const body = await post('/servlets/search', request(criterion));
+          expect(body).toMatch(/<result>/);
+          expect(body).toBe(await post('/servlets/search', request(criterion.replace(' x="1"', ''))));
+        });
+      });
+      it("is reported as JSON", async function() {
+        const { criteria } = JSON.parse(await post('/api/v1/search.json', '{"designation":["C6","D12"]}'));
+        expect(criteria.map(c => c.value)).toEqual(['["C6","D12"]']);
+      });
+    });
+    describe("fractional common name", function() {
+      const designations = body => JSON.parse(body).results.map(r => r.designation);
+      it("GET", async function() {
+        expect(designations(await get('/api/v1/search.json?commonName=1%2F2A6-2'))).toEqual(['1/2A6']);
+      });
+      it("POST", async function() {
+        expect(designations(await post('/api/v1/search.json', '{"commonName":"1/2A6"}'))).toEqual(['1/2A6']);
+      });
+      it("legacy", async function() {
+        const body = await post('/servlets/search', '<search-request><common-name>1/2A6</common-name></search-request>');
+        expect(body).toMatch(/<designation>1\/2A6<\/designation>/);
       });
     });
     describe("ignoring case", function() {
@@ -1053,6 +1131,118 @@ describe("API v1", function() {
         }).catch(e => {
           fail(e);
           done();
+        });
+      });
+    });
+  });
+
+  describe("login", function() {
+    const username = 'flier.fred@gmail.com';
+    const basic = (user, password) => ({ Authorization: 'Basic ' + Buffer.from(user + ':' + password).toString('base64') });
+    const refused = { error: 'Invalid username/password specified.' };
+    const names = body => (JSON.parse(body).results || []).map(r => r.name);
+
+    // verify the response body, then finish the spec
+    function check(done, response, verify) {
+      response.then(verify).catch(fail).then(done);
+    }
+
+    it("header gets private rockets", function(done) {
+      check(done, get('/api/v1/getrockets.json', basic(username, 'secret')), body => {
+        expect(names(body).length).toBe(5);
+        expect(names(body)).toContain('Secret Project');
+      });
+    });
+    it("header with POST", function(done) {
+      check(done, post('/api/v1/getrockets.json', '{}', basic(username, 'secret')), body => {
+        expect(names(body)).toContain('Secret Project');
+      });
+    });
+    it("header with XML", function(done) {
+      check(done, get('/api/v1/getrockets.xml', basic(username, 'secret')), body => {
+        expect(body).toMatch(/<name>Secret Project<\/name>/);
+      });
+    });
+    it("header with wrong password", function(done) {
+      check(done, get('/api/v1/getrockets.json', basic(username, 'wrong')), body => {
+        expect(JSON.parse(body)).toEqual(refused);
+      });
+    });
+    it("header saves", function(done) {
+      check(done, post('/api/v1/saverockets.json', '{"rockets":[]}', basic(username, 'secret')), body => {
+        expect(JSON.parse(body)).toEqual({ results: [] });
+      });
+    });
+    describe("password not sent safely", function() {
+      const http = { 'X-Forwarded-Proto': 'http' },
+            credentials = JSON.stringify({ username, password: 'secret', rockets: [] }),
+            xml = `<getrockets-request><username>${username}</username><password>secret</password></getrockets-request>`;
+
+      it("getrockets over HTTP", function(done) {
+        check(done, post('/api/v1/getrockets.json', credentials, http), body => {
+          expect(names(body)).toContain('Secret Project');
+        });
+      });
+      it("saverockets over HTTP", function(done) {
+        check(done, post('/api/v1/saverockets.json', credentials, http), body => {
+          expect(JSON.parse(body)).toEqual({ results: [] });
+        });
+      });
+      ['/api/v1/getrockets.xml', '/servlets/getrockets'].forEach(path => {
+        it(path + " over HTTP", function(done) {
+          check(done, post(path, xml, http), body => {
+            expect(body).toMatch(/<name>Secret Project<\/name>/);
+          });
+        });
+        it(path + " ignores a header sent with a username", function(done) {
+          const publicOnly = xml.replace(/<password>.*<\/password>/, '');
+          check(done, post(path, publicOnly, { ...http, ...basic(username, 'wrong') }), body => {
+            expect(body).toMatch(/<name>Alpha III<\/name>/);
+            expect(body).not.toMatch(/<name>Secret Project<\/name>/);
+          });
+        });
+      });
+      it("in the URL", function(done) {
+        check(done, get(`/api/v1/getrockets.json?username=${username}&password=secret`, http), body => {
+          expect(names(body)).toContain('Secret Project');
+        });
+      });
+      it("wrong in the URL", function(done) {
+        check(done, get(`/api/v1/getrockets.json?username=${username}&password=wrong`), body => {
+          expect(JSON.parse(body)).toEqual(refused);
+        });
+      });
+      it("header over HTTP is ignored", function(done) {
+        check(done, get('/api/v1/getrockets.json', { ...http, ...basic(username, 'secret') }), body => {
+          expect(JSON.parse(body)).toEqual(refused);
+        });
+      });
+      it("header over HTTPS through several proxies", function(done) {
+        check(done, get('/api/v1/getrockets.json', { 'X-Forwarded-Proto': 'https,http', ...basic(username, 'secret') }), body => {
+          expect(names(body)).toContain('Secret Project');
+        });
+      });
+    });
+    it("no login", function(done) {
+      check(done, get('/api/v1/getrockets.json'), body => {
+        expect(JSON.parse(body)).toEqual(refused);
+      });
+    });
+    it("username alone can't save", function(done) {
+      check(done, post('/api/v1/saverockets.json', JSON.stringify({ username, rockets: [] })), body => {
+        expect(JSON.parse(body)).toEqual(refused);
+      });
+    });
+    [
+      { username: { $regex: '^flier' } },
+      { username: { $regex: '^flier' }, password: 'secret' },
+      { username, password: { $gt: '' } },
+    ].forEach(credentials => {
+      ['getrockets', 'saverockets'].forEach(api => {
+        it("query operator " + api + ' ' + JSON.stringify(credentials), function(done) {
+          check(done, post('/api/v1/' + api + '.json', JSON.stringify({ ...credentials, rockets: [] })), body => {
+            expect(JSON.parse(body)).toEqual(refused);
+          });
         });
       });
     });

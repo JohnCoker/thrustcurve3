@@ -4,6 +4,10 @@
       "anchor": "https://www.thrustcurve.org/",
       "service-desc": [
         {
+          "href": "https://www.thrustcurve.org/api/v1/openapi.json",
+          "type": "application/json"
+        },
+        {
           "href": "https://www.thrustcurve.org/api/v1/swagger.json",
           "type": "application/json"
         }

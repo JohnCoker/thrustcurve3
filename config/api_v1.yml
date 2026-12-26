@@ -1,22 +1,21 @@
-swagger: '2.0'
+openapi: '3.1.0'
 
 info:
   title: ThrustCurve.org API
   description: Programmatic access to ThrustCurve.org motor and simulator file database.
   contact:
     name: John Coker
-    url: 'https://www.thrustcurve.org/info/api.html'
+    url: https://www.thrustcurve.org/info/api.html
     email: john@jcsw.com
   license:
     name: ISC license
-    url: 'https://opensource.org/licenses/ISC'
-  version: 1.1.0
+    url: https://opensource.org/licenses/ISC
+  version: '1.2.0'
 
-host: www.thrustcurve.org
-basePath: /api/v1
-schemes:
-  - https
-  - http
+servers:
+  - url: https://www.thrustcurve.org/api/v1
+
+security: []
 
 tags:
   - name: metadata
@@ -35,43 +34,555 @@ paths:
     get:
       tags:
         - metadata
+      operationId: getMetadata
+      summary: List the values to search motors by
       description: The GET method specifies search criteria as query parameters.
-      consumes:
-        - application/x-www-form-urlencoded
-      produces:
-        - application/json
       parameters:
         - name: manufacturer
           in: query
           description: manufacturer name, abbreviation or alias, ignoring case
-          type: string
           required: false
+          schema:
+            type: string
         - name: impulseClass
           in: query
           description: letter class of motor
-          type: string
           required: false
+          schema:
+            type: string
         - name: diameter
           in: query
           description: motor diameter in mm
-          type: number
           required: false
+          schema:
+            type: number
         - name: type
           in: query
+          description: motor type
+          required: false
+          schema:
+            type: string
+            enum:
+              - SU
+              - reload
+              - hybrid
+        - name: certOrg
+          in: query
+          description: certification organization name, abbreviation or alias, ignoring case
+          required: false
+          schema:
+            type: string
+        - name: availability
+          in: query
+          description: motor current availability
+          required: false
+          schema:
+            type: string
+            enum:
+              - regular
+              - occasional
+              - OOP
+              - available
+              - all
+      responses:
+        '200':
+          description: metadata response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - metadata
+      operationId: getMetadataPost
+      summary: List the values to search motors by
+      description: The POST method specifies JSON object with search criteria.
+      requestBody:
+        description: Metadata query criteria. All fields are optional.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetadataRequest'
+      responses:
+        '200':
+          description: Metadata response. A list of possible value is returned for each bounded search criterion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /search.json:
+    get:
+      tags:
+        - search
+      operationId: searchMotors
+      summary: Find motors by various criteria
+      description: >
+        The GET method specifies search criteria as query parameters, matched ignoring case. At least one
+        criterion must be specified.
+      parameters:
+        - name: id
+          in: query
+          description: motorId from an earlier SearchResponse result
+          required: false
+          schema:
+            type: string
+        - name: manufacturer
+          in: query
+          description: manufacturer name, abbreviation or alias from MetadataResponse
+          required: false
+          schema:
+            type: string
+        - name: designation
+          in: query
+          description: >
+            Exact manufacturer designation, without a delay suffix. Encode a slash (1%2F2A6).
+          required: false
+          schema:
+            type: string
+        - name: commonName
+          in: query
+          description: >
+            Class then nominal average thrust (C6, D12, 1/2A6 with the slash encoded as 1%2F2A6). A delay or
+            catalog prefix is removed before matching (C6-5, G80W, 41F36-11A). Include manufacturer when the brand
+            is known; the name is shared.
+          required: false
+          schema:
+            type: string
+        - name: impulseClass
+          in: query
+          description: letter class from MetadataResponse impulseClasses. A fractional motor such as 1/2A uses that letter.
+          required: false
+          schema:
+            type: string
+        - name: diameter
+          in: query
+          description: motor diameter in mm
+          required: false
+          schema:
+            type: number
+        - name: type
+          in: query
+          description: motor type
+          required: false
+          schema:
+            type: string
+            enum:
+              - SU
+              - reload
+              - hybrid
+        - name: certOrg
+          in: query
+          description: certification organization name, abbreviation or alias, ignoring case
+          required: false
+          schema:
+            type: string
+        - name: sparky
+          in: query
+          description: whether or not the motor produces sparks in the exhaust
+          required: false
+          schema:
+            type: boolean
+        - name: infoUpdatedSince
+          in: query
+          description: only motors updated since the specified date
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: hasDataFiles
+          in: query
+          description: only motors with data files
+          required: false
+          schema:
+            type: boolean
+        - name: dataUpdatedSince
+          in: query
+          description: only motors with data files updated since the specified date
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: availability
+          in: query
+          description: available (in production) or regular. Omit to include out-of-production motors.
+          required: false
+          schema:
+            type: string
+            enum:
+              - regular
+              - occasional
+              - OOP
+              - available
+              - all
+        - name: maxResults
+          in: query
+          description: maximum number of motors to return. Default 20; 0 returns every match. There is no page offset.
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Search response. Only fields with values will be returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - search
+      operationId: searchMotorsPost
+      summary: Find motors by various criteria
+      description: The POST method specifies a JSON object with search criteria.
+      requestBody:
+        description: Search query criteria. All fields are optional, but at least one criterion must be specified.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '200':
+          description: Search response. Only fields with values will be returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /download.json:
+    get:
+      tags:
+        - download
+      operationId: downloadMotorData
+      summary: Get simulator files or thrust curves for motors
+      description: The GET method specifies motor identifiers as query parameters, at least one required.
+      parameters:
+        - name: motorId
+          in: query
+          description: unique identifier of one motor, from SearchResponse motorId. Do not send this together with motorIds.
+          required: false
+          schema:
+            type: string
+        - name: motorIds
+          in: query
+          description: >
+            unique identifiers of motors to download data for, either repeating the parameter for each
+            (motorIds=1&motorIds=2) or separated by commas (motorIds=1,2). Do not send this together with
+            motorId.
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: format
+          in: query
+          description: data file format
+          required: false
+          schema:
+            type: string
+            enum:
+              - RASP
+              - RockSim
+        - name: license
+          in: query
+          description: license for data file
+          required: false
+          schema:
+            type: string
+            enum:
+              - PD
+              - free
+              - other
+        - name: data
+          in: query
+          description: >
+            file returns the Base64 simulator file in results data. samples returns the thrust curve in
+            results samples. both returns both. Default is file.
+          required: false
+          schema:
+            type: string
+            enum:
+              - file
+              - samples
+              - both
+        - name: maxResults
+          in: query
+          description: maximum number of data files to return
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Motor data downloads. One or more result returned for each valid motor identifier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - download
+      operationId: downloadMotorDataPost
+      summary: Get simulator files or thrust curves for motors
+      description: The POST method specifies JSON object with motor identifiers, at least one required.
+      requestBody:
+        description: Motor identifier list. At least one must be specified.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadRequest'
+      responses:
+        '200':
+          description: Motor data downloads. One or more result returned for each valid motor identifier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /getrockets.json:
+    get:
+      tags:
+        - account
+      operationId: getRocketsGet
+      summary: Get the saved rockets of an account
+      description: >
+        Log in with HTTP Basic authentication (over HTTPS) to get all the rockets of your account, or specify only
+        a username to get the public rockets of any account. A password parameter is still accepted for old
+        clients, but is deprecated, since URLs are often logged.
+      security:
+        - {}
+        - basicLogin: []
+      parameters:
+        - name: username
+          in: query
+          description: account email address, to get only its public rockets. Omit when logging in.
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Saved rocket definitions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetRocketsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - account
+      operationId: getRockets
+      summary: Get the saved rockets of an account
+      description: >
+        The POST method specifies a JSON object with account credentials. The credentials may be sent with HTTP
+        Basic authentication instead. Use HTTPS to send a password; plain HTTP is deprecated.
+      security:
+        - {}
+        - basicLogin: []
+      requestBody:
+        description: Account credentials. At least username must be specified, unless logging in with HTTP Basic authentication.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetRocketsRequest'
+      responses:
+        '200':
+          description: Saved rocket definitions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetRocketsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /saverockets.json:
+    post:
+      tags:
+        - account
+      operationId: saveRockets
+      summary: Create or update saved rockets of an account
+      description: >
+        The POST method specifies a JSON object with account credentials and rockets. The credentials may be sent
+        with HTTP Basic authentication instead. Use HTTPS to send a password; plain HTTP is deprecated.
+      security:
+        - {}
+        - basicLogin: []
+      requestBody:
+        description: Account credentials and list of rockets to save.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveRocketsRequest'
+      responses:
+        '200':
+          description: Saved rocket status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveRocketsResponse'
+        '400':
+          description: A rocket is invalid or the request could not be read. Valid rockets are still saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveRocketsError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /motorguide.json:
+    post:
+      tags:
+        - guide
+      operationId: motorGuide
+      summary: Find motors that work for a rocket
+      description: The POST method specifies a JSON object with the rocket info.
+      requestBody:
+        description: Rocket information and search criteria
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotorGuideRequest'
+      responses:
+        '200':
+          description: Motors for this rocket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MotorGuideResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+components:
+  securitySchemes:
+    basicLogin:
+      type: http
+      scheme: basic
+      description: account email address and password. Ignored over plain HTTP, or if the request has a username or password.
+
+  responses:
+    BadRequest:
+      description: The request is invalid, as error explains.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: The username or password is wrong.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    TooManyRequests:
+      description: >
+        Rate limit exceeded. Wait at least ten seconds before trying again, and stay under one request per
+        second. The body is not JSON.
+
+    ServerError:
+      description: Something failed on the server.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    MetadataRequest:
+      type: object
+      description: metadata query criteria
+      properties:
+        manufacturer:
+          description: manufacturer name, abbreviation or alias, ignoring case
+          type: string
+          examples:
+            - Estes
+        impulseClass:
+          description: letter class of motor
+          type: string
+          examples:
+            - C
+        diameter:
+          description: motor diameter in mm
+          type: number
+          examples:
+            - 18
+        type:
           description: motor type
           type: string
           enum:
             - SU
             - reload
             - hybrid
-          required: false
-        - name: certOrg
-          in: query
+          examples:
+            - SU
+        certOrg:
           description: certification organization name, abbreviation or alias, ignoring case
           type: string
-          required: false
-        - name: availability
-          in: query
+          examples:
+            - NAR
+        availability:
           description: motor current availability
           type: string
           enum:
@@ -80,113 +591,168 @@ paths:
             - OOP
             - available
             - all
-          required: false
-      responses:
-        '200':
-          description: metadata response
-          schema:
-            $ref: '#/definitions/MetadataResponse'
-    post:
-      tags:
-        - metadata
-      description: The POST method specifies JSON object with search criteria.
-      consumes:
-        - application/json
-      produces:
-        - application/json
-      parameters:
-        - in: body
-          name: body
-          description: Metadata query criteria. All fields are optional.
-          required: true
-          schema:
-            $ref: '#/definitions/MetadataRequest'
-      responses:
-        '200':
-          description: Metadata response. A list of possible value is returned for each bounded search criterion.
-          schema:
-            $ref: '#/definitions/MetadataResponse'
-  /search.json:
-    get:
-      tags:
-        - search
-      description: The GET method specifies search criteria as query parameters, matched ignoring case. At least one criterion must be specified.
-      produces:
-        - application/json
-      parameters:
-        - name: id
-          in: query
+          examples:
+            - available
+
+    MetadataResponse:
+      type: object
+      description: Motor metadata. Empty fields are omitted. A missing number is unknown, not zero.
+      required:
+        - manufacturers
+        - certOrgs
+        - types
+        - diameters
+        - impulseClasses
+      properties:
+        manufacturers:
+          type: array
+          description: motor manufacturers
+          items:
+            $ref: '#/components/schemas/NameAndAbbrev'
+          examples:
+            - [{ name: Estes Industries, abbrev: Estes }]
+        certOrgs:
+          type: array
+          description: certification organizations
+          items:
+            $ref: '#/components/schemas/NameAndAbbrev'
+          examples:
+            - [{ name: National Association of Rocketry, abbrev: NAR }]
+        types:
+          type: array
+          description: motor types
+          items:
+            type: string
+            enum:
+              - SU
+              - reload
+              - hybrid
+          examples:
+            - [SU]
+        diameters:
+          type: array
+          description: motor diameters
+          items:
+            type: number
+          examples:
+            - [13, 18]
+        impulseClasses:
+          type: array
+          description: total impulse letter classes
+          items:
+            type: string
+          examples:
+            - [A, B, C]
+        source_url:
+          description: page to cite for this response
+          type: string
+          format: uri
+          examples:
+            - https://www.thrustcurve.org/
+        error:
+          description: errors in criteria specification
+          type: string
+          examples:
+            - Invalid manufacturer value "Estus".
+
+    NameAndAbbrev:
+      type: object
+      description: full name and abbreviation
+      required:
+        - name
+        - abbrev
+      properties:
+        name:
+          type: string
+          description: full (official) name
+        abbrev:
+          type: string
+          description: most common abbreviation
+        aliases:
+          type: array
+          description: other names a search accepts, if any
+          items:
+            type: string
+          examples:
+            - [AT]
+
+    SearchRequest:
+      type: object
+      description: >
+        Motor search criteria. Every property is optional. Set at least one criterion other than maxResults.
+        Values are matched ignoring case.
+      properties:
+        id:
           description: motorId from an earlier SearchResponse result
           type: string
-          required: false
-        - name: manufacturer
-          in: query
+          examples:
+            - '56a40928000231000000001f'
+        manufacturer:
           description: manufacturer name, abbreviation or alias from MetadataResponse
           type: string
-          required: false
-        - name: designation
-          in: query
+          examples:
+            - Estes
+        designation:
           description: >
-            Exact manufacturer designation, without a delay suffix. Fractional motors use this field,
-            not commonName, with the slash encoded (1%2F2A6).
+            Exact manufacturer designation, without a delay suffix. The value may contain a slash; send it as this JSON string and do
+            not place the raw text in a URL path or query.
           type: string
-          required: false
-        - name: commonName
-          in: query
+          examples:
+            - C6
+        commonName:
           description: >
-            Letter then nominal average thrust (C6, D12). A delay or catalog prefix is removed before
-            matching (C6-5, G80W, 41F36-11A). Include manufacturer when the brand is known; the name
-            is shared.
+            Class then nominal average thrust (C6, D12, 1/2A6). A delay or catalog prefix is removed before
+            matching (C6-5, G80W, 41F36-11A). Include manufacturer when the brand is known; the name is shared.
           type: string
-          required: false
-        - name: impulseClass
-          in: query
+          examples:
+            - C6
+        impulseClass:
           description: letter class from MetadataResponse impulseClasses. A fractional motor such as 1/2A uses that letter.
           type: string
-          required: false
-        - name: diameter
-          in: query
+          examples:
+            - C
+        diameter:
           description: motor diameter in mm
           type: number
-          required: false
-        - name: type
-          in: query
+          examples:
+            - 18
+        type:
           description: motor type
           type: string
           enum:
             - SU
             - reload
             - hybrid
-          required: false
-        - name: certOrg
-          in: query
+          examples:
+            - SU
+        certOrg:
           description: certification organization name, abbreviation or alias, ignoring case
           type: string
-          required: false
-        - name: sparky
-          in: query
+          examples:
+            - NAR
+        sparky:
           description: whether or not the motor produces sparks in the exhaust
           type: boolean
-          required: false
-        - name: infoUpdatedSince
-          in: query
+          examples:
+            - false
+        infoUpdatedSince:
           description: only motors updated since the specified date
           type: string
           format: date
-          required: false
-        - name: hasDataFiles
-          in: query
+          examples:
+            - '2020-01-01'
+        hasDataFiles:
           description: only motors with data files
           type: boolean
-          required: false
-        - name: dataUpdatedSince
-          in: query
+          examples:
+            - true
+        dataUpdatedSince:
           description: only motors with data files updated since the specified date
           type: string
           format: date
-          required: false
-        - name: availability
-          in: query
+          examples:
+            - '2020-01-01'
+        availability:
           description: available (in production) or regular. Omit to include out-of-production motors.
           type: string
           enum:
@@ -195,1092 +761,975 @@ paths:
             - OOP
             - available
             - all
-          required: false
-        - name: maxResults
-          in: query
+          examples:
+            - available
+        maxResults:
           description: maximum number of motors to return. Default 20; 0 returns every match. There is no page offset.
           type: integer
-          required: false
-      responses:
-        '200':
-          description: Search response. Only fields with values will be returned.
-          schema:
-            $ref: '#/definitions/SearchResponse'
-    post:
-      tags:
-        - search
-      description: The POST method specifies a JSON object with search criteria.
-      consumes:
-        - application/json
-      produces:
-        - application/json
-      parameters:
-        - in: body
-          name: body
-          description: Search query criteria. All fields are optional, but at least one criterion must be specified.
-          required: true
-          schema:
-            $ref: '#/definitions/SearchRequest'
-      responses:
-        '200':
-          description: Search response. Only fields with values will be returned.
-          schema:
-            $ref: '#/definitions/SearchResponse'
-  /download.json:
-    get:
-      tags:
-        - download
-      description: The GET method specifies motor identifiers as query parameters, at least one required.
-      produces:
-        - application/json
-      parameters:
-        - name: motorId
-          in: query
-          description: >
-            unique identifier of one motor, from SearchResponse motorId. Do not send this together
-            with motorIds.
-          type: string
-          required: false
-        - name: motorIds
-          in: query
-          description: >
-            unique identifiers of motors to download data for, either repeating the parameter for each
-            (motorIds=1&motorIds=2) or separated by commas (motorIds=1,2). Do not send this together
-            with motorId.
+          examples:
+            - 20
+
+    SearchResponse:
+      type: object
+      description: >
+        Motor search results. Empty fields are omitted. A missing number is unknown, not zero. An error means
+        the query was rejected and the HTTP status is 400.
+      required:
+        - criteria
+        - matches
+        - results
+      properties:
+        criteria:
+          description: the search criteria with errors and matches
           type: array
           items:
+            $ref: '#/components/schemas/Criterion'
+        matches:
+          description: >
+            Full count of motors matching every criterion, before maxResults truncates results. When this is
+            greater than results.length, add a criterion to see more motors.
+          type: integer
+          examples:
+            - 25
+        results:
+          description: >
+            Motors matched, smallest total impulse first, then cut off at maxResults. The last item is only
+            the largest impulse on this page. Longest burn, longest case, and heaviest motor are not at the
+            end of the list.
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
+        source_url:
+          description: ThrustCurve.org search page to cite for this response
+          type: string
+          format: uri
+          examples:
+            - https://www.thrustcurve.org/motors/search.html
+        error:
+          description: present when the query was rejected. The HTTP status is then 400.
+          type: string
+          examples:
+            - Invalid commonName value "X6".
+
+    Criterion:
+      type: object
+      description: one of the search criteria, with how many motors it matches
+      required:
+        - name
+        - value
+        - matches
+      properties:
+        name:
+          description: name of search criterion
+          type: string
+          examples:
+            - commonName
+        value:
+          description: value of search criterion as sent, so a number or true/false in a JSON body is not made a string
+          type:
+            - string
+            - number
+            - boolean
+          examples:
+            - C6
+        matches:
+          description: motors matching this criterion alone
+          type: integer
+          examples:
+            - 3
+        error:
+          description: error in criterion specification
+          type: string
+          examples:
+            - Invalid commonName value "X6".
+
+    SearchResult:
+      type: object
+      description: a motor found by a search
+      required:
+        - motorId
+        - manufacturer
+        - manufacturerAbbrev
+        - designation
+        - commonName
+        - impulseClass
+        - certOrg
+        - diameter
+        - length
+        - type
+        - dataFiles
+        - sparky
+        - updatedOn
+        - availability
+      properties:
+        motorId:
+          description: unique identifier of motor; used to download data
+          type: string
+          examples:
+            - '5872d0980002310000000015'
+        manufacturer:
+          description: manufacturer full name
+          type: string
+          examples:
+            - Estes Industries
+        manufacturerAbbrev:
+          description: manufacturer abbreviation
+          type: string
+          examples:
+            - Estes
+        designation:
+          description: manufacturer designation
+          type: string
+          examples:
+            - C6
+        altDesignation:
+          description: another designation the motor is known by, if any. A search by designation matches it too.
+          type: string
+          examples:
+            - M1939W
+        commonName:
+          description: common name of the motor. Its digits are nominal average thrust and often differ from avgThrustN.
+          type: string
+          examples:
+            - C6
+        altName:
+          description: another common name the motor is known by, if any. A search by commonName matches it too.
+          type: string
+          examples:
+            - J1999
+        impulseClass:
+          description: letter class of motor total impulse
+          type: string
+          examples:
+            - C
+        certOrg:
+          description: certification organization name
+          type: string
+          examples:
+            - National Association of Rocketry
+        certDate:
+          description: date the motor was certified, if known
+          type: string
+          format: date
+          examples:
+            - '1991-11-04'
+        diameter:
+          description: motor diameter in millimeters
+          type: number
+          examples:
+            - 18
+        length:
+          description: motor length in millimeters. This measures the longest motor.
+          type: number
+          examples:
+            - 70
+        type:
+          description: type of motor
+          type: string
+          examples:
+            - SU
+        avgThrustN:
+          description: measured average thrust in Newtons. The digits in the motor name are nominal and often differ.
+          type: number
+          examples:
+            - 4.7
+        maxThrustN:
+          description: maximum thrust in Newtons
+          type: number
+          examples:
+            - 14.1
+        totImpulseNs:
+          description: total impulse in Newton-seconds. This measures the biggest motor.
+          type: number
+          examples:
+            - 8.8
+        burnTimeS:
+          description: propellant burn time in seconds.
+          type: number
+          examples:
+            - 1.9
+        dataFiles:
+          description: number of simulator files. Greater than zero means a thrust curve can be downloaded.
+          type: integer
+          examples:
+            - 3
+        infoUrl:
+          description: manufacturer or certification web page or document about the motor
+          type: string
+          format: uri
+          examples:
+            - https://nar.org/SandT/pdf/Estes/C6.pdf
+        totalWeightG:
+          description: total weight in grams. This measures the heaviest motor.
+          type: number
+          examples:
+            - 24
+        propWeightG:
+          description: propellant weight in grams
+          type: number
+          examples:
+            - 11
+        delays:
+          description: ejection delays in seconds, comma-separated. Match a whole entry. P means plugged, no ejection charge.
+          type: string
+          examples:
+            - '0,3,5,7'
+        delayAdjustable:
+          description: if this motor has an adjustable delay time
+          type: boolean
+          examples:
+            - true
+        caseInfo:
+          description: case info if any
+          type: string
+          examples:
+            - RMS 40/120
+        propInfo:
+          description: propellant type
+          type: string
+          examples:
+            - Blue Thunder
+        nozzleInfo:
+          description: nozzle type or configuration if known
+          type: string
+          examples:
+            - 'Medusa: center + 2 outer open'
+        nozzleThroatDiameter:
+          description: nozzle throat diameter in millimeters (for multiple holes, the diameter with the same total area)
+          type: number
+          examples:
+            - 2.54
+        nozzleExitDiameter:
+          description: nozzle exit diameter in millimeters (for multiple holes, the diameter with the same total area)
+          type: number
+          examples:
+            - 4.78
+        sparky:
+          description: if this motor produces sparks
+          type: boolean
+          examples:
+            - false
+        updatedOn:
+          description: last updated date of motor info
+          type: string
+          format: date
+          examples:
+            - '2014-12-02'
+        availability:
+          description: motor current availability
+          type: string
+          enum:
+            - regular
+            - occasional
+            - OOP
+          examples:
+            - regular
+        source_url:
+          description: ThrustCurve.org motor page to cite for this motor
+          type: string
+          format: uri
+          examples:
+            - https://www.thrustcurve.org/motors/Estes/C6/
+
+    DownloadRequest:
+      type: object
+      description: 'Motors to download data for: either motorId or motorIds is required, but not both.'
+      properties:
+        motorId:
+          description: unique identifier of one motor, from SearchResponse motorId. Do not send this together with motorIds.
+          type: string
+          examples:
+            - '5f4294d20002310000000015'
+        motorIds:
+          type: array
+          description: unique identifiers of motors to download data for. Do not send this together with motorId.
+          items:
             type: string
-          collectionFormat: multi
-          required: false
-        - name: format
-          in: query
+            examples:
+              - '5f4294d20002310000000015'
+        format:
           description: data file format
           type: string
+          examples:
+            - RASP
           enum:
             - RASP
             - RockSim
-          required: false
-        - name: license
-          in: query
+        license:
           description: license for data file
           type: string
+          examples:
+            - PD
           enum:
             - PD
             - free
             - other
-          required: false
-        - name: data
-          in: query
+        data:
           description: >
-            file returns the Base64 simulator file in results data. samples returns the thrust curve
-            in results samples. both returns both. Default is file.
+            file returns the Base64 simulator file in results data. samples returns the thrust curve in
+            results samples. both returns both. Default is file.
           type: string
+          examples:
+            - both
           enum:
             - file
             - samples
             - both
-          required: false
-        - name: maxResults
-          in: query
+        maxResults:
           description: maximum number of data files to return
           type: integer
-          required: false
-      responses:
-        '200':
-          description: Motor data downloads. One or more result returned for each valid motor identifier.
-          schema:
-            $ref: '#/definitions/DownloadResponse'
-    post:
-      tags:
-        - download
-      description: The POST method specifies JSON object with motor identifiers, at least one required.
-      consumes:
-        - application/json
-      produces:
-        - application/json
-      parameters:
-        - in: body
-          name: body
-          description: Motor identifier list. At least one must be specified.
-          required: true
-          schema:
-            $ref: '#/definitions/DownloadRequest'
-      responses:
-        '200':
-          description: Motor data downloads. One or more result returned for each valid motor identifier.
-          schema:
-            $ref: '#/definitions/DownloadResponse'
-  /getrockets.json:
-    post:
-      tags:
-        - account
-      description: The POST method specifies a JSON object with account credentials.
-      consumes:
-        - application/json
-      produces:
-        - application/json
-      parameters:
-        - in: body
-          name: body
-          description: Account credentials. At least username must be specified.
-          required: true
-          schema:
-            $ref: '#/definitions/GetRocketsRequest'
-      responses:
-        '200':
-          description: Saved rocket definitions.
-          schema:
-            $ref: '#/definitions/GetRocketsResponse'
-  /saverockets.json:
-    post:
-      tags:
-        - account
-      description: The POST method specifies a JSON object with account credentials and rockets.
-      consumes:
-        - application/json
-      produces:
-        - application/json
-      parameters:
-        - in: body
-          name: body
-          description: Account credentials and list of rockets to save.
-          required: true
-          schema:
-            $ref: '#/definitions/SaveRocketsRequest'
-      responses:
-        '200':
-          description: Saved rocket status.
-          schema:
-            $ref: '#/definitions/SaveRocketsResponse'
-  /motorguide.json:
-    post:
-      tags:
-        - guide
-      description: The POST method specifies a JSON object with the rocket info.
-      consumes:
-        - application/json
-      produces:
-        - application/json
-      parameters:
-        - in: body
-          name: body
-          description: Rocket information and search criteria
-          required: true
-          schema:
-            $ref: '#/definitions/MotorGuideRequest'
-      responses:
-        '200':
-          description: Motors for this rocket
-          schema:
-            $ref: '#/definitions/MotorGuideResponse'
+          examples:
+            - 20
 
-definitions:
-  MetadataRequest:
-    type: object
-    description: metadata query criteria
-    properties:
-      manufacturer:
-        description: manufacturer name, abbreviation or alias, ignoring case
-        type: string
-        example: Estes
-      impulseClass:
-        description: letter class of motor
-        type: string
-        example: C
-      diameter:
-        description: motor diameter in mm
-        type: number
-        example: 18
-      type:
-        description: motor type
-        type: string
-        enum:
-          - SU
-          - reload
-          - hybrid
-        example: SU
-      certOrg:
-        description: certification organization name, abbreviation or alias, ignoring case
-        type: string
-        example: NAR
-      availability:
-        description: motor current availability
-        type: string
-        enum:
-          - regular
-          - occasional
-          - OOP
-          - available
-          - all
-        example: available
+    DownloadResponse:
+      type: object
+      description: >
+        Simulator files for the requested motors. Empty fields are omitted. A missing number is unknown, not
+        zero. An error means the query was rejected and the HTTP status is 400.
+      required:
+        - results
+      properties:
+        results:
+          description: simulator files, newest first. Use the first result.
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadResult'
+        error:
+          description: any errors that occurred
+          type: string
+          examples:
+            - Invalid format value "ANG".
 
-  MetadataResponse:
-    type: object
-    description: Motor metadata. Empty fields are omitted. A missing number is unknown, not zero.
-    properties:
-      manufacturers:
-        type: array
-        description: motor manufacturers
-        items:
-          $ref: '#/definitions/NameAndAbbrev'
-        example:
-          - name: Estes Industries
-            abbrev: Estes
-      certOrgs:
-        type: array
-        description: certification organizations
-        items:
-          $ref: '#/definitions/NameAndAbbrev'
-        example:
-          - name: National Association of Rocketry
-            abbrev: NAR
-      types:
-        type: array
-        description: motor types
-        items:
+    DownloadResult:
+      type: object
+      description: a simulator file
+      required:
+        - motorId
+        - simfileId
+        - format
+        - source
+        - uploadDate
+        - infoUrl
+        - dataUrl
+      properties:
+        motorId:
+          description: unique identifier of motor
+          type: string
+          examples:
+            - '5f4294d20002310000000015'
+        simfileId:
+          description: unique identifier of data file
+          type: string
+          examples:
+            - '5f4294d20002e90000000833'
+        format:
+          description: data file format
+          type: string
+          examples:
+            - RASP
+          enum:
+            - RASP
+            - RockSim
+        source:
+          description: source of data
+          type: string
+          examples:
+            - cert
+          enum:
+            - cert
+            - mfr
+            - user
+        license:
+          description: license for data file
+          type: string
+          examples:
+            - PD
+          enum:
+            - PD
+            - free
+            - other
+        uploadDate:
+          description: date the file was uploaded or last updated. Results are sorted by this, newest first.
+          type: string
+          format: date
+          examples:
+            - '2014-12-02'
+        measuredDate:
+          description: date the motor was tested, not when the file was made. Omitted when unknown, as it is for most files.
+          type: string
+          format: date
+          examples:
+            - '2014-11-15'
+        data:
+          description: >
+            The simulator file, unchanged, as Base64. Files in the current formats (RASP and RockSim) decode to text,
+            but a format added later may be binary. For just the thrust curve, request samples instead, which needs
+            no decoding. Omitted unless the request data is file or both.
+          type: string
+          format: byte
+          contentEncoding: base64
+          examples:
+            - OyBDNi0wDQpDNi0wIDE4
+        samples:
+          description: thrust curve. Omitted unless the request data is samples or both.
+          type: array
+          items:
+            $ref: '#/components/schemas/DataSample'
+        infoUrl:
+          description: path of the ThrustCurve.org page about the file, without the host. source_url is the full URL.
+          type: string
+          format: uri-reference
+          examples:
+            - /simfiles/5f4294d20002e900000004e7/
+        dataUrl:
+          description: path to download the file for people using the web site, without the host. Programs should use data instead.
+          type: string
+          format: uri-reference
+          examples:
+            - /simfiles/5f4294d20002e900000004e7/download/data.eng
+        source_url:
+          description: ThrustCurve.org simulator-file page to cite for this file
+          type: string
+          format: uri
+          examples:
+            - https://www.thrustcurve.org/simfiles/5f4294d20002e900000004e7/
+
+    DataSample:
+      type: object
+      description: one point of a thrust curve
+      required:
+        - time
+        - thrust
+      properties:
+        time:
+          description: time since ignition in seconds
+          type: number
+          examples:
+            - 0.01
+        thrust:
+          description: thrust at this time in Newtons
+          type: number
+          examples:
+            - 3.5
+
+    Rocket:
+      description: Saved rocket definition. One entered on the web site may have no guideLengthM.
+      type: object
+      required:
+        - name
+        - bodyDiameterM
+        - mmtDiameterMm
+        - mmtLengthMm
+        - weightKg
+        - cd
+      allOf:
+        - $ref: '#/components/schemas/RocketToSave'
+
+    RocketToSave:
+      type: object
+      description: >
+        Rocket to create or update. With an id, that rocket is updated and properties left out are unchanged.
+        Without one, a rocket is created, which needs name, bodyDiameterM, mmtDiameterMm, mmtLengthMm,
+        weightKg, cd and guideLengthM.
+      properties:
+        id:
+          description: unique identifier of rocket
+          type: string
+          examples:
+            - '5f70ff46e645437e11edd06b'
+        name:
+          description: name of rocket
+          type: string
+          examples:
+            - Alpha III
+        public:
+          description: is rocket publicly visible
+          type: boolean
+          examples:
+            - true
+        bodyDiameterM:
+          description: main diameter in meters
+          type: number
+          examples:
+            - 0.025
+        mmtDiameterMm:
+          description: motor mount tube diameter in millimeters
+          type: number
+          examples:
+            - 18
+        mmtLengthMm:
+          description: motor mount tube length in millimeters
+          type: number
+          examples:
+            - 70
+        mmtCount:
+          description: number of motor mount tubes (cluster)
+          type: integer
+          examples:
+            - 1
+        weightKg:
+          description: dry weight of rocket in kilograms
+          type: number
+          examples:
+            - 0.035
+        adapters:
+          type: array
+          description: motor adapters available for rocket; each adapter needs all three values
+          items:
+            $ref: '#/components/schemas/Adapter'
+        cd:
+          description: coefficient of drag
+          type: number
+          examples:
+            - 0.4
+        guideLengthM:
+          description: length of launch guide (rod or rail) in meters
+          type: number
+          examples:
+            - 1
+        website:
+          description: web page for this rocket
+          type: string
+          format: uri
+          examples:
+            - http://highflier.com/fred
+        comments:
+          description: description of this rocket
+          type: string
+          examples:
+            - My first rocket
+        createdOn:
+          description: date rocket was first entered
+          type: string
+          format: date
+          examples:
+            - '2020-07-01'
+        updatedOn:
+          description: date rocket was last changed
+          type: string
+          format: date
+          examples:
+            - '2020-08-15'
+        clientId:
+          description: unique identifier sent in saverockets request
+          type: string
+          examples:
+            - '829fb49e-b599-4907-8607-e5bf07be9e7a'
+
+    Adapter:
+      type: object
+      description: motor adapter
+      required:
+        - mmtDiameterMm
+        - mmtLengthMm
+        - weightKg
+      properties:
+        mmtDiameterMm:
+          description: adapter MMT diameter in millimeters
+          type: number
+          examples:
+            - 13
+        mmtLengthMm:
+          description: adapter MMT length in millimeters
+          type: number
+          examples:
+            - 70
+        weightKg:
+          description: weight of the adapter itself in kilograms
+          type: number
+          examples:
+            - 0.0085
+
+    GetRocketsRequest:
+      type: object
+      description: Account credentials. username is required unless logging in with HTTP Basic authentication.
+      properties:
+        username:
+          type: string
+          description: account email address
+          examples:
+            - flier.fred@gmail.com
+        password:
+          description: account password. Omit to get only the public rockets.
+          type: string
+          examples:
+            - secret
+
+    GetRocketsResponse:
+      type: object
+      description: list of saved rockets
+      required:
+        - results
+      properties:
+        results:
+          description: saved rockets
+          type: array
+          items:
+            $ref: '#/components/schemas/Rocket'
+        error:
+          description: any errors that occurred
+          type: string
+          examples:
+            - Invalid username/password specified.
+
+    SaveRocketsRequest:
+      type: object
+      description: >
+        Account credentials and list of rockets. username and password are required unless logging in with HTTP
+        Basic authentication.
+      required:
+        - rockets
+      properties:
+        username:
+          type: string
+          description: account email address
+          examples:
+            - flier.fred@gmail.com
+        password:
+          description: account password
+          type: string
+          examples:
+            - secret
+        rockets:
+          description: rocket(s) to save
+          type: array
+          items:
+            $ref: '#/components/schemas/RocketToSave'
+
+    SaveRocketsResponse:
+      type: object
+      description: status of saved rockets
+      required:
+        - results
+      properties:
+        results:
+          description: saved rocket info
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedRocket'
+        error:
+          description: any errors that occurred
+          type: string
+          examples:
+            - Missing rocket name value.
+
+    SavedRocket:
+      type: object
+      description: what happened to a rocket to be saved. An invalid one may have no id or name.
+      required:
+        - status
+      properties:
+        clientId:
+          description: unique identifier sent by client
+          type: string
+          examples:
+            - '829fb49e-b599-4907-8607-e5bf07be9e7a'
+        id:
+          description: unique identifier of rocket
+          type: string
+          examples:
+            - '5f70ff46e645437e11edd06b'
+        name:
+          description: name of rocket
+          type: string
+          examples:
+            - Alpha III
+        status:
+          description: status of save
+          type: string
+          enum:
+            - created
+            - updated
+            - unchanged
+            - invalid
+          examples:
+            - updated
+
+    MotorGuideRequest:
+      type: object
+      description: rocket information and search criteria
+      required:
+        - rocket
+      properties:
+        rocket:
+          $ref: '#/components/schemas/GuideRocket'
+        manufacturer:
+          description: manufacturer name, abbreviation or alias, ignoring case
+          type: string
+          examples:
+            - Estes
+        impulseClass:
+          description: letter class of motor
+          type: string
+          examples:
+            - C
+        type:
+          description: motor type
           type: string
           enum:
             - SU
             - reload
             - hybrid
-        example:
-          - SU
-      diameters:
-        type: array
-        description: motor diameters
-        items:
+          examples:
+            - SU
+        availability:
+          description: motor current availability
+          type: string
+          enum:
+            - regular
+            - occasional
+            - OOP
+            - available
+            - all
+          examples:
+            - available
+        maxResults:
+          description: maximum number of results returned
+          type: integer
+          examples:
+            - 25
+
+    GuideRocket:
+      type: object
+      description: Rocket to find motors for. Each required value must be greater than zero.
+      required:
+        - bodyDiameterM
+        - mmtDiameterMm
+        - mmtLengthMm
+        - weightKg
+        - cd
+        - guideLengthM
+      properties:
+        name:
+          description: name of rocket
+          type: string
+          examples:
+            - Alpha III
+        bodyDiameterM:
+          description: body diameter in meters
           type: number
-        example:
-          - 13
-          - 18
-      impulseClasses:
-        type: array
-        description: total impulse letter classes
-        items:
+          examples:
+            - 0.025
+        mmtDiameterMm:
+          description: motor mount tube diameter in millimeters
+          type: number
+          examples:
+            - 18
+        mmtLengthMm:
+          description: motor mount tube length in millimeters
+          type: number
+          examples:
+            - 70
+        weightKg:
+          description: dry weight of rocket in kilograms
+          type: number
+          examples:
+            - 0.045
+        cd:
+          description: coefficient of drag of rocket
+          type: number
+          examples:
+            - 0.25
+        guideLengthM:
+          description: length of launch guide in meters
+          type: number
+          examples:
+            - 1
+
+    MotorGuideResponse:
+      type: object
+      description: >
+        Motors for this rocket. Empty fields are omitted. A missing number is unknown, not zero. An error
+        means the query was rejected and the HTTP status is 400.
+      required:
+        - criteria
+        - matches
+        - results
+        - okCount
+        - failedCount
+      properties:
+        criteria:
+          description: the search criteria with errors and matches. How many each matches is not how many fit the rocket.
+          type: array
+          items:
+            $ref: '#/components/schemas/Criterion'
+        matches:
+          description: motors matching every search criterion, before the fit check. This is not how many motors fit the rocket.
+          type: integer
+          examples:
+            - 25
+        results:
+          type: array
+          description: Motors that fit the rocket. When none fit, these are the failures and status says why.
+          items:
+            $ref: '#/components/schemas/MotorGuideResult'
+        source_url:
+          description: ThrustCurve.org motor-guide page to cite for this response
           type: string
-        example:
-          - A
-          - B
-          - C
-      source_url:
-        description: page to cite for this response
-        type: string
-        format: url
-        example: 'https://www.thrustcurve.org/'
-      error:
-        description: errors in criteria specification
-        type: string
-        example: Invalid manufacturer value "Estus".
-
-  NameAndAbbrev:
-    type: object
-    description: full name and abbreviation
-    properties:
-      name:
-        type: string
-        description: full (official) name
-      abbrev:
-        type: string
-        description: most common abbreviation
-      aliases:
-        type: array
-        description: other names a search accepts, if any
-        items:
+          format: uri
+          examples:
+            - https://www.thrustcurve.org/motors/guide.html
+        okCount:
+          description: how many motors fit
+          type: integer
+          examples:
+            - 16
+        failedCount:
+          description: how many motors were dropped
+          type: integer
+          examples:
+            - 9
+        error:
+          description: any errors that occurred
           type: string
-        example:
-          - AT
+          examples:
+            - Invalid rocket cd value.
 
-  SearchRequest:
-    type: object
-    description: >
-      Motor search criteria. Every property is optional. Set at least one criterion
-      other than maxResults. Values are matched ignoring case.
-    properties:
-      id:
-        description: motorId from an earlier SearchResponse result
-        type: string
-        example: 56a40928000231000000001f
-      manufacturer:
-        description: manufacturer name, abbreviation or alias from MetadataResponse
-        type: string
-        example: Estes
-      designation:
-        description: >
-          Exact manufacturer designation, without a delay suffix. Fractional motors
-          use this field (1/2A6, 1/4A3, 1/8A), not commonName. The value may contain
-          a slash; send it as this JSON string and do not place the raw text in a URL path or query.
-        type: string
-        example: C6
-      commonName:
-        description: >
-          Letter then nominal average thrust (C6, D12). A delay or catalog prefix is
-          removed before matching (C6-5, G80W, 41F36-11A). Include manufacturer when
-          the brand is known; the name is shared.
-        type: string
-        pattern: '(1/8A|1/4A|1/2A|[A-O])[0-9]+'
-        example: C6
-      impulseClass:
-        description: letter class from MetadataResponse impulseClasses. A fractional motor such as 1/2A uses that letter.
-        type: string
-        example: C
-      diameter:
-        description: motor diameter in mm
-        type: number
-        example: 18
-      type:
-        description: motor type
-        type: string
-        enum:
-          - SU
-          - reload
-          - hybrid
-        example: SU
-      certOrg:
-        description: certification organization name, abbreviation or alias, ignoring case
-        type: string
-        example: NAR
-      sparky:
-        description: whether or not the motor produces sparks in the exhaust
-        type: boolean
-        example: false
-      infoUpdatedSince:
-        description: only motors updated since the specified date
-        type: string
-        format: date
-        example: 2020-01-01
-      hasDataFiles:
-        description: only motors with data files
-        type: boolean
-        example: true
-      dataUpdatedSince:
-        description: only motors with data files updated since the specified date
-        type: string
-        format: date
-        example: 2020-01-01
-      availability:
-        description: available (in production) or regular. Omit to include out-of-production motors.
-        type: string
-        enum:
-          - regular
-          - occasional
-          - OOP
-          - available
-          - all
-        example: available
-      maxResults:
-        description: maximum number of motors to return. Default 20; 0 returns every match. There is no page offset.
-        type: integer
-        example: 20
-
-  SearchResponse:
-    type: object
-    description: >
-      Motor search results. Empty fields are omitted. A missing number is unknown, not zero.
-      An error means the query was rejected and the HTTP status is 400.
-    properties:
-      criteria:
-        description: the search criteria with errors and matches
-        type: array
-        items:
-          type: object
-          properties:
-            name:
-              description: name of search criterion
-              type: string
-              example: commonName
-            value:
-              description: value of search criterion
-              type: string
-              example: C6
-            matches:
-              description: number of matches of this criterion
-              type: integer
-              example: 3
-            error:
-              description: error in criterion specification
-              type: string
-              example: Invalid commonName value "X6".
-      matches:
-        description: >
-          Full count of motors matching every criterion, before maxResults truncates results.
-          When this is greater than results.length, add a criterion to see more motors.
-        type: integer
-        example: 25
-      results:
-        description: >
-          Motors matched, smallest total impulse first, then cut off at maxResults.
-          The last item is only the largest impulse on this page. Longest burn, longest case,
-          and heaviest motor are not at the end of the list.
-        type: array
-        items:
-          type: object
-          properties:
-            motorId:
-              description: unique identifier of motor; used to download data
-              type: string
-              example: 5872d0980002310000000015
-            manufacturer:
-              description: manufacturer full name
-              type: string
-              example: Estes Industries
-            manufacturerAbbrev:
-              description: manufacturer abbreviation
-              type: string
-              example: Estes
-            designation:
-              description: manufacturer designation
-              type: string
-              example: C6
-            altDesignation:
-              description: another designation the motor is known by, if any. A search by designation matches it too.
-              type: string
-              example: M1939W
-            commonName:
-              description: common name of the motor. Its digits are nominal average thrust and often differ from avgThrustN.
-              type: string
-              example: C6
-            altName:
-              description: another common name the motor is known by, if any. A search by commonName matches it too.
-              type: string
-              example: J1999
-            impulseClass:
-              description: letter class of motor total impulse
-              type: string
-              example: C
-            certOrg:
-              description: certification organization name
-              type: string
-              example: National Association of Rocketry
-            certDate:
-              description: date the motor was certified, if known
-              type: string
-              format: date
-              example: '1991-11-04'
-            diameter:
-              description: motor diameter in millimeters
-              type: number
-              example: 18
-            length:
-              description: motor length in millimeters. This measures the longest motor.
-              type: number
-              example: 70
-            type:
-              description: type of motor
-              type: string
-              example: SU
-            avgThrustN:
-              description: measured average thrust in Newtons. The digits in the motor name are nominal and often differ.
-              type: number
-              example: 4.7
-            maxThrustN:
-              description: maximum thrust in Newtons
-              type: number
-              example: 14.1
-            totImpulseNs:
-              description: total impulse in Newton-seconds. This measures the biggest motor.
-              type: number
-              example: 8.8
-            burnTimeS:
-              description: propellant burn time in seconds.
-              type: number
-              example: 1.9
-            dataFiles:
-              description: number of simulator files. Greater than zero means a thrust curve can be downloaded.
-              type: integer
-              example: 3
-            infoUrl:
-              description: manufacturer or certification web page or document about the motor
-              type: string
-              format: url
-              example: 'https://nar.org/SandT/pdf/Estes/C6.pdf'
-            totalWeightG:
-              description: total weight in grams. This measures the heaviest motor.
-              type: number
-              example: 24
-            propWeightG:
-              description: propellant weight in grams
-              type: number
-              example: 11
-            delays:
-              description: ejection delays in seconds, comma-separated. Match a whole entry. P means plugged, no ejection charge.
-              type: string
-              example: '0,3,5,7'
-            delayAdjustable:
-              description: if this motor has an adjustable delay time
-              type: boolean
-              example: true
-            caseInfo:
-              description: case info if any
-              type: string
-              example: 'RMS 40/120'
-            propInfo:
-              description: propellant type
-              type: string
-              example: Blue Thunder
-            nozzleInfo:
-              description: nozzle type or configuration if known
-              type: string
-              example: 'Medusa: center + 2 outer open'
-            nozzleThroatDiameter:
-              description: nozzle throat diameter in millimeters (for multiple holes, the diameter with the same total area)
-              type: number
-              example: 2.54
-            nozzleExitDiameter:
-              description: nozzle exit diameter in millimeters (for multiple holes, the diameter with the same total area)
-              type: number
-              example: 4.78
-            sparky:
-              description: if this motor produces sparks
-              type: boolean
-              example: false
-            updatedOn:
-              description: last updated date of motor info
-              type: string
-              format: date
-              example: '2014-12-02'
-            availability:
-              description: motor current availability
-              type: string
-              enum:
-                - regular
-                - occasional
-                - OOP
-              example: regular
-            source_url:
-              description: ThrustCurve.org motor page to cite for this motor
-              type: string
-              format: url
-              example: 'https://www.thrustcurve.org/motors/Estes/C6/'
-      source_url:
-        description: ThrustCurve.org search page to cite for this response
-        type: string
-        format: url
-        example: 'https://www.thrustcurve.org/motors/search.html'
-      error:
-        description: present when the query was rejected. The HTTP status is then 400.
-        type: string
-        example: Invalid commonName value "X6".
-
-  DownloadRequest:
-    type: object
-    description: motor identifier list
-    properties:
-      motorId:
-        description: unique identifier of one motor, from SearchResponse motorId. Do not send this together with motorIds.
-        type: string
-        example: 5f4294d20002310000000015
-      motorIds:
-        type: array
-        description: unique identifiers of motors to download data for. Do not send this together with motorId.
-        items:
+    MotorGuideResult:
+      type: object
+      description: >
+        A motor judged for the rocket. Only a motor with a usable simulator file is simulated; without one,
+        the simulation values are omitted.
+      required:
+        - motorId
+        - manufacturer
+        - manufacturerAbbrev
+        - designation
+        - commonName
+        - simulationsRun
+        - status
+      properties:
+        motorId:
+          description: unique ID of motor
           type: string
-          example: 5f4294d20002310000000015
-      format:
-        description: data file format
-        type: string
-        example: RASP
-        enum:
-          - RASP
-          - RockSim
-      license:
-        description: license for data file
-        type: string
-        example: PD
-        enum:
-          - PD
-          - free
-          - other
-      data:
-        description: >
-          file returns the Base64 simulator file in results data. samples returns the
-          thrust curve in results samples. both returns both. Default is file.
-        type: string
-        example: both
-        enum:
-          - file
-          - samples
-          - both
-      maxResults:
-        description: maximum number of data files to return
-        type: integer
-        example: 20
+          examples:
+            - '56a40928000231000000001f'
+        manufacturer:
+          description: manufacturer full name
+          type: string
+          examples:
+            - Estes Industries
+        manufacturerAbbrev:
+          description: manufacturer abbreviation
+          type: string
+          examples:
+            - Estes
+        designation:
+          description: manufacturer designation
+          type: string
+          examples:
+            - D11
+        commonName:
+          description: common name of motor
+          type: string
+          examples:
+            - D11
+        thrustToWeight:
+          description: thrust:weight ratio
+          type: number
+          examples:
+            - 0.674
+        simulationsRun:
+          description: number of simulations run
+          type: integer
+          examples:
+            - 1
+        liftoffMass:
+          description: mass of the rocket with the loaded motor in kilograms
+          type: number
+          examples:
+            - 0.125
+        burnoutMass:
+          description: mass of the rocket with the spent motor in kilograms
+          type: number
+          examples:
+            - 0.1
+        liftoffTime:
+          description: time until liftoff in seconds
+          type: number
+          examples:
+            - 0.02
+        burnoutTime:
+          description: time until burnout in seconds
+          type: number
+          examples:
+            - 1.86
+        apogeeTime:
+          description: time until apogee in seconds
+          type: number
+          examples:
+            - 12.61
+        maxAcceleration:
+          description: maximum acceleration in meters/second/second
+          type: number
+          examples:
+            - 266.037
+        guideVelocity:
+          description: velocity off launch guide in meters/second
+          type: number
+          examples:
+            - 15.273
+        maxVelocity:
+          description: maximum velocity in meters/second
+          type: number
+          examples:
+            - 144.364
+        burnoutAltitude:
+          type: number
+          description: altitude at burnout in meters
+          examples:
+            - 162.242
+        maxAltitude:
+          description: maximum altitude in meters
+          type: number
+          examples:
+            - 817.075
+        optimalDelay:
+          description: >
+            ideal delay in seconds, from when thrust falls below 5% of its maximum (as NFPA 1125 measures
+            delays) to apogee
+          type: number
+          examples:
+            - 10.75
+        status:
+          description: ok when the motor fits. Any other value is why it was rejected.
+          type: string
+          enum:
+            - ok
+            - '5-to-1'
+            - guide-vel
+            - too-low
+          examples:
+            - ok
+        source_url:
+          description: ThrustCurve.org motor page to cite for this motor
+          type: string
+          format: uri
+          examples:
+            - https://www.thrustcurve.org/motors/Estes/D11/
 
-  DownloadResponse:
-    type: object
-    description: >
-      Simulator files for the requested motors. Empty fields are omitted.
-      A missing number is unknown, not zero. An error means the query was rejected
-      and the HTTP status is 400.
-    properties:
-      results:
-        description: simulator files, newest first. Use the first result.
-        type: array
-        items:
-          type: object
+    ErrorResponse:
+      type: object
+      description: >
+        A failed request. Other properties of the normal response may be present too, such as criteria saying
+        which one is invalid.
+      required:
+        - error
+      properties:
+        error:
+          description: what went wrong
+          type: string
+          examples:
+            - Invalid manufacturer value "Estus".
+
+    SaveRocketsError:
+      description: A failed save. Rockets that were valid have been saved, as results says for each.
+      allOf:
+        - $ref: '#/components/schemas/ErrorResponse'
+        - type: object
           properties:
-            motorId:
-              description: unique identifier of motor
-              type: string
-              example: 5f4294d20002310000000015
-            simfileId:
-              description: unique identifier of data file
-              type: string
-              example: 5f4294d20002e90000000833
-            format:
-              description: data file format
-              type: string
-              example: RASP
-              enum:
-                - RASP
-                - RockSim
-            source:
-              description: source of data
-              type: string
-              example: cert
-              enum:
-                - cert
-                - mfr
-                - user
-            license:
-              description: license for data file
-              type: string
-              example: PD
-              enum:
-                - PD
-                - free
-                - other
-            uploadDate:
-              description: date the file was uploaded or last updated. Results are sorted by this, newest first.
-              type: string
-              format: date
-              example: '2014-12-02'
-            measuredDate:
-              description: date the motor was tested, not when the file was made. Omitted when unknown, as it is for most files.
-              type: string
-              format: date
-              example: '2014-11-15'
-            data:
-              description: Base64-encoded simulator file. Omitted unless the request data is file or both.
-              type: string
-              format: byte
-              example: 'OyBDNi0wDQpDNi0wIDE4I...'
-            samples:
-              description: thrust curve. Omitted unless the request data is samples or both.
+            results:
+              description: saved rocket info; omitted if the request could not be read
               type: array
               items:
-                type: object
-                properties:
-                  time:
-                    description: time since ignition in seconds
-                    type: number
-                    example: 0.01
-                  thrust:
-                    description: thrust at this time in Newtons
-                    type: number
-                    example: 3.5
-            infoUrl:
-              description: ThrustCurve.org data info page
-              type: string
-              format: url
-              example: 'https://www.thrustcurve.org/simfiles/5f4294d20002e900000004e7/'
-            dataUrl:
-              description: ThrustCurve.org data download URL
-              type: string
-              format: url
-              example: 'https://www.thrustcurve.org/simfiles/5f4294d20002e900000004e7/download/Estes_C6.eng'
-            source_url:
-              description: ThrustCurve.org simulator-file page to cite for this file
-              type: string
-              format: url
-              example: 'https://www.thrustcurve.org/simfiles/5f4294d20002e900000004e7/'
-      error:
-        description: any errors that occurred
-        type: string
-        example: Invalid format value "ANG".
-
-  Rocket:
-    type: object
-    description: saved rocket definition
-    properties:
-      id:
-        description: unique identifier of rocket
-        type: string
-        example: 5f70ff46e645437e11edd06b
-      name:
-        description: name of rocket
-        type: string
-        example: Alpha III
-      public:
-        description: is rocket publicly visible
-        type: boolean
-        example: true
-      bodyDiameterM:
-        description: main diameter in meters
-        type: number
-        example: 0.025
-      mmtDiameterMm:
-        description: motor mount tube diameter in millimeters
-        type: number
-        example: 18
-      mmtLengthMm:
-        description: motor mount tube length in millimeters
-        type: number
-        example: 70
-      mmtCount:
-        description: number of motor mount tubes (cluster)
-        type: integer
-        example: 1
-      weightKg:
-        description: dry weight of rocket in kilograms
-        type: number
-        example: 0.035
-      adapters:
-        type: array
-        description: motor adapters available for rocket; each adapter needs all three values
-        items:
-          type: object
-          required:
-            - mmtDiameterMm
-            - mmtLengthMm
-            - weightKg
-          properties:
-            mmtDiameterMm:
-              description: adapter MMT diameter in millimeters
-              type: number
-              example: 13
-            mmtLengthMm:
-              description: adapter MMT length in millimeters
-              type: number
-              example: 70
-            weightKg:
-              description: weight of the adapter itself in kilograms
-              type: number
-              example: 0.0085
-      cd:
-        description: coeffient of drag
-        type: number
-        example: 0.4
-      guideLengthM:
-        description: length of launch guide (rod or rail) in meters
-        type: number
-        example: 1.0
-      website:
-        description: web page for this rocket
-        type: string
-        format: url
-        example: 'http://highflier.com/fred'
-      comments:
-        description: description of this rocket
-        type: string
-        example: My first rocket
-      createdOn:
-        description: date rocket was first entered
-        type: string
-        format: date
-        example: '2020-07-01'
-      updatedOn:
-        description: date rocket was first entered
-        type: string
-        format: date
-        example: '2020-08-15'
-      clientId:
-        description: unique identifier sent in saverockets request
-        type: string
-        example: 829fb49e-b599-4907-8607-e5bf07be9e7a
-
-  GetRocketsRequest:
-    type: object
-    description: account credentials
-    properties:
-      username:
-        type: string
-        description: account email address
-        example: flier.fred@gmail.com
-      password:
-        description: account password. Omit to get only the public rockets.
-        type: string
-        example: secret
-  GetRocketsResponse:
-    type: object
-    description: list of saved rockets
-    properties:
-      results:
-        description: saved rockets
-        type: array
-        items:
-          $ref: '#/definitions/Rocket'
-      error:
-        description: any errors that occurred
-        type: string
-        example: Invalid username/password specified.
-
-  SaveRocketsRequest:
-    type: object
-    description: account credentials and list of rockets
-    properties:
-      username:
-        type: string
-        description: account email address
-        example: flier.fred@gmail.com
-      password:
-        description: account password
-        type: string
-        example: secret
-      rockets:
-        description: rocket(s) to save
-        type: array
-        items:
-          $ref: '#/definitions/Rocket'
-  SaveRocketsResponse:
-    type: object
-    description: status of saved rockets
-    properties:
-      results:
-        description: saved rocket info
-        type: array
-        items:
-          type: object
-          description: saved rocket confirmation
-          properties:
-            clientId:
-              description: unique identifier sent by client
-              type: string
-              example: 829fb49e-b599-4907-8607-e5bf07be9e7a
-            id:
-              description: unique identifier of rocket
-              type: string
-              example: 5f70ff46e645437e11edd06b
-            name:
-              description: name of rocket
-              type: string
-              example: Alpha III
-            status:
-              description: status of save
-              type: string
-              enum:
-                - created
-                - updated
-                - unchanged
-                - invalid
-              example: updated
-      error:
-        description: any errors that occurred
-        type: string
-        example: Missing name for rocket #1.
-
-  MotorGuideRequest:
-    type: object
-    description: rocket information and search criteria
-    required:
-      - rocket
-    properties:
-      rocket:
-        description: Rocket to find motors for. Each required value must be greater than zero.
-        type: object
-        required:
-          - bodyDiameterM
-          - mmtDiameterMm
-          - mmtLengthMm
-          - weightKg
-          - cd
-          - guideLengthM
-        properties:
-          name:
-            description: name of rocket
-            type: string
-            example: Alpha III
-          bodyDiameterM:
-            description: body diameter in meters
-            type: number
-            example: 0.025
-          mmtDiameterMm:
-            description: motor mount tube diameter in millimeters
-            type: number
-            example: 18
-          mmtLengthMm:
-            description: motor mount tube length in millimeters
-            type: number
-            example: 70
-          weightKg:
-            description: dry weight of rocket in kilograms
-            type: number
-            example: 0.045
-          cd:
-            description: coefficient of drag of rocket
-            type: number
-            example: 0.25
-          guideLengthM:
-            description: length of launch guide in meters
-            type: number
-            example: 1.0
-      manufacturer:
-        description: manufacturer name, abbreviation or alias, ignoring case
-        type: string
-        example: Estes
-      impulseClass:
-        description: letter class of motor
-        type: string
-        example: C
-      type:
-        description: motor type
-        type: string
-        enum:
-          - SU
-          - reload
-          - hybrid
-        example: SU
-      availability:
-        description: motor current availability
-        type: string
-        enum:
-          - regular
-          - occasional
-          - OOP
-          - available
-          - all
-        example: available
-      maxResults:
-        description: maximum number of results returned
-        type: integer
-        example: 25
-  MotorGuideResponse:
-    type: object
-    description: >
-      Motors for this rocket. Empty fields are omitted. A missing number is unknown, not zero.
-      An error means the query was rejected and the HTTP status is 400.
-    properties:
-      criteria:
-        description: the search criteria with errors and matches
-        type: array
-        items:
-          type: object
-          properties:
-            name:
-              description: name of search criterion
-              type: string
-              example: commonName
-            value:
-              description: value of search criterion
-              type: string
-              example: C6
-            matches:
-              description: motors matching this criterion alone. This is not how many motors fit the rocket.
-              type: integer
-              example: 3
-            error:
-              description: error in criterion specification
-              type: string
-              example: 'Invalid commonName "X6".'
-      matches:
-        description: motors matching every search criterion, before the fit check. This is not how many motors fit the rocket.
-        type: integer
-        example: 25
-      results:
-        type: array
-        description: Motors that fit the rocket. When none fit, these are the failures and status says why.
-        items:
-          type: object
-          properties:
-            motorId:
-              description: unique ID of motor
-              type: string
-              example: 56a40928000231000000001f
-            manufacturer:
-              description: manufacturer full name
-              type: string
-              example: Estes Industries
-            manufacturerAbbrev:
-              description: manufacturer abbreviation
-              type: string
-              example: Estes
-            designation:
-              description: manufacturer designation
-              type: string
-              example: D11
-            commonName:
-              description: common name of motor
-              type: string
-              example: D11
-            thrustToWeight:
-              description: thrust:weight ratio
-              type: number
-              example: 0.674
-            simulationsRun:
-              description: number of simulations run
-              type: number
-              example: 1
-            liftoffMass:
-              description: mass of the rocket with the loaded motor in kilograms
-              type: number
-              example: 0.125
-            burnoutMass:
-              description: mass of the rocket with the spent motor in kilograms
-              type: number
-              example: 0.1
-            liftoffTime:
-              description: time until liftoff in seconds
-              type: number
-              example: 0.02
-            burnoutTime:
-              description: time until burnout in seconds
-              type: number
-              example: 1.86
-            apogeeTime:
-              description: time until apogee in seconds
-              type: number
-              example: 12.61
-            maxAcceleration:
-              description: maximum acceleration in meters/second/second
-              type: number
-              example: 266.037
-            guideVelocity:
-              description: velocity off launch guide in meters/second
-              type: number
-              example: 15.273
-            maxVelocity:
-              description: maximum velocity in meters/second
-              type: number
-              example: 144.364
-            burnoutAltitude:
-              type: number
-              description: altitude at burnout in meters
-              example: 162.242
-            maxAltitude:
-              description: maximum altitude in meters
-              type: number
-              example: 817.075
-            optimalDelay:
-              description: ideal delay in seconds, from when thrust falls below 5% of its maximum (as NFPA 1125 measures delays) to apogee
-              type: number
-              example: 10.75
-            status:
-              description: ok when the motor fits. Any other value is why it was rejected.
-              type: string
-              enum:
-                - ok
-                - 5-to-1
-                - guide-vel
-                - too-low
-              example: ok
-            source_url:
-              description: ThrustCurve.org motor page to cite for this motor
-              type: string
-              format: url
-              example: 'https://www.thrustcurve.org/motors/Estes/D11/'
-      source_url:
-        description: ThrustCurve.org motor-guide page to cite for this response
-        type: string
-        format: url
-        example: 'https://www.thrustcurve.org/motors/guide.html'
-      okCount:
-        description: how many motors fit
-        type: integer
-        example: 16
-      failedCount:
-        description: how many motors were dropped
-        type: integer
-        example: 9
-      error:
-        description: any errors that occurred
-        type: string
-        example: 'Invalid rocket cd value.'
+                $ref: '#/components/schemas/SavedRocket'

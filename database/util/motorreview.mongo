@@ -161,17 +161,6 @@ function findMotor(mfr, designation) {
          db.motors.findOne({ _relatedMfr: mfrId(mfr), ...desig });
 }
 
-/*
- * The Motor schema's pre-save hook derives searchDesignation (designationToSearch); updates
- * here bypass it. For names without dashes or underscores it is just the names joined.
- */
-function searchDesignation(designation, altDesignation) {
-  const names = [designation, altDesignation].filter(n => n != null);
-  if (names.some(n => /[-_]/.test(n)))
-    throw new Error(`searchDesignation of ${names.join('/')} needs the schema's derivation`);
-  return names.join(' ');
-}
-
 print(doApply ? 'APPLYING changes' : 'DRY RUN (pass --eval \'var apply = true\' to write)');
 
 let changed = 0, skipped = 0;
@@ -205,7 +194,7 @@ Identities.forEach(([mfr, designation, to]) => {
     skipped++;
     return;
   }
-  const set = { ...want, searchDesignation: searchDesignation(want.designation, want.altDesignation), updatedAt: new Date() };
+  const set = { ...want, updatedAt: new Date() };
   const show = v => v instanceof ObjectId ? db.manufacturers.findOne({ _id: v }).abbrev : v;
   print(`  update  ${label} ${diff.map(k => `${k} ${show(has[k])} -> ${show(want[k])}`).join(', ')}`);
   if (doApply)

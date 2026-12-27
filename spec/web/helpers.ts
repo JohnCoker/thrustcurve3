@@ -169,7 +169,7 @@ async function isVisibleOnLoad(locator: Locator) {
   return locator.isVisible();
 }
 
-/** Show the navigation bar's links and quick search, which are behind a button on phones. */
+/** Show the navigation bar's links, which are behind a button on phones. */
 export async function openMenu(page: Page) {
   const toggle = page.locator('.navbar-toggle');
   if (await isVisibleOnLoad(toggle) && await toggle.getAttribute('aria-expanded') !== 'true') {

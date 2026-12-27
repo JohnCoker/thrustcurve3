@@ -71,6 +71,7 @@
     "globals": "^17.15.0",
     "html-validate": "^11.30.0",
     "jasmine": "^2.99.0",
-    "mongodb-memory-server": "^8.16.1"
+    "mongodb-memory-server": "^8.16.1",
+    "sift": "13.5.2"
   }
 }

@@ -524,6 +524,14 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
 
 
 /*
+ * The link for a search with these parameters, but for motors of any availability.
+ */
+function allAvailabilityLink(params) {
+  const entries = Object.entries({ ...params, availability: 'all' });
+  return searchLink + '?' + new URLSearchParams(entries.flatMap(([k, v]) => [v].flat().map(e => [k, e])));
+}
+
+/*
  * /motors/search.html
  * General motor search, renders with motors/search.hbs template. Numeric values are read by
  * metadata.parseSearchRange: a repeated value is a range, either end of which may be blank.
@@ -532,6 +540,9 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
  * Fields with units (see metadata.SearchUnitTypes) are given in the stored MKS units, except that a length over 10 is
  * taken as millimeters, unless a "<type>Unit" parameter such as forceUnit=lbf names other units. The form sends the
  * preferred units this way and shows values again in them, so a search link means the same for everyone.
+ *
+ * Without an availability, only available motors are found; but if there is quick search text and it finds none of those,
+ * the others are shown, and if it finds both, the page says how many are left out.
  */
 function doSearch(req, res, params) {
   metadata.getPropellantInfo(req, function(propInfo) {
@@ -539,17 +550,24 @@ function doSearch(req, res, params) {
       const query = {},
           sort = { totalImpulse: 1, designation: 1 };
 
+      const original = params;
       params = _.extend({}, params);
       const typed = typeof params.text === 'string' ? params.text.trim() : undefined;
+      let correction, designation, ignored, size;
       if (typed) {
         // words of the quick search text that name criteria become those parameters, unless already given
-        const parsed = metadata.parseSearchText(typed, all);
+        const parsed = metadata.ignoreUnknownWords(metadata.parseSearchText(typed, all), all, propInfo);
         const isGiven = k => [k, k === 'manufacturer' ? 'mfr' : undefined]
           .some(n => n != null && params[n] != null && params[n] !== '');
+        if (!isGiven('manufacturer'))
+          correction = parsed.correction;
+        if (!isGiven('commonName'))
+          ({ designation, size } = parsed);
         Object.entries(parsed.criteria)
           .filter(([k]) => !isGiven(k))
           .forEach(([k, v]) => { params[k] = v; });
         params.text = parsed.text;
+        ignored = parsed.ignored;
       }
       // the units of the numeric values, by unit type, where named by a "<type>Unit" parameter
       const givenUnits = {};
@@ -610,9 +628,19 @@ function doSearch(req, res, params) {
         }
 
         if (k == 'manufacturer' || k == 'mfr') {
-          const m = all.manufacturers.byName(v);
+          // motors of any of several
+          const mfrs = (a || [v]).map(name => all.manufacturers.byName(name.trim()));
+          if (mfrs.every(m => m != null))
+            query._manufacturer = a ? { $in: _.map(mfrs, '_id') } : mfrs[0]._id;
+          else
+            failed = true;
+          if (a)
+            params[k] = a;
+
+        } else if (k == 'relatedMfr') {
+          const m = all.allManufacturers.byName(v);
           if (m != null)
-            query._manufacturer = m._id;
+            query._relatedMfr = m._id;
           else
             failed = true;
 
@@ -632,12 +660,9 @@ function doSearch(req, res, params) {
 
         } else if (k == 'commonName') {
           v = metadata.toCommonName(v);
-          if (v != null) {
-            query.$or = [
-              { commonName: v },
-              { altName: v },
-            ];
-          } else
+          if (v != null)
+            Object.assign(query, metadata.commonNameCondition(v, size));
+          else
             failed = true;
 
         } else if (k == 'name') {
@@ -670,7 +695,7 @@ function doSearch(req, res, params) {
             } else
               failed = true;
           }
-          query.diameter = { $gt: min - metadata.MotorDiameterTolerance, $lt: max + metadata.MotorDiameterTolerance };
+          query.diameter = metadata.diameterCondition(min, max);
 
         } else if (k == 'impulseClass') {
           v = metadata.toImpulseClass(v);
@@ -693,7 +718,7 @@ function doSearch(req, res, params) {
 
         } else if (k == 'text') {
           // whatever parseSearchText did not recognize
-          query.$text = { $search: v };
+          Object.assign(query, metadata.textCondition(v, propInfo));
 
         } else if (k == 'availability') {
           if (v == 'available')
@@ -770,6 +795,10 @@ function doSearch(req, res, params) {
       if (keys.length > 1 || (keys.length == 1 && keys[0] != 'availability'))
         hasParams = true;
 
+      // text with nothing to search for, such as only punctuation, finds nothing
+      if (typed && !hasParams)
+        failed = true;
+
       // always initialize radio parameters
       if (!Object.hasOwn(params, 'sparky'))
         params.sparky = 'all';
@@ -779,7 +808,10 @@ function doSearch(req, res, params) {
         params.hazmatExempt = 'all';
       if (!Object.hasOwn(params, 'csfmApproved'))
         params.csfmApproved = 'all';
-      if (!Object.hasOwn(params, 'availability')) {
+      const prefersAvailable = typed && !Object.hasOwn(params, 'availability');
+      if (prefersAvailable) {
+        params.availability = 'all';
+      } else if (!Object.hasOwn(params, 'availability')) {
         params.availability = 'available';
         if (hasParams)
           query.availability = { $in: req.db.schema.MotorAvailableEnum };
@@ -832,6 +864,8 @@ function doSearch(req, res, params) {
         recordSearch(0);
         res.render('motors/search', locals(req, defaults, {
           title: 'Search Results',
+          correction,
+          ignored,
           allMotors: all,
           availableMotors: available,
           flameColors,
@@ -847,19 +881,29 @@ function doSearch(req, res, params) {
         }));
       } else if (hasParams) {
         // perform search
-        req.db.Motor.find(query).sort(sort).populate('_manufacturer _relatedMfr').exec(req.success(function(results) {
-          recordSearch(results.length);
-          if (results.length == 1) {
+        const motors = found => req.db.Motor.find(found).sort(sort).populate('_manufacturer _relatedMfr');
+        const search = { text: params.text, designation };
+        const find = (condition, fields, cb) =>
+          req.db.Motor.find(condition, fields.join(' ')).lean().exec(req.success(cb));
+        const prefer = cb => metadata.preferDesignation(query, search, propInfo, find, cb);
+        prefer((found, contradicted) => motors(found).exec(req.success(function(matches) {
+          recordSearch(matches.length);
+          const availableMatches = prefersAvailable ? matches.filter(motor => motor.isAvailable) : [];
+          const results = availableMatches.length > 0 ? availableMatches : matches;
+          const hiddenCount = matches.length - results.length;
+          if (matches.length == 1 && contradicted.length < 1) {
             // record this as a search view
-            recordView(req, results[0], 'search');
+            recordView(req, matches[0], 'search');
 
             // redirect to single result
-            res.redirect(303, req.helpers.motorLink(results[0]));
+            res.redirect(303, req.helpers.motorLink(matches[0]));
           } else {
             // show multiple search results
             res.set('X-Robots-Tag', 'noindex');
             res.render('motors/search', locals(req, defaults, {
               title: 'Search Results',
+              correction,
+              ignored: [ignored, ...contradicted].filter(word => word).join(' '),
               allMotors: all,
               availableMotors: available,
               flameColors,
@@ -869,12 +913,15 @@ function doSearch(req, res, params) {
               paramNames: paramNames,
               formUnits,
               results: results,
+              hiddenCount,
+              isOneHidden: hiddenCount == 1,
+              showAllLink: hiddenCount > 0 ? allAvailabilityLink(original) : undefined,
               isFresh: isFresh,
               isSearchDone: true,
               isNoneFound: results.length < 1
             }));
           }
-        }));
+        })));
       } else {
         // render search page without doing query
         res.render('motors/search', locals(req, defaults, {

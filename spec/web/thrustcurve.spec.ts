@@ -1,5 +1,5 @@
 import { expect, APIRequestContext, Page } from '@playwright/test';
-import { editorReady, expectLines, expectValues, followMotorsLink, G75JandC6, guideResultsPath, lastEmail, login, openMenu, openRocketComplete, registerAccount, runGuide, Samples, showMoreOptions, submitLogin, test } from './helpers';
+import { editorReady, expectLines, expectValues, followMotorsLink, G75JandC6, guideResultsPath, lastEmail, login, openRocketComplete, registerAccount, runGuide, Samples, showMoreOptions, submitLogin, test } from './helpers';
 import { addRocket, ignoreManufacturers, isDesignHeld } from './records';
 
 /**
@@ -156,7 +156,7 @@ test.describe('index', () => {
     await followMotorsLink(page, 'Browse by Type');
     await expect(page).toHaveTitle(/Motor Browser • ThrustCurve/);
 
-    await openMenu(page);
+    // in the title bar on phones too, without opening the menu
     await page.locator('input[name="text"]').fill('G80');
     await page.locator('input[name="text"]').press('Enter');
 
@@ -179,6 +179,106 @@ test.describe('search', () => {
       await page.goto(`/motors/search.html?${query}`);
       await expect(page.getByText('No motors matched the search criteria.')).toBeVisible();
     }
+  });
+
+  test('designation, manufacturer alias or case in the quick search text', async ({ page }) => {
+    for (const text of ['F62T', 'f62t-14a', 'DMS F62T-14A']) {
+      await page.goto(`/motors/search.html?text=${encodeURIComponent(text)}`);
+      await expect(page).toHaveURL(/\/motors\/AeroTech\/F62T\/$/);
+    }
+    await page.goto('/motors/search.html?text=at%20k550');
+    await expect(page).toHaveURL(/\/motors\/AeroTech\/K550W\/$/);
+    for (const text of ['e D12', 'estes d-12', 'Estes D 12-5']) {
+      await page.goto(`/motors/search.html?text=${encodeURIComponent(text)}`);
+      await expect(page).toHaveURL(/\/motors\/Estes\/D12\/$/);
+    }
+    // a case, "RMS-29/60"
+    await page.goto('/motors/search.html?text=rms-29-60');
+    await expect(page.getByRole('link', { name: 'F37W' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'F62T' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'G25W' })).toHaveCount(0);
+    await page.goto('/motors/search.html?text=F62XX-14A');
+    await expect(page.getByText('No motors matched the search criteria.')).toBeVisible();
+  });
+
+  test('flame color in the quick search text', async ({ page }) => {
+    // Super Thunder, which has a blue flame
+    await page.goto('/motors/search.html?text=h550%20blue&availability=all');
+    await expect(page).toHaveURL(/\/motors\/AeroTech\/HP-H550ST\/$/);
+    for (const text of ['h550 red', 'h550 blue thunder']) {
+      await page.goto(`/motors/search.html?text=${encodeURIComponent(text)}&availability=all`);
+      await expect(page.getByText('No motors matched the search criteria.')).toBeVisible();
+    }
+  });
+
+  test('misspelled manufacturer in the quick search text', async ({ page }) => {
+    await page.goto('/motors/search.html?text=AreoTech&availability=all');
+    await expect(page.locator('.search-correction')).toHaveText('Searched for AeroTech instead of “AreoTech”.');
+    const manufacturers = page.locator('#result-list tbody td.manufacturer');
+    await expect(manufacturers.first()).toHaveText('AeroTech');
+    expect(new Set(await manufacturers.allTextContents())).toEqual(new Set(['AeroTech']));
+    await page.goto('/motors/search.html?text=aerotech&availability=all');
+    await expect(page.locator('.search-correction')).toHaveCount(0);
+  });
+
+  test('several manufacturers in the quick search text', async ({ page }) => {
+    await page.goto('/motors/search.html?text=Estes%20by%20AeroTech&availability=all');
+    await expect(page.locator('.search-ignored')).toHaveCount(0);
+    const manufacturers = page.locator('#result-list tbody td.manufacturer');
+    await expect(manufacturers.filter({ hasText: 'Estes' }).first()).toBeVisible();
+    await page.goto('/motors/search.html?text=Estes%20AeroTech%20K550');
+    await expect(page).toHaveURL(/\/motors\/AeroTech\/K550W\/$/);
+  });
+
+  test('out-of-production motors in the quick search', async ({ page }) => {
+    const rows = page.locator('#result-list tbody tr'), unavailable = page.locator('#result-list tbody tr.unavailable');
+    const hidden = page.locator('.search-hidden');
+    await page.goto('/');
+    await page.locator('input[name="text"]').fill('I300');
+    await page.locator('input[name="text"]').press('Enter');
+    // not straight to the only one available, since there is another
+    await expect(hidden).toContainText('1 out-of-production motor not shown.');
+    await expect(rows).toHaveCount(1);
+    await expect(unavailable).toHaveCount(0);
+
+    await hidden.getByRole('link', { name: 'Show all' }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(unavailable).toHaveCount(1);
+    await expect(hidden).toHaveCount(0);
+
+    // where none are available
+    await page.goto('/motors/search.html?text=kosdon%20I300');
+    await expect(page).toHaveURL(/\/motors\/Kosdon\/I300F\/$/);
+    await page.goto('/motors/search.html?text=kosdon');
+    await expect(unavailable.first()).toBeVisible();
+    await expect(hidden).toHaveCount(0);
+    // unless only those available were asked for
+    await page.goto('/motors/search.html?text=kosdon&availability=available');
+    await expect(page.getByText('No motors matched the search criteria.')).toBeVisible();
+  });
+
+  test('unknown word in the quick search text', async ({ page }) => {
+    await page.goto('/motors/search.html?text=G80%20motor&availability=all');
+    await expect(page.locator('.search-ignored')).toHaveText('Ignored “motor”.');
+    await expect(page.getByRole('link', { name: 'G80T' }).first()).toBeVisible();
+    // one motor, but shown in the results since it does not have the color
+    await page.goto('/motors/search.html?text=F62T%20yellow&availability=all');
+    await expect(page.locator('.search-ignored')).toHaveText('Ignored “yellow”.');
+    await expect(page.getByRole('link', { name: 'F62T' }).first()).toBeVisible();
+    // nothing else to search for
+    for (const text of ['motor', '???', '"']) {
+      await page.goto(`/motors/search.html?text=${encodeURIComponent(text)}&availability=all`);
+      await expect(page.getByText('No motors matched the search criteria.')).toBeVisible();
+    }
+    await expect(page.locator('.search-ignored')).toHaveCount(0);
+  });
+
+  test('class and number that may be a thrust or diameter in the quick search text', async ({ page }) => {
+    await page.goto('/motors/search.html?text=f%2024&availability=all');
+    // an F24, and a 24mm F with another thrust
+    await expect(page.getByRole('link', { name: 'F24W' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'F39T' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'F62T' })).toHaveCount(0);
   });
 
   test('search form and Estes manufacturer filter', async ({ page, isMobile }) => {
@@ -655,8 +755,9 @@ test.describe('compare legend', () => {
   test('the popover fits where the legend is near the bottom of the window', async ({ page, isMobile }) => {
     test.skip(isMobile, 'phones have no pointer to hover with');
     await page.goto(`/motors/compare.html?${G75JandC6}`);
+    // the names have no popovers until the graph has loaded, and the mouse only moves once
+    await expect(page.locator('svg#thrustCurve')).toBeVisible();
     const name = page.locator('#thrustCurveLegend a').first();
-    await expect(name).toBeVisible();
     await name.evaluate(e => window.scrollBy(0, e.getBoundingClientRect().bottom - window.innerHeight + 80));
     await name.hover();
     await expect(page.locator('.popover')).toBeInViewport({ ratio: 0.99 });

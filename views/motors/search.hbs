@@ -1,6 +1,24 @@
 {{#if results}}{{#extend "page-width"}}table-page{{/extend}}{{/if}}
 <h1>{{title}}</h1>
 
+{{#if correction}}
+<p class="search-correction">
+Searched for <strong>{{correction.name}}</strong> instead of “{{correction.typed}}”.
+</p>
+{{/if}}
+{{#if ignored}}
+<p class="search-ignored">
+Ignored “{{ignored}}”.
+</p>
+{{/if}}
+
+{{#if showAllLink}}
+<p class="search-hidden">
+{{hiddenCount}} out-of-production motor{{#unless isOneHidden}}s{{/unless}} not shown.
+<a href="{{showAllLink}}" rel="nofollow">Show all</a>
+</p>
+{{/if}}
+
 {{#if isNoneFound}}
 <div class="alert alert-warning" role="alert">
 No motors matched the search criteria.

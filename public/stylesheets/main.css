@@ -69,6 +69,42 @@ h1:first-child {
 .navbar-brand .brand-light {
   font-weight: 300;
 }
+/* on phones the quick search, wide enough for a motor name, sits beside the menu button and the menu opens below them */
+@media screen and (max-width: 767px) {
+  .navbar-fixed-top > .container {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .navbar-fixed-top .navbar-header {
+    display: contents;
+  }
+  .navbar-fixed-top .navbar-brand {
+    align-self: center;
+    margin-left: -15px;
+  }
+  .navbar-fixed-top .navbar-form {
+    flex: none;
+    order: 1;
+    width: 140px;
+    margin: 3px 15px 3px auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  /* iPhones zoom the page to a field with smaller text */
+  .navbar-fixed-top .navbar-form .form-control {
+    font-size: 16px;
+  }
+  .navbar-fixed-top .navbar-toggle {
+    align-self: center;
+    order: 2;
+    margin: 0;
+  }
+  .navbar-fixed-top .navbar-collapse {
+    flex: 0 0 calc(100% + 30px);
+    order: 3;
+  }
+}
 /* shows the logo 28 pixels high, within the height of the links beside it */
 #footernav img.navbar-brand {
   padding-top: 6px;

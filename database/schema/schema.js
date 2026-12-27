@@ -171,7 +171,6 @@ function makeMotorModel(mongoose) {
     _certOrg: { type: mongoose.Schema.Types.ObjectId, ref: 'CertOrg' },
     designation: { type: String, required: true, uppercase: true, match: MotorDesignationRegex },
     altDesignation: { type: String, uppercase: true, match: MotorDesignationRegex },
-    searchDesignation: { type: String },
     commonName: { type: String, required: true, uppercase: true, match: MotorNameRegex },
     altName: { type: String, uppercase: true, match: MotorNameRegex },
     impulseClass: { type: String, required: true, uppercase: true, match: /^[A-O]$/ },
@@ -210,23 +209,6 @@ function makeMotorModel(mongoose) {
     }
   }));
   schema.index({ _manufacturer: 1, designation: 1 }, { unique: true });
-  schema.index({
-    designation: 'text',
-    altDesignation: 'text',
-    searchDesignation: 'text',
-    commonName: 'text',
-    altName: 'text',
-    caseInfo: 'text',
-    propellantInfo: 'text'
-  }, {
-    weights: {
-      designation: 10,
-      commonName: 10,
-      altDesignation: 5,
-      altName: 5
-    },
-    name: 'text'
-  });
 
   // simple availability check
   schema.virtual('isAvailable').get(function() {
@@ -235,13 +217,6 @@ function makeMotorModel(mongoose) {
 
   // synthesize derived fields
   schema.pre('save', function(next) {
-    // searchDesignation field is derived from both designations
-    if (this.isModified('designation') || this.isModified('altDesignation')) {
-      this.searchDesignation = designationToSearch(this.designation);
-      if (this.altDesignation)
-        this.searchDesignation += ' ' + designationToSearch(this.altDesignation);
-    }
-
     // ejection field is derived from delays
     if (this.isModified('delays') || this.isModified('delayAdjustable')) {
       this.ejection = this.delays != null && this.delays !== '' && !isPlugged(this) ||
@@ -253,34 +228,6 @@ function makeMotorModel(mongoose) {
 
   stdHooks(schema);
   return mongoose.model('Motor', schema);
-}
-
-function designationToSearch(desig) {
-  if (desig == null || desig === '')
-    return '';
-
-  // the whole thing as-is
-  let all = desig;
-
-  // underscores as spaces
-  if (/_/.test(desig))
-    all += ' ' + desig.replace(/_+/g, ' ');
-
-  // dashes as spaces, and as sub-words
-  if (/-/.test(desig)) {
-    all += ' ' + desig.replace(/-+/g, ' ');
-
-    const parts = desig.split(/-+/);
-    if (parts.length > 2) {
-      for (let i = 1; i < parts.length - 1; i++) {
-	all += ' ' + parts[0];
-	for (let j = 1; j <= i; j++)
-	  all += '-' + parts[j];
-      }
-    }
-  }
-
-  return all;
 }
 
 function makeContributorModel(mongoose) {

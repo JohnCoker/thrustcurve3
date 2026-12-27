@@ -72,7 +72,8 @@ async function cachedPaths(page: Page) {
 }
 
 async function expectCached(page: Page, ...paths: string[]) {
-  await expect.poll(() => cachedPaths(page)).toEqual(expect.arrayContaining(paths));
+  // the service worker saves many files, in the background
+  await expect.poll(() => cachedPaths(page), { timeout: 10000 }).toEqual(expect.arrayContaining(paths));
 }
 
 /** Open a motor and wait until it can be shown without a connection. */
@@ -86,7 +87,7 @@ const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new 
 
 const offlineAlert = (page: Page) => page.locator('#offline');
 
-/** Losing the connection takes longer to show than getting it back, since the check is retried first. */
+/** Losing the connection shows only after the RetryDelays in main.js, 7 seconds in all. */
 const LostTimeout = { timeout: 15000 };
 
 test('the first page viewed is saved, with its graph', async ({ page, site }) => {
@@ -150,7 +151,6 @@ test('the start page without a connection lists the saved pages', async ({ page,
   await expectValues(page);
   await expectFitsScreen(page);
 
-  await openMenu(page);
   await page.locator('.navbar-form input[name="text"]').fill('G75');
   await page.locator('.navbar-form input[name="text"]').press('Enter');
   await page.waitForURL(/search\.html/);

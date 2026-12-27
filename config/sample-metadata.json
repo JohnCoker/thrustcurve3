@@ -2,11 +2,13 @@
   "manufacturers": [
     {
       "name": "AeroTech",
-      "abbrev": "AeroTech"
+      "abbrev": "AeroTech",
+      "aliases": ["AT", "A"]
     },
     {
       "name": "Estes Industries",
-      "abbrev": "Estes"
+      "abbrev": "Estes",
+      "aliases": ["ES", "E"]
     },
     {
       "name": "Kosdon TRM",

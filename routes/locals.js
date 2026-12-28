@@ -8,6 +8,9 @@ const prefs = require('../lib/prefs');
 
 /**
  * Produce a new object with the default and custom locals merged.
+ * The page's canonical address is the one requested without its query, unless custom has a path.
+ * A page served at several addresses, or whose query selects what it is about, must give its main one,
+ * so that search engines treat them as the same page. An empty path is for a page with no canonical address.
  * @param {object} [req] Express request object
  * @param {object} defaults object with defaults for a set of routes
  * @param {object} custom object with custom locals for a single route
@@ -16,7 +19,8 @@ const prefs = require('../lib/prefs');
 module.exports = function(req, defaults, custom) {
   const merged = {};
 
-  merged.path = req.url;
+  // Express also serves these with a slash after them
+  merged.path = req.path.replace(/\.html\/+$/, '.html');
 
   if (custom == null)
     custom = {};

@@ -174,7 +174,7 @@ function calculate(options, cb) {
       return;
     }
     if (result == null) {
-      cb(new Error('No motor views found before end date'), undefined);
+      cb(undefined, undefined);
       return;
     }
     const maxActual = result.createdAt;
@@ -203,7 +203,7 @@ function calculate(options, cb) {
         return;
       }
       if (result == null) {
-        cb(new Error('No motor views found within date range'), undefined);
+        cb(undefined, undefined);
         return;
       }
       const minActual = result.createdAt;
@@ -247,7 +247,7 @@ function calculate(options, cb) {
 
         // make sure we have enough data to play with
         if (viewCount < 100 || summaryCount < 10) {
-          cb(new Error('Too few views found within date range'), undefined);
+          cb(undefined, undefined);
           return;
         }
 
@@ -415,8 +415,8 @@ module.exports = {
    *
    * <p>The <code>callback</code> function is made with two arguments: error and result.
    * Result will be an object with data for construction of a MotorRanking model.
-   * If there is not enough data in the range, or an error occurs,
-   * the model will be undefined.</p>
+   * If an error occurs, or there are not enough views in the range to rank,
+   * which is not an error, the result will be undefined.</p>
    *
    * @function
    * @param {object} options options, including mongoose models
@@ -439,8 +439,8 @@ module.exports = {
    *
    * <p>The <code>callback</code> function is made with two arguments: error and result.
    * Result will be a saved MotorRanking model.
-   * If there is not enough data in the range, or an error occurs,
-   * the model will be undefined.</p>
+   * If an error occurs, or there are not enough views in the range to rank,
+   * which is not an error, the result will be undefined.</p>
    *
    * @function
    * @param {object} options options, including mongoose models

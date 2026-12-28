@@ -15,6 +15,7 @@ const express = require('express'),
       graphs = require('../render/graphs'),
       authenticated = require('./authenticated.js'),
       locals = require('./locals.js'),
+      setCanonical = require('./canonical.js'),
       setDate = require('./setdate.js'),
       { sameId } = require('../lib/ids');
 
@@ -121,6 +122,7 @@ router.get('/simfiles/:id/', function(req, res, next) {
 
       // render the file details
       res.render('simfiles/details', locals(req, defaults, {
+        path: req.helpers.simfileLink(simfile),
         title: req.helpers.motorDesignation(simfile._motor) + ' Data (' + simfile.format + ')',
         simfile: simfile,
         motor: simfile._motor,
@@ -190,6 +192,7 @@ router.get('/simfiles/:id/graph.svg', function(req, res, next) {
     const parsed = parsers.parseData(simfile.format, simfile.data, errs);
 
     // render the graph
+    setCanonical(res, req.helpers.simfileLink(simfile) + 'graph.svg');
     graphs.sendThrustCurve(res, {
       data: parsed,
       width: width,

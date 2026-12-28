@@ -8,8 +8,9 @@ Disallow: /outbox/
 Disallow: /simfiles/*/create.html
 Disallow: /simfiles/*/download/*
 Disallow: /simfiles/*/points/*
-Disallow: /notes/motor/*/add.html
-Disallow: /notes/simfile/*/add.html
+Disallow: /notes/*/add.html
+Disallow: /notes/*/edit.html
+Disallow: /notes/*/delete.html
 Disallow: /motors/compare.html
 Disallow: /motors/browser.html?*
 Allow: /motors/browser.html$

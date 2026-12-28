@@ -1,6 +1,7 @@
 {{#extend "page-width"}}table-page{{/extend}}
 <h1>{{title}}</h1>
 
+{{#if overall}}
 <p>
 What motors are hot?
 These top lists show you what other rocketeers are viewing over the last couple of months,
@@ -70,3 +71,9 @@ setupTable('#{{label}}-list', {
 });
 </script>
 {{/each}}
+{{else}}
+<p data-first-screen>
+Not enough motors have been viewed recently to say which are the most popular.
+You can <a href="/motors/search.html">search for motors</a> or <a href="/motors/browser.html">browse by type</a> instead.
+</p>
+{{/if}}

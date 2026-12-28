@@ -1,14 +1,14 @@
 {{#extend "sidebar-extra"}}
   <h2>Similar Motors</h2>
   <ul class="links">
-    <li><a href="/motors/search.html?manufacturer={{encode manufacturer.abbrev}}">From <b>{{manufacturer.abbrev}}</b></a></li>
-    <li><a href="/motors/search.html?impulseClass={{encode motor.impulseClass}}"><b>{{motor.impulseClass}}</b> Impulse Class</a></li>
-    <li><a href="/motors/search.html?diameter={{encode motor.diameter}}"><b>{{formatMMT motor.diameter}}</b> Diameter</a></li>
+    <li><a href="/motors/search.html?manufacturer={{encode manufacturer.abbrev}}" rel="nofollow">From <b>{{manufacturer.abbrev}}</b></a></li>
+    <li><a href="/motors/search.html?impulseClass={{encode motor.impulseClass}}" rel="nofollow"><b>{{motor.impulseClass}}</b> Impulse Class</a></li>
+    <li><a href="/motors/search.html?diameter={{encode motor.diameter}}" rel="nofollow"><b>{{formatMMT motor.diameter}}</b> Diameter</a></li>
     {{#if isReloadCase}}
-    <li><a href="/motors/search.html?caseInfo={{encode motor.caseInfo}}"><b>{{motor.caseInfo}}</b> Case</a></li>
+    <li><a href="/motors/search.html?caseInfo={{encode motor.caseInfo}}" rel="nofollow"><b>{{motor.caseInfo}}</b> Case</a></li>
     {{/if}}
     {{#if motor.propellantInfo}}
-    <li><a href="/motors/search.html?propellantInfo={{encode motor.propellantInfo}}"><b>{{motor.propellantInfo}}</b></a></li>
+    <li><a href="/motors/search.html?propellantInfo={{encode motor.propellantInfo}}" rel="nofollow"><b>{{motor.propellantInfo}}</b></a></li>
     {{/if}}
   </ul>
 {{/extend}}
@@ -464,7 +464,7 @@ setupTable('#rocket-list', {
     <tr data-id="{{_id}}">
       <td>
         <a href="{{simfileLink this}}" title="file details">{{format}}</a>
-        <a href="{{simfileDownloadLink this}}" title="download file" aria-label="download {{format}} file"><i class="fa fa-download" aria-hidden="true"></i></a>
+        <a href="{{simfileDownloadLink this}}" rel="nofollow" title="download file" aria-label="download {{format}} file"><i class="fa fa-download" aria-hidden="true"></i></a>
       </td>
       <td>{{dataSource}}</td>
       <td>{{formatDate updatedAt}}</td>
@@ -480,7 +480,7 @@ setupTable('#rocket-list', {
 Sadly, no files exist for this motor.
 {{/unless}}
 Do you have a data file?
-Please <a href="/simfiles/{{motor._id}}/create.html">contribute it</a>.
+Please <a href="/simfiles/{{motor._id}}/create.html" rel="nofollow">contribute it</a>.
 See <a href="/info/contribute.html">how to contribute</a> for more info.
 </p>
 
@@ -494,7 +494,7 @@ See <a href="/info/contribute.html">how to contribute</a> for more info.
       <th class="subject">{{subject}}</th>
       <th><a href="{{contributorLink _contributor}}">{{_contributor.name}}</a></th>
       <th>{{formatDate updatedAt}}</th>
-      <th class="action no-sort">{{#if editNoteLink}}<a href="{{editNoteLink}}" title="edit this note" aria-label="edit this note"><i class="fa fa-edit" aria-hidden="true"></i></a>{{else}}&nbsp;{{/if}}</th>
+      <th class="action no-sort">{{#if editNoteLink}}<a href="{{editNoteLink}}" rel="nofollow" title="edit this note" aria-label="edit this note"><i class="fa fa-edit" aria-hidden="true"></i></a>{{else}}&nbsp;{{/if}}</th>
     </tr>
     <tr class="content">
       <td colspan="4">{{renderBBCode content}}</td>
@@ -506,7 +506,7 @@ See <a href="/info/contribute.html">how to contribute</a> for more info.
 {{#if addNoteLink}}
 <p>
 Do you have other info on this motor?
-Please <a href="{{addNoteLink}}">add a note</a>.
+Please <a href="{{addNoteLink}}" rel="nofollow">add a note</a>.
 </p>
 {{/if}}
 

@@ -57,6 +57,7 @@ router.get(listLink, function(req, res, next) {
         return 0;
       });
       res.render('contributors/list', locals(req, defaults, {
+        path: listLink,
         title: 'Data Contributors',
         contributors: found,
         total: total,
@@ -100,6 +101,7 @@ router.get(listLink + ':id/', function(req, res, next) {
           }
           req.db.Rocket.find({ _contributor: contributor._id, public: true }, schema.RocketListFields, req.success(function(rockets) {
             res.render('contributors/details', locals(req, defaults, {
+              path: req.helpers.contributorLink(contributor),
               title: contributor.name,
               contributor: contributor,
               simfiles: simfiles,

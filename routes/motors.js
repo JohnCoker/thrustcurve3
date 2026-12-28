@@ -24,6 +24,7 @@ const _ = require('underscore'),
       designfiles = require('../simulate/designfiles'),
       rocketdesign = require('../lib/rocketdesign'),
       locals = require('./locals.js'),
+      setCanonical = require('./canonical.js'),
       setDate = require('./setdate.js'),
       authorized = require('./authorized.js'),
       authenticated = require('./authenticated.js'),
@@ -228,6 +229,7 @@ router.get('/motors/:mfr/:desig/', function(req, res, next) {
         });
 
         const details = locals(req, defaults, {
+          path: req.helpers.motorLink(manufacturer, motor),
           title: req.helpers.motorFullName(manufacturer, motor),
           manufacturer: manufacturer,
           motor: motor,
@@ -440,6 +442,7 @@ router.get('/motors/:mfr/:desig/thrustcurve.svg', function(req, res, next) {
       let unit;
       if (req.query && req.query.unit)
         unit = req.query.unit;
+      setCanonical(res, helpers.motorLink(manufacturer, motor) + 'thrustcurve.svg');
       graphs.sendThrustCurve(res, {
         data,
         width: 750,
@@ -506,13 +509,14 @@ router.get('/motors/:mfr/:desig/compare.svg', function(req, res, next) {
     format = function(v) { return v.toFixed(); };
 
   // load this motor
-  getMotor(req, res, false, false, function(primary) {
+  getMotor(req, res, false, false, function(primary, manufacturer) {
     // get the histogram for this impulse class and stat
     getHistogram(req, primary.impulseClass, stat, function(histogram) {
       if (histogram == null) {
         res.status(404).send('too little data for ' + stat);
         return;
       }
+      setCanonical(res, helpers.motorLink(manufacturer, primary) + 'compare.svg?stat=' + stat);
       graphs.sendHistogram(res, {
         histogram,
         primary: primary[stat],
@@ -860,9 +864,14 @@ function doSearch(req, res, params) {
           req.db.SearchLog.record({ text: typed, criteria: searched, matches });
       };
 
+      // only the empty search form is indexed
+      if (failed || hasParams)
+        res.set('X-Robots-Tag', 'noindex');
+
       if (failed) {
         recordSearch(0);
         res.render('motors/search', locals(req, defaults, {
+          path: '',
           title: 'Search Results',
           correction,
           ignored,
@@ -899,8 +908,8 @@ function doSearch(req, res, params) {
             res.redirect(303, req.helpers.motorLink(matches[0]));
           } else {
             // show multiple search results
-            res.set('X-Robots-Tag', 'noindex');
             res.render('motors/search', locals(req, defaults, {
+              path: '',
               title: 'Search Results',
               correction,
               ignored: [ignored, ...contradicted].filter(word => word).join(' '),
@@ -945,7 +954,7 @@ function doSearch(req, res, params) {
 router.get(searchLink, function(req, res, next) {
   doSearch(req, res, req.query);
 });
-router.get('/searchpage.jsp', function(req, res, next) {
+router.get(['/searchpage.jsp', '/search.shtml'], function(req, res, next) {
   res.redirect(301, searchLink);
 });
 router.get('/cgi-bin/search.pl', function(req, res, next) {
@@ -1112,10 +1121,16 @@ router.get(['/missingstats.jsp'], function(req, res, next) {
 
 /*
  * /motors/popular.html
- * Most popular motors, renders with motors/popular.hbs template.
+ * Most popular motors, renders with motors/popular.hbs template, which says so if too few have been viewed to rank.
  */
 router.get('/motors/popular.html', function(req, res, next) {
   ranking.build(req.db, req.success(function(ranking) {
+    if (ranking == null) {
+      res.set('X-Robots-Tag', 'noindex');
+      res.render('motors/popular', locals(req, defaults, 'Popular Motors'));
+      return;
+    }
+
     const motorIds = [];
 
     // collect all motors needed
@@ -1831,7 +1846,10 @@ router.get('/motors/:mfr/:desig/cert.html', function(req, res, next) {
           }
         });
       }
+      if (certs.length < 1)
+        res.set('X-Robots-Tag', 'noindex');
       res.render('motors/cert', locals(req, defaults, {
+        path: req.helpers.motorLink(manufacturer, motor) + 'cert.html',
         title: req.helpers.motorFullName(manufacturer, motor) + ' Certification',
         manufacturer: manufacturer,
         motor: motor,
@@ -1921,6 +1939,7 @@ router.get("/motors/cert/:id/:file", function(req, res, next) {
       res.status(404).send('unknown certification ID');
       return;
     }
+    setCanonical(res, `/motors/cert/${cert._id}/${encodeURIComponent(cert.fileName)}`);
     res.type(cert.contentType)
        .send(cert.content);
   }));

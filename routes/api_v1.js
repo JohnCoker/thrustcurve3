@@ -32,6 +32,14 @@ const APIPrefix = '/api/v1/';
 const LegacyPrefix = '/servlets/';
 
 /*
+ * Responses are data for programs, at an address for each query, so none are for search engines.
+ */
+router.all([APIPrefix + '*', LegacyPrefix + '*'], function(req, res, next) {
+  res.set('X-Robots-Tag', 'noindex');
+  next();
+});
+
+/*
  * CORS support. We allow access from anywhere for the API, including with credentials
  * which requires echoing back the requested origin in the Allow-Origin response header.
  */
@@ -97,7 +105,6 @@ function sendError(req, res, error, status) {
   }
 
   res.status(status)
-     .set('X-Robots-Tag', 'noindex')
      .send(body);
 }
 

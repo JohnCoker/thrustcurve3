@@ -119,7 +119,7 @@ const StaticMap = [
     desc: 'An application that helps you create a RASP file from a printed thrust curve.'
   },
   {
-    path: '/manufacturers',
+    path: '/manufacturers/',
     priority: 0.5,
     title: 'Motor Manufacturers',
     desc: 'The list of active motor manufacturers.'

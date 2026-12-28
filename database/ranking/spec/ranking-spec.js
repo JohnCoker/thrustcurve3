@@ -199,6 +199,18 @@ describe("ranking", function() {
       expect(viewCounts(await calculate({ ...db, maxDate }))).toEqual(Array(12).fill(10));
     });
 
+    it("has no result, and no error, without enough views", async function() {
+      expect(await calculate({ ...db, maxDate })).toBeUndefined();
+
+      // more than the minimum of 100, but only after the limit
+      await viewOn(1, 2, 3, 4, 5, 6, 7, 8, 9);
+      expect(await calculate({ ...db, maxDate })).toBeUndefined();
+
+      await viewOn(0);
+      expect(await build({ ...db, maxDate })).toBeUndefined();
+      expect(await db.MotorRanking.countDocuments()).toBe(0);
+    });
+
     it("simultaneous builds all get the one saved ranking", async function() {
       // dropping the database also dropped the unique index on the date
       await db.MotorRanking.createIndexes();

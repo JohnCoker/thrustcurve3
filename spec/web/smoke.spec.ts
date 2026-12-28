@@ -70,6 +70,9 @@ const pages = (...paths: string[]): Load[] => paths.map(path => ({ path }));
 const fails = (status: number, ...paths: string[]): Load[] => paths.map(path => ({ path, status }));
 const post = (path: string, form: Record<string, string>, to?: string | RegExp): Load => ({ path, form, to });
 
+/** The tag naming a page's main address, which is given as it is escaped in the page. */
+const canonical = (address: string) => `<link rel="canonical" href="https://www.thrustcurve.org${address}" />`;
+
 const isPost = (load: Load) => [load.form, load.multipart, load.data].some(body => body != null);
 
 /** Whether this is an HTML page at its own address, not a form, download, redirect or failure. */
@@ -104,10 +107,31 @@ const visitorLoads: Load[] = [
            '/manufacturers/Estes/motors.html', '/manufacturers/Estes/motors.html?unavailable', '/manufacturers/Estes/motors.html?impulseClass=C&unavailable=true'),
   redirect('/manufacturers.shtml', '/manufacturers/'),
   redirect('/manufacturers.shtml?id=7', '/manufacturers/Estes/details.html'),
+  redirect('/mfrsearch.jsp', '/manufacturers/'),
+  redirect('/mfrsearch.jsp?id=7', '/manufacturers/Estes/details.html'),
   ...pages('/contributors/', `/contributors/${Contributor}/`, `/contributors/${Fred}/rockets/${Rocket}`),
   { path: `/contributors/${Fred}/`, contains: 'Versatile' },
   redirect('/contribsearch.jsp', '/contributors/'),
   redirect('/contribsearch.jsp?id=1', `/contributors/${Contributor}/`),
+
+  // each page has one canonical address, whichever was requested
+  ...Object.entries({
+    '/motors/Estes/C6/': ['/motors/Estes/C6/', '/motors/Estes/C6', '/motors/Estes/C6/?from=elsewhere'],
+    '/motors/AeroTech/G75J/cert.html': ['/motors/AeroTech/G75J/cert.html?from=elsewhere'],
+    '/manufacturers/': ['/manufacturers', '/manufacturers/list.html'],
+    '/manufacturers/Estes/details.html': ['/manufacturers/Estes%20Industries/details.html', '/manufacturers/Estes/details.html?from=elsewhere'],
+    '/manufacturers/Estes/details.html?unavailable': ['/manufacturers/Estes/details.html?unavailable=true'],
+    [`/simfiles/${SimFile}/`]: [`/simfiles/${SimFile}`],
+    '/info/contribute.html': ['/info/contribute.html/', '/info/contribute.html?from=elsewhere'],
+    '/motors/popular.html': ['/motors/popular.html?from=elsewhere'],
+    '/contributors/': ['/contributors', '/contributors/?result=unknown'],
+    [`/contributors/${Fred}/`]: [`/contributors/${Fred}`],
+  }).flatMap(([address, paths]) => paths.map(path => ({ path, contains: canonical(address) }))),
+  ...['impulseClass=H&unavailable', 'unavailable&impulseClass=H', 'unavailable=true&impulseClass=h'].map(query =>
+    ({ path: `/manufacturers/Kosdon/motors.html?${query}`, contains: canonical('/manufacturers/Kosdon/motors.html?impulseClass&#x3D;H&amp;unavailable') })),
+  // the list is the same without this parameter, since all of these are available
+  { path: '/manufacturers/Estes/motors.html?impulseClass=C&unavailable', contains: canonical('/manufacturers/Estes/motors.html?impulseClass&#x3D;C') },
+  { path: '/manufacturers/Estes/motors.html?impulseClass=C', contains: 'href="/manufacturers/Estes/motors.html?impulseClass&#x3D;C&amp;unavailable"' },
 
   ...pages('/motors/AeroTech/G75J/', '/motors/Estes/C6/', '/motors/AeroTech/G75J/cert.html',
            '/motors/search.html', '/motors/search.html?manufacturer=Estes&certOrg=NAR', '/motors/browser.html',
@@ -119,6 +143,7 @@ const visitorLoads: Load[] = [
   download('/motors/AeroTech/G75J/compare.svg?stat=impulse', SVG),
   redirect('/motorsearch.jsp?id=21', '/motors/Estes/C6/'),
   redirect('/searchpage.jsp', '/motors/search.html'),
+  redirect('/search.shtml', '/motors/search.html'),
   redirect('/cgi-bin/search.pl', '/motors/search.html'),
   redirect('/missingdata.jsp', '/motors/missingdata.html'),
   redirect('/missingstats.jsp', '/motors/missingstats.html'),
@@ -488,6 +513,11 @@ const accountLoads: Load[] = [
   { path: '/api/v1/search.json?sparky=true', type: JSON_TYPE, contains: 'C6-NEW' },
   post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, _relatedMfr: Estes, altDesignation: 'SMOKE/C6' }),
   { path: '/motors/SmokeTest/C6-SMOKE/', contains: 'Estes Industries</a>' },
+  { path: '/manufacturers/Estes/motors.html?unavailable', contains: 'href="/motors/SmokeTest/C6-SMOKE/"' },
+  { path: '/motors/SmokeTest/SMOKE%2FC6/', contains: canonical('/motors/SmokeTest/C6-SMOKE/') },
+  { path: '/motors/SmokeTest/SMOKE%2FC6/cert.html', contains: canonical('/motors/SmokeTest/C6-SMOKE/cert.html') },
+  // an inactive manufacturer's page is the same with this parameter
+  { path: '/manufacturers/SmokeTest/details.html?unavailable', contains: canonical('/manufacturers/SmokeTest/details.html') },
   // links naming the related manufacturer go to the motor under its own
   redirect('/motors/Estes/C6-SMOKE/', '/motors/SmokeTest/C6-SMOKE/'),
   redirect('/motors/Estes/C6-SMOKE/cert.html', '/motors/SmokeTest/C6-SMOKE/cert.html'),
@@ -844,7 +874,10 @@ test.describe('smoke', () => {
 
   test('popular motors', { tag: '@failures' }, async ({ page, request, playwright, baseURL }) => {
     // a new database has too few motor views to rank, so add enough, each from its own session
-    if (!(await request.get(popularPage)).ok()) {
+    const unranked = await request.get(popularPage);
+    expect(unranked.status()).toBe(200);
+    if (unranked.headers()['x-robots-tag'] === 'noindex') {
+      expect(await unranked.text()).toContain('Not enough motors have been viewed');
       const search = await request.post('/api/v1/search.json', { data: { manufacturer: 'Estes', maxResults: 12 } });
       const motors: { designation: string }[] = (await search.json()).results;
       await Promise.all(Array.from({ length: 10 }, async () => {
@@ -869,6 +902,50 @@ test.describe('smoke', () => {
     expect(await locationOf('/motors/Estes/1/2A6/?source=search')).toBe(motor + '?source=search');
     expect(await locationOf('/motors/Estes/1/2A6?r=a/b')).toBe(motor + '?r=a/b');
     expect(await locationOf('/motors/Estes/1/2A6/compare.svg?stat=impulse')).toBe(motor + 'compare.svg?stat=impulse');
+  });
+
+  test('the site map lists only pages to index', async ({ request }) => {
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    const paths = [...sitemap.matchAll(/<loc>https:\/\/www\.thrustcurve\.org([^<]*)<\/loc>/g)].map(([, path]) => path);
+    expect(paths).toContain('/motors/Estes/C6/');
+    expect(paths.filter(path => /\?|^\/simfiles\//.test(path))).toEqual([]);
+    // the motors all have the same kind of page, so they are not each requested,
+    // and popular motors are not indexed until there are enough views
+    for (const path of paths.filter(path => !/^\/motors\/[^/]+\/[^/]+\/$/.test(path) && path !== popularPage)) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()['x-robots-tag'], path).toBeUndefined();
+    }
+  });
+
+  test('links to forms, downloads and queries are not followed', async ({ request }) => {
+    const blocked = /href="(\/notes\/|\/outbox\/add\/|\/simfiles\/[^"]*\/(create\.html|download\/|points\/)|\/motors\/(guide|browser|search)\.html\?)/;
+    for (const path of ['/motors/AeroTech/G75J/', `/simfiles/${SimFile}/`, `/contributors/${Fred}/rockets/${Rocket}`]) {
+      const links = (await (await request.get(path)).text()).match(/<a [^>]*>/g)!.filter(link => blocked.test(link));
+      expect(links, path).not.toEqual([]);
+      expect(links.filter(link => !link.includes('rel="nofollow"')), path).toEqual([]);
+    }
+  });
+
+  test('images name their main address', async ({ request }) => {
+    for (const [path, query, main = path] of [
+      ['/motors/AeroTech/G75J/thrustcurve.svg', '?unit=N'],
+      ['/motors/AeroTech/G75J/compare.svg', '?stat=impulse', '/motors/AeroTech/G75J/compare.svg?stat=totalImpulse'],
+      [`/simfiles/${SimFile}/graph.svg`, '?width=300&height=200'],
+    ])
+      expect((await request.get(path + query)).headers().link, path).toBe(`<https://www.thrustcurve.org${main}>; rel="canonical"`);
+  });
+
+  test('API responses and pages with nothing to list are not indexed', async ({ request }) => {
+    for (const path of ['/api/v1/metadata.json', '/servlets/metadata', '/manufacturers/Estes/motors.html?impulseClass=O', '/motors/Estes/C6/cert.html'])
+      expect((await request.get(path)).headers()['x-robots-tag'], path).toBe('noindex');
+    expect((await request.get('/manufacturers/Estes/motors.html')).headers()['x-robots-tag']).toBeUndefined();
+  });
+
+  test('search results are not indexed', async ({ request }) => {
+    for (const query of ['manufacturer=Estes', 'manufacturer=Unknown'])
+      expect((await request.get(`/motors/search.html?${query}`)).headers()['x-robots-tag'], query).toBe('noindex');
+    expect((await request.get('/motors/search.html')).headers()['x-robots-tag']).toBeUndefined();
   });
 
   test('sessions are removed once they expire', async () => {

@@ -70,7 +70,7 @@
       <div class="form-group">
         <label class="col-sm-6 control-label">Data File</label>
         <div class="col-sm-6">
-          <p class="form-control-static"><a href="{{downloadLink}}">download</a></p>
+          <p class="form-control-static"><a href="{{downloadLink}}" rel="nofollow">download</a></p>
         </div>
       </div>
       <div class="form-group">
@@ -167,7 +167,7 @@ File couldn't be parsed and may be unusable:
 {{/if}}
 
 {{#if parsed}}
-<a href="{{outboxLink}}">Add this file to my outbox</a>.
+<a href="{{outboxLink}}" rel="nofollow">Add this file to my outbox</a>.
 {{/if}}
 
 {{#hasPerm 'simfiles'}}
@@ -198,7 +198,7 @@ thrustCurve($('#thrustcurve'));
       <th class="subject">{{subject}}</th>
       <th><a href="{{contributorLink _contributor}}">{{_contributor.name}}</a></th>
       <th>{{formatDate updatedAt}}</th>
-      <th class="action">{{#if editNoteLink}}<a href="{{editNoteLink}}" title="edit this note" aria-label="edit this note"><i class="fa fa-edit" aria-hidden="true"></i></a>{{else}}&nbsp;{{/if}}</th>
+      <th class="action">{{#if editNoteLink}}<a href="{{editNoteLink}}" rel="nofollow" title="edit this note" aria-label="edit this note"><i class="fa fa-edit" aria-hidden="true"></i></a>{{else}}&nbsp;{{/if}}</th>
     </tr>
     <tr class="content">
       <td colspan="4">{{renderBBCode content}}</td>
@@ -210,7 +210,7 @@ thrustCurve($('#thrustcurve'));
 {{#if addNoteLink}}
 <p>
 Do you have a comment on this file?
-Please <a href="{{addNoteLink}}">add a note</a>.
+Please <a href="{{addNoteLink}}" rel="nofollow">add a note</a>.
 </p>
 {{/if}}
 
@@ -228,6 +228,6 @@ $('#data-link').click(function(e) {
 
 {{#if pointsLink}}
 <p>
-You can also <a href="{{pointsLink}}">download the raw data points</a> as a CSV file.
+You can also <a href="{{pointsLink}}" rel="nofollow">download the raw data points</a> as a CSV file.
 </p>
 {{/if}}

@@ -160,6 +160,24 @@
         </div>
       </div>
       <div id="more-details" class="more-fields collapse">
+      {{#if motor.burnoutWeight}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Burnout Weight</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatMass motor.burnoutWeight}}</p>
+        </div>
+      </div>
+      {{/if}}
+
+      {{#if motor.oxidizerVolume}}
+      <div class="form-group">
+        <label class="col-sm-6 control-label">Oxidizer Volume</label>
+        <div class="col-sm-6">
+          <p class="form-control-static">{{formatVolume motor.oxidizerVolume}}</p>
+        </div>
+      </div>
+      {{/if}}
+
       {{#if motor.isp}}
       <div class="form-group" title="specific impulse">
         <label class="col-sm-6 control-label">I<small><sub>SP</sub></small></label>

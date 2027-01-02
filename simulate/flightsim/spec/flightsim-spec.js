@@ -67,6 +67,13 @@ describe("flightsim", function() {
       };
       expect(flightsim.motorInitialMass(m)).toBeCloseTo(0.08, 4);
     });
+    it("propellant and burnout", function() {
+      const m = {
+        propellantWeight: 0.04,
+        burnoutWeight: 0.055
+      };
+      expect(flightsim.motorInitialMass(m)).toBeCloseTo(0.095, 4);
+    });
     it("neither", function() {
       const m = {};
       expect(flightsim.motorInitialMass(m)).toBe(0.0);
@@ -92,9 +99,23 @@ describe("flightsim", function() {
       };
       expect(flightsim.motorBurnoutMass(m)).toBeCloseTo(0.04, 4);
     });
+    it("measured burnout", function() {
+      // the delay and ejection charge are still there at burnout
+      expect(flightsim.motorBurnoutMass({ totalWeight: 0.1, propellantWeight: 0.04, burnoutWeight: 0.055 })).toBeCloseTo(0.06, 9);
+      expect(flightsim.motorBurnoutMass({ totalWeight: 0.1, burnoutWeight: 0.055 })).toBe(0.055);
+      expect(flightsim.motorBurnoutMass({ propellantWeight: 0.04, burnoutWeight: 0.055 })).toBe(0.055);
+    });
     it("neither", function() {
       const m = {};
       expect(flightsim.motorBurnoutMass(m)).toBe(0.0);
+    });
+  });
+  describe("motorRecoveredMass", function() {
+    it("measured burnout", function() {
+      expect(flightsim.motorRecoveredMass({ totalWeight: 0.1, propellantWeight: 0.04, burnoutWeight: 0.055 })).toBe(0.055);
+    });
+    it("not measured", function() {
+      expect(flightsim.motorRecoveredMass({ totalWeight: 0.1, propellantWeight: 0.04 })).toBeCloseTo(0.06, 9);
     });
   });
 

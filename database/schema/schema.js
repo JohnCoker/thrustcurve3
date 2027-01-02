@@ -189,6 +189,10 @@ function makeMotorModel(mongoose) {
     isp: { type: Number, min: 10 },
     totalWeight: { type: Number, min: 0.0005 },
     propellantWeight: { type: Number, min: 0.0001 },
+    // weighed after firing, so more than the propellant is gone (delay, ejection charge, liner)
+    burnoutWeight: { type: Number, min: 0.0001 },
+    // for hybrids, the volume of oxidizer (usually nitrous oxide) that the source states, in cubic meters
+    oxidizerVolume: { type: Number, min: 0.000001 },
     caseInfo: String,
     propellantInfo: String,
     sparky: { type: Boolean, default: false },
@@ -246,13 +250,7 @@ function makeContributorModel(mongoose) {
     verified: { type: Boolean, default: false },
     preferences: {
       defaultUnits: { type: String, enum: units.defaults.labels },
-      lengthUnit: { type: String, enum: units.length.labels },
-      massUnit: { type: String, enum: units.mass.labels },
-      forceUnit: { type: String, enum: units.force.labels },
-      velocityUnit: { type: String, enum: units.velocity.labels },
-      accelerationUnit: { type: String, enum: units.acceleration.labels },
-      altitudeUnit: { type: String, enum: units.altitude.labels },
-      temperatureUnit: { type: String, enum: units.temperature.labels },
+      ...Object.fromEntries(units.types.map(type => [type + 'Unit', { type: String, enum: units[type].labels }])),
       ignoreTypes: [{ type: String, enum: MotorTypeEnum }],
       ignoreManufacturers: [String],
       tablePageLen: Number,

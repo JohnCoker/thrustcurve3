@@ -1502,35 +1502,13 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
   metadata.getAvailableMotors(req, function(cache) {
 
     // normalize preferences
-    const prefs = {};
-    let unitSet;
-
-    // first get the default units
-    if (req.user.preferences.defaultUnits)
-      unitSet = units.defaults.get(req.user.preferences.defaultUnits);
-    if (unitSet == null)
-      unitSet = units.defaults[0];
-    prefs.defaultUnits = unitSet.label;
-
-    // resolve each specific unit preference
-    [ 'length',
-      'mass',
-      'force',
-      'velocity',
-      'acceleration',
-      'altitude',
-      'temperature'
-    ].forEach(function(unit) {
-      const prefName = unit + 'Unit';
-      const prefValue = req.user.preferences[prefName];
-      let value;
-
-      if (prefValue)
-        value = units[unit].get(prefValue);
-      if (value == null)
-        value = units[unit].get(unitSet[unit]);
-      prefs[prefName] = value.label;
-    });
+    const prefs = { defaultUnits: units.getDefaultsPref(req.user.preferences).label };
+    const unitPrefs = units.types.map(type => ({
+      name: type + 'Unit',
+      title: type[0].toUpperCase() + type.slice(1),
+      choices: units[type],
+      chosen: units.getUnitPref(type, req.user.preferences).label,
+    }));
 
     // list available motor types
     prefs.ignoreTypes = req.user.preferences.ignoreTypes || [];
@@ -1568,6 +1546,7 @@ router.get([preferencesLink, '/mystuff/prefs.html'], authenticated, function(req
       title: 'Preferences',
       units: units,
       defaults: units.defaults,
+      unitPrefs,
       prefs: prefs,
       chooseTypes,
       chooseManufacturers,
@@ -1582,13 +1561,7 @@ router.post(preferencesLink, authenticated, function(req, res, next) {
     let change = false;
 
     [ 'defaultUnits',
-      'lengthUnit',
-      'massUnit',
-      'forceUnit',
-      'velocityUnit',
-      'accelerationUnit',
-      'altitudeUnit',
-      'temperatureUnit'
+      ...units.types.map(type => type + 'Unit'),
     ].forEach(function(pref) {
       const value = req.body[pref];
       if (value != null && value !== '' && value != req.user.preferences[pref]) {

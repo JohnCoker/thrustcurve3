@@ -1559,6 +1559,7 @@ test.describe('mystuff', () => {
     await expect(prefs.locator('select[name="defaultUnits"]')).toHaveValue('in/oz');
     await expect(prefs.locator('select[name="lengthUnit"]')).toHaveValue('in');
     await expect(prefs.locator('select[name="massUnit"]')).toHaveValue('oz');
+    await expect(prefs.locator('select[name="volumeUnit"]')).toHaveValue('in³');
 
     await page.goto('/motors/Estes/C6/');
     await expect(labeledValue(page, 'Diameter')).toHaveText(/18\s*mm/);
@@ -2074,6 +2075,70 @@ test.describe('admin', () => {
       await expect(page.getByText('Nozzle Exit')).toHaveCount(0);
     } finally {
       await page.request.post(editUrl, { form: { _id: id, nozzleType: '', nozzleThroatDiameter: '', nozzleExitDiameter: '' } });
+    }
+  });
+
+  test('a motor with unrounded values can be edited', async ({ page }) => {
+    // the burn time was calculated, so it is stored as 2.66666666666667
+    await page.goto('/motors/AeroTech/E15W/edit.html');
+    const form = page.locator('form[name="edit-motor"]');
+    await expect(form.locator('input[name="burnTime"]')).toHaveValue('2.667');
+    await form.locator('input[name="burnTime"]').fill('2.66666666666667');
+    expect(await form.evaluate((f: HTMLFormElement) => f.checkValidity())).toBe(true);
+  });
+
+  test('set and clear motor burnout weight and oxidizer volume', async ({ page }) => {
+    // these motors have neither, so clearing restores the original state
+    const designation = perProject({ chromium: 'D21T', webkit: 'E30T' });
+    const detailsUrl = `/motors/AeroTech/${designation}/`;
+    const editUrl = detailsUrl + 'edit.html';
+    const form = page.locator('form[name="edit-motor"]');
+    const burnout = form.locator('input[name="burnoutWeight"]'), oxidizer = form.locator('input[name="oxidizerVolume"]');
+    const search = (type: string) => page.request.get(`/api/v1/search.${type}?manufacturer=AeroTech&designation=${designation}`);
+
+    await page.goto(editUrl);
+    const id = await form.locator('input[name="_id"]').inputValue();
+    try {
+      await expect(burnout).toHaveValue('');
+      await expect(oxidizer).toHaveValue('');
+      await page.goto(detailsUrl);
+      await expect(page.getByText('Burnout Weight')).toHaveCount(0);
+      await expect(page.getByText('Oxidizer Volume')).toHaveCount(0);
+
+      await page.goto(editUrl);
+      await burnout.fill('12.3449');
+      await oxidizer.fill('185');
+      await form.getByRole('button', { name: 'Submit' }).click();
+      await page.waitForURL(/result=saved/);
+      await expect(burnout).toHaveValue('12.34');
+      await expect(oxidizer).toHaveValue('185');
+
+      await page.goto(detailsUrl);
+      await expect(labeledValue(page, 'Burnout Weight')).toHaveText(/^12\s*g$/);
+      await expect(labeledValue(page, 'Oxidizer Volume')).toHaveText(/^185\s*cc$/);
+
+      expect((await (await search('json')).json()).results[0]).toMatchObject({ burnoutWeightG: 12.34, oxidizerVolumeCC: 185 });
+      const xml = await (await search('xml')).text();
+      expect(xml).toContain('<burnout-weight-g>12.34</burnout-weight-g>');
+      expect(xml).toContain('<oxidizer-volume-cc>185</oxidizer-volume-cc>');
+      const legacy = await page.request.post('/servlets/search', {
+        headers: { 'Content-Type': 'text/xml' },
+        data: `<search-request><manufacturer>AeroTech</manufacturer><designation>${designation}</designation></search-request>`,
+      });
+      const legacyText = await legacy.text();
+      expect(legacyText).toContain(`<designation>${designation}</designation>`);
+      expect(legacyText).not.toMatch(/burnout|oxidizer/);
+
+      await page.goto(editUrl);
+      await burnout.fill('');
+      await oxidizer.fill('');
+      await form.getByRole('button', { name: 'Submit' }).click();
+      await page.waitForURL(/result=saved/);
+      await page.goto(detailsUrl);
+      await expect(page.getByText('Burnout Weight')).toHaveCount(0);
+      await expect(page.getByText('Oxidizer Volume')).toHaveCount(0);
+    } finally {
+      await page.request.post(editUrl, { form: { _id: id, burnoutWeight: '', oxidizerVolume: '' } });
     }
   });
 });

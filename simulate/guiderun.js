@@ -253,7 +253,7 @@ function runMotor(inputs, cluster, mmt, motor, dataOrFiles, conditions, options)
   const result = {
     thrustWeight: (cluster * motor.avgThrust / flightsim.GravityMSL) /
                   (simInputs.rocketMass + simInputs.motorInitialMass),
-    recoveredMass: simInputs.rocketMass + simInputs.motorBurnoutMass,
+    recoveredMass: simInputs.rocketMass + cluster * flightsim.motorRecoveredMass(motor),
   };
   const stability = loadedStability(inputs, cluster, mmt, motor);
   if (stability != null) {

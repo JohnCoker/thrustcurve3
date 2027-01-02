@@ -150,7 +150,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="diameter"
-               step="0.1" min="6" required
+               step="any" min="6" required
                value="{{{motor.diameter}}}">
         <span class="input-group-addon">mm</span>
       </div>
@@ -162,7 +162,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="length"
-               step="0.1" min="10" required
+               step="any" min="10" required
                value="{{{motor.length}}}">
         <span class="input-group-addon">mm</span>
       </div>
@@ -174,7 +174,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="avgThrust"
-               step="0.001" min="0.01" required
+               step="any" min="0.01" required
                value="{{{motor.avgThrust}}}">
         <span class="input-group-addon">N</span>
       </div>
@@ -186,7 +186,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="maxThrust"
-               step="0.001" min="0.1"
+               step="any" min="0.1"
                value="{{{motor.maxThrust}}}">
         <span class="input-group-addon">N</span>
       </div>
@@ -198,7 +198,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="totalImpulse"
-               step="0.001" min="0.1" required
+               step="any" min="0.1" required
                value="{{{motor.totalImpulse}}}">
         <span class="input-group-addon">Ns</span>
       </div>
@@ -210,7 +210,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="burnTime"
-               step="0.001" min="0.1" required
+               step="any" min="0.1" required
                value="{{{motor.burnTime}}}">
         <span class="input-group-addon">s</span>
       </div>
@@ -222,7 +222,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="totalWeight"
-               step="0.01" min="0.1"
+               step="any" min="0.1"
                value="{{{motor.totalWeight}}}">
         <span class="input-group-addon">g</span>
       </div>
@@ -234,9 +234,35 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="propellantWeight"
-               step="0.01" min="0.1"
+               step="any" min="0.1"
                value="{{{motor.propellantWeight}}}">
         <span class="input-group-addon">g</span>
+      </div>
+      <span class="help-block with-errors"></span>
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="burnoutWeight" class="col-sm-3 control-label">Burnout Weight</label>
+    <div class="col-sm-9">
+      <div class="input-group">
+        <input type="number" class="form-control" name="burnoutWeight"
+               step="any" min="0.1"
+               placeholder="weighed after firing"
+               value="{{{motor.burnoutWeight}}}">
+        <span class="input-group-addon">g</span>
+      </div>
+      <span class="help-block with-errors"></span>
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="oxidizerVolume" class="col-sm-3 control-label">Oxidizer Volume</label>
+    <div class="col-sm-9">
+      <div class="input-group">
+        <input type="number" class="form-control" name="oxidizerVolume"
+               step="any" min="1"
+               placeholder="for hybrids only"
+               value="{{{motor.oxidizerVolume}}}">
+        <span class="input-group-addon">cc</span>
       </div>
       <span class="help-block with-errors"></span>
     </div>
@@ -264,7 +290,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="nozzleThroatDiameter"
-               step="0.01" min="0.1"
+               step="any" min="0.1"
                value="{{{motor.nozzleThroatDiameter}}}">
         <span class="input-group-addon">mm</span>
       </div>
@@ -276,7 +302,7 @@ No changes to save;
     <div class="col-sm-9">
       <div class="input-group">
         <input type="number" class="form-control" name="nozzleExitDiameter"
-               step="0.01" min="1"
+               step="any" min="1"
                value="{{{motor.nozzleExitDiameter}}}">
         <span class="input-group-addon">mm</span>
       </div>

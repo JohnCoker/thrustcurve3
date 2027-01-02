@@ -70,6 +70,8 @@
                     <xs:element name="info-url" type="xs:anyURI" minOccurs="0"/>
                     <xs:element name="total-weight-g" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="prop-weight-g" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="burnout-weight-g" type="xs:decimal" minOccurs="0"/>
+                    <xs:element name="oxidizer-volume-cc" type="xs:decimal" minOccurs="0"/>
                     <xs:element name="delays" type="xs:string" minOccurs="0"/>
                     <xs:element name="delay-adjustable" type="xs:boolean" minOccurs="0"/>
                     <xs:element name="case-info" type="xs:string" minOccurs="0"/>

@@ -484,6 +484,16 @@ export interface components {
              */
             propWeightG?: number;
             /**
+             * @description weight in grams when weighed after firing, if known. The delay and ejection charge are gone by then, so this is usually less than the weight at the end of thrust.
+             * @example 12.3
+             */
+            burnoutWeightG?: number;
+            /**
+             * @description volume of oxidizer in cubic centimeters, for hybrid motors, if known
+             * @example 440
+             */
+            oxidizerVolumeCC?: number;
+            /**
              * @description ejection delays in seconds, comma-separated. Match a whole entry. P means plugged, no ejection charge.
              * @example 0,3,5,7
              */

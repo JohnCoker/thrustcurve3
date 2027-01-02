@@ -98,7 +98,7 @@ function simulate(inputs, data, conditions, error) {
   let mass = inputs.rocketMass + inputs.motorInitialMass;
   let dm;
   if (inputs.motorBurnoutMass < inputs.motorInitialMass) {
-    // mass delta (positive) is propellant weight over the number of steps during motor burn
+    // mass delta (positive) is the mass lost in the burn over the number of steps
     dm = (inputs.motorInitialMass - inputs.motorBurnoutMass) / (tBurnout / dt);
   } else {
     // no mass delta
@@ -323,6 +323,8 @@ function calculateParams(altitude, temperature, groundAlt) {
 function motorInitialMass(motor) {
   if (motor.totalWeight > 0)
     return motor.totalWeight;
+  if (motor.burnoutWeight > 0 && motor.propellantWeight > 0)
+    return motor.burnoutWeight + motor.propellantWeight;
   if (motor.propellantWeight > 0)
     return 2 * motor.propellantWeight;
   return 0;
@@ -331,11 +333,17 @@ function motorInitialMass(motor) {
 function motorBurnoutMass(motor) {
   if (motor.totalWeight > 0 && motor.propellantWeight > 0)
     return motor.totalWeight - motor.propellantWeight;
+  if (motor.burnoutWeight > 0)
+    return motor.burnoutWeight;
   if (motor.totalWeight > 0)
     return motor.totalWeight / 2;
   if (motor.propellantWeight > 0)
     return motor.propellantWeight;
   return 0;
+}
+
+function motorRecoveredMass(motor) {
+  return motor.burnoutWeight > 0 ? motor.burnoutWeight : motorBurnoutMass(motor);
 }
 
 function standardDrag(diameter, cd, params) {
@@ -524,10 +532,20 @@ module.exports = {
   motorInitialMass: motorInitialMass,
 
   /**
-   * Calculate the motor's final (burn-out) mass.
+   * Calculate the motor's mass at burnout, as it coasts. The delay and ejection charge are still in it, so the
+   * measured burnout weight, taken after they are gone, is used only if the total or propellant weight is missing.
    * @function
    * @param {object} motor model
    * @return {number} mass (Kg)
    */
   motorBurnoutMass: motorBurnoutMass,
+
+  /**
+   * Calculate the motor's mass when recovered, after the delay and ejection charge are gone: the measured burnout
+   * weight, or the mass at burnout if it is unknown.
+   * @function
+   * @param {object} motor model
+   * @return {number} mass (Kg)
+   */
+  motorRecoveredMass: motorRecoveredMass,
 };

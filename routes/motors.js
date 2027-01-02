@@ -15,7 +15,7 @@ const _ = require('underscore'),
       units = require('../lib/units'),
       context = require('../lib/context'),
       helpers = require('../lib/helpers'),
-      { toFracMM, fromFracMM } = require('../lib/number'),
+      { round, toFracMM, fromFracMM, toCC, fromCC } = require('../lib/number'),
       ranking = require('../database/ranking'),
       parsers = require('../simulate/parsers'),
       analyze = require('../simulate/analyze'),
@@ -1547,17 +1547,19 @@ router.get(['/updates.jsp'], function(req, res, next) {
 });
 
 
+// Digits after the decimal point kept of a motor's numbers, both shown in the edit form and saved: of those in
+// N, Ns and s, and of those in mm and g. Nozzle diameters and oxidizer volume have their own, in lib/number.
+const ValueDigits = 3, MMGDigits = 2;
+
+function toMMGS(v) {
+  if (v != null)
+    return round(v * 1000, MMGDigits);
+}
+
 /*
  * /motors/:mfr/:desig/edit.html
  * Edit motor info, renders with motors/edit.hbs template.
  */
-function toMMGS(v) {
-  if (v == null || typeof v != 'number' || isNaN(v))
-    return;
-  else
-    return v * 1000;
-}
-
 router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, res, next) {
   metadata.get(req, function(caches) {
     if (!req.params.mfr || req.params.mfr == '-') {
@@ -1580,10 +1582,15 @@ router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, 
         req.db.Motor.findOne({ _manufacturer: manufacturer._id, designation: req.params.desig }, req.success(function(motor) {
           if (motor) {
             // convert to mm/g/s
+            [ 'avgThrust', 'maxThrust', 'totalImpulse', 'burnTime', 'isp' ].forEach(p => {
+              motor[p] = round(motor[p], ValueDigits);
+            });
             motor.diameter = toMMGS(motor.diameter);
             motor.length = toMMGS(motor.length);
             motor.totalWeight = toMMGS(motor.totalWeight);
             motor.propellantWeight = toMMGS(motor.propellantWeight);
+            motor.burnoutWeight = toMMGS(motor.burnoutWeight);
+            motor.oxidizerVolume = toCC(motor.oxidizerVolume);
             motor.nozzleThroatDiameter = toFracMM(motor.nozzleThroatDiameter);
             motor.nozzleExitDiameter = toFracMM(motor.nozzleExitDiameter);
 
@@ -1627,32 +1634,19 @@ router.get('/motors/:mfr/:desig/edit.html', authorized('motors'), function(req, 
   });
 });
 
-function parseValue(s) {
-  if (s == null)
-    return;
-  s = s.trim();
-  if (s === '')
-    return;
+// Parse a number and convert it to the value stored, which is undefined unless still positive after rounding.
+function parsePositive(s, toStored) {
+  const n = toStored(parseFloat(s));
+  if (Number.isFinite(n) && n > 0)
+    return n;
+}
 
-  const n = parseFloat(s);
-  if (isNaN(n) || n <= 0)
-    return;
-  else
-    return Math.round(n * 100) / 100;
+function parseValue(s) {
+  return parsePositive(s, n => round(n, ValueDigits));
 }
 
 function parseMMGS(s) {
-  if (s == null)
-    return;
-  s = s.trim();
-  if (s === '')
-    return;
-
-  const n = parseFloat(s);
-  if (isNaN(n) || n <= 0)
-    return;
-  else
-    return Math.round(n * 10) / 10000;
+  return parsePositive(s, n => round(n / 1000, MMGDigits + 3));
 }
 
 function doSubmit(req, res, motor) {
@@ -1736,6 +1730,7 @@ function doSubmit(req, res, motor) {
     'length',
     'totalWeight',
     'propellantWeight',
+    'burnoutWeight',
   ].forEach(function(p) {
     if (req.hasBodyProperty(p)) {
       const s = req.body[p].trim();
@@ -1754,13 +1749,14 @@ function doSubmit(req, res, motor) {
     }
   });
 
-  // nozzle diameters, entered in mm to 0.01
-  [ 'nozzleThroatDiameter',
-    'nozzleExitDiameter',
-  ].forEach(function(p) {
+  // nozzle diameters, entered in mm to 0.01, and oxidizer volume, in cc to 0.1
+  Object.entries({
+    nozzleThroatDiameter: fromFracMM,
+    nozzleExitDiameter: fromFracMM,
+    oxidizerVolume: fromCC,
+  }).forEach(function([p, toStored]) {
     if (req.hasBodyProperty(p)) {
-      const mm = parseValue(req.body[p]);
-      const n = mm == null ? undefined : fromFracMM(mm);
+      const n = parsePositive(req.body[p], toStored);
       if (n != motor[p]) {
         motor[p] = n;
         isChanged = true;

@@ -262,6 +262,13 @@ describe('guideOneMotor', function() {
     expect(pair.simulation.maxAltitude).toBeGreaterThan(single.simulation.maxAltitude);
   });
 
+  it('recovers a cluster with the measured burnout weight of each motor', function() {
+    const measured = guiderun.guideOneMotor(rocket({ mmtCount: 2 }), { ...motor, burnoutWeight: 0.008 }, simfiles);
+    const { rocketMass, motorBurnoutMass } = measured.simulation.inputs;
+    expect(motorBurnoutMass).toBeCloseTo(2 * 0.01, 9);
+    expect(measured.recoveredMass).toBeCloseTo(rocketMass + 2 * 0.008, 9);
+  });
+
   it('counts an adapter once per cluster motor', function() {
     const adapter = { mmtDiameter: 18, mmtDiameterUnit: 'mm', mmtLength: 3, mmtLengthUnit: 'in',
                       weight: 10, weightUnit: 'g' };

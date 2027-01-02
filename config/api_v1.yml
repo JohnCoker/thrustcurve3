@@ -10,7 +10,7 @@ info:
   license:
     name: ISC license
     url: https://opensource.org/licenses/ISC
-  version: '1.2.0'
+  version: '1.3.0'
 
 servers:
   - url: https://www.thrustcurve.org/api/v1
@@ -969,6 +969,16 @@ components:
           type: number
           examples:
             - 11
+        burnoutWeightG:
+          description: weight in grams when weighed after firing, if known. The delay and ejection charge are gone by then, so this is usually less than the weight at the end of thrust.
+          type: number
+          examples:
+            - 12.3
+        oxidizerVolumeCC:
+          description: volume of oxidizer in cubic centimeters, for hybrid motors, if known
+          type: number
+          examples:
+            - 440
         delays:
           description: ejection delays in seconds, comma-separated. Match a whole entry. P means plugged, no ejection charge.
           type: string

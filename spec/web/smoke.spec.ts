@@ -382,7 +382,7 @@ const motorPage = '/motors/AeroTech/G75J/',
       adapterForm = { mmtDiameter: '13', mmtDiameterUnit: 'mm', mmtLength: '50', mmtLengthUnit: 'mm', weight: '5', weightUnit: 'g' },
       motorForm = { _manufacturer: Temp.manufacturer, _certOrg: '56a409280002f60000000001', commonName: 'C6', type: 'SU',
                     delays: '3,5', certDate: '2020-01-02', diameter: '18', length: '70', avgThrust: '6', maxThrust: '14',
-                    totalImpulse: '9', burnTime: '1.8', totalWeight: '24', propellantWeight: '11', nozzleThroatDiameter: '1.5', nozzleExitDiameter: '3.5',
+                    totalImpulse: '9', burnTime: '1.8', totalWeight: '24', propellantWeight: '11', burnoutWeight: '12', oxidizerVolume: '90', nozzleThroatDiameter: '1.5', nozzleExitDiameter: '3.5',
                     isp: '', caseInfo: '', sparky: 'on', 'hazmatExempt-present': 'true', availability: 'OOP' },
       pdf = { name: 'smoke.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 smoke') },
       rocketEdit = `/mystuff/rocket/${Temp.rocket}/edit.html`,
@@ -405,7 +405,7 @@ const accountLoads: Load[] = [
   { path: '/mystuff/delete.html', contains: '1 data files will be kept' },
 
   // profile and preferences
-  post('/mystuff/preferences.html', { defaultUnits: 'in/oz', lengthUnit: 'in', chooseTypes: 'SU', tablePageLen: '50' }),
+  post('/mystuff/preferences.html', { defaultUnits: 'in/oz', lengthUnit: 'in', volumeUnit: 'L', chooseTypes: 'SU', tablePageLen: '50' }),
   post('/mystuff/preferences.html', { chooseTypes: 'SU', tablePageLen: '50' }),
   post('/mystuff/preferences.html', { tablePageLen: 'all' }),
   post('/mystuff/profile.html', { name: '', email: 'invalid', website: 'invalid', password: '' }),
@@ -505,7 +505,7 @@ const accountLoads: Load[] = [
   post('/admin/propellants/', { manufacturer: 'SmokeTest', name: 'SmokeTest Saved', flameColor: 'smoky-flame' }),
   { path: '/motors/search.html', contains: 'smoky-flame' },
   post('/admin/propellants/', { manufacturer: 'SmokeTest', name: 'SmokeTest Saved' }),
-  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, certDate: '', maxThrust: '', totalWeight: '', nozzleThroatDiameter: '', nozzleExitDiameter: '', sparky: 'false' }),
+  post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor, certDate: '', maxThrust: '', totalWeight: '', burnoutWeight: '', oxidizerVolume: '', nozzleThroatDiameter: '', nozzleExitDiameter: '', sparky: 'false' }),
   post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: Temp.motor }),
   post('/motors/SmokeTest/C6-SMOKE/edit.html', { _id: SimFile }, '/motors/search.html'),
   // now the only sparky motor, and a search with one result goes to it
